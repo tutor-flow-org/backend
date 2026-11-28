@@ -15,6 +15,12 @@ from app.integrations.scheduling import (
     PostgresSeriesUnitOfWork,
 )
 from app.integrations.students import PostgresStudentsUnitOfWork, StudentRateLimits
+from app.modules.assignments.application.services.assignments import AssignmentService
+from app.modules.assignments.infrastructure.persistence.unit_of_work import (
+    PostgresAssignmentsUnitOfWork,
+)
+from app.modules.assignments.infrastructure.settings import AssignmentSettings
+from app.modules.assignments.infrastructure.validation import SafeFileValidator
 from app.modules.groups.application.services.collection import GroupServices
 from app.modules.groups.application.services.groups import GroupService
 from app.modules.groups.application.services.memberships import MembershipService
@@ -120,6 +126,7 @@ class Services:
     lessons: LessonServices
     series: SeriesServices
     availability: AvailabilityServices
+    assignments: AssignmentService
 
     @property
     def cookie_name(self) -> str:
@@ -296,6 +303,11 @@ async def build_services(
         lessons,
         series,
         availability,
+        AssignmentService(
+            PostgresAssignmentsUnitOfWork(engine),
+            AssignmentSettings().policy,
+            SafeFileValidator(),
+        ),
     )
 
 

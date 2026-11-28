@@ -21,6 +21,9 @@ from app.api_v1 import PREFIX, router
 from app.composition import Services
 from app.config import HttpSettings
 from app.dependencies import resolve_services
+from app.modules.assignments.domain.exceptions import AssignmentError
+from app.modules.assignments.infrastructure.settings import AssignmentSettings
+from app.modules.assignments.presentation.http.problems import assignment_problem
 from app.modules.groups.domain.exceptions import GroupError
 from app.modules.groups.presentation.http.problems import group_problem
 from app.modules.identity.domain.exceptions import IdentityError
@@ -102,6 +105,7 @@ def create_app(services: Services | None = None) -> FastAPI:
     application.add_exception_handler(StudentError, student_problem)
     application.add_exception_handler(GroupError, group_problem)
     application.add_exception_handler(LessonError, lesson_problem)
+    application.add_exception_handler(AssignmentError, assignment_problem)
 
 
     @application.middleware("http")
@@ -116,7 +120,15 @@ def create_app(services: Services | None = None) -> FastAPI:
         return response
 
 
-    application.add_middleware(RequestBodyLimit, max_bytes=HttpSettings().max_request_body_bytes)
+    assignment_policy = (
+        services.assignments.policy if services is not None else AssignmentSettings().policy
+    )
+
+    application.add_middleware(
+        RequestBodyLimit,
+        max_bytes=HttpSettings().max_request_body_bytes,
+        route_limits={("POST", f"{PREFIX}/assignment-files"): assignment_policy.max_file_bytes},
+    )
     application.add_middleware(RequestObservability, metrics=metrics)
 
     return application

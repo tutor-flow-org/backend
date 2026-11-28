@@ -1,6 +1,6 @@
 """HTTP-проверки, общие для модулей приложения."""
 
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass
 
 from fastapi import HTTPException, Request
@@ -27,9 +27,15 @@ def require_json(request: Request) -> None:
 
 
 class RequestBodyLimit:
-    def __init__(self, app: ASGIApp, max_bytes: int) -> None:
+    def __init__(
+        self,
+        app: ASGIApp,
+        max_bytes: int,
+        route_limits: Mapping[tuple[str, str], int] | None = None,
+    ) -> None:
         self.app = app
         self.max_bytes = max_bytes
+        self.route_limits = route_limits or {}
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] != "http":
@@ -38,6 +44,7 @@ class RequestBodyLimit:
             return
 
         body = bytearray()
+        maximum = self.route_limits.get((scope["method"], scope["path"]), self.max_bytes)
 
         while True:
             message = await receive()
@@ -47,7 +54,7 @@ class RequestBodyLimit:
 
             chunk = message.get("body", b"")
 
-            if len(body) + len(chunk) > self.max_bytes:
+            if len(body) + len(chunk) > maximum:
                 response = problem_response(request_id(Request(scope)), 413, "request_too_large")
 
                 await response(scope, receive, send)
