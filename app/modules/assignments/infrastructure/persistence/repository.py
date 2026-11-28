@@ -22,6 +22,7 @@ from app.modules.assignments.infrastructure.persistence.test_models import (
     QuestionFileRow,
     TestFileRow,
 )
+from app.modules.assignments.infrastructure.persistence.work_models import WorkFileRow
 
 
 def to_file(row: FileRow) -> MaterialFile:
@@ -313,7 +314,12 @@ class PostgresAssignmentsRepository:
                             select(row.file_id)
                             .where(row.teacher_id == teacher_id, row.file_id == file_id)
                             .exists()
-                            for row in (AssignmentFileRow, QuestionFileRow, TestFileRow)
+                            for row in (
+                                AssignmentFileRow,
+                                QuestionFileRow,
+                                TestFileRow,
+                                WorkFileRow,
+                            )
                         )
                     )
                 )

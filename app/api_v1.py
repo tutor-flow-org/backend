@@ -25,9 +25,11 @@ from app.dependencies import (
     student_services,
     teacher_access,
     test_service,
+    work_service,
 )
 from app.modules.assignments.presentation.http.router import assignments_router
 from app.modules.assignments.presentation.http.test_router import tests_router
+from app.modules.assignments.presentation.http.work_router import work_router
 from app.modules.groups.presentation.http.router import groups_router
 from app.modules.identity.presentation.http.router import identity_router
 from app.modules.scheduling.presentation.http.availability_router import availability_router
@@ -101,3 +103,5 @@ router.include_router(
 router.include_router(assignments_router(assignment_service, teacher_access))
 
 router.include_router(tests_router(test_service, teacher_access))
+
+router.include_router(work_router(work_service, teacher_access, student_access))

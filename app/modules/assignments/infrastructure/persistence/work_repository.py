@@ -1,0 +1,300 @@
+"""Транзакционные операции индивидуальных назначений и неизменяемых снимков."""
+
+from collections import defaultdict
+from collections.abc import Sequence
+from typing import Any
+from uuid import UUID
+
+from sqlalchemy import delete, insert, select, update
+
+from app.modules.assignments.application.contracts import Download
+from app.modules.assignments.domain.exceptions import AssignmentError
+from app.modules.assignments.domain.tests import InteractiveTest
+from app.modules.assignments.domain.values import MaterialContent
+from app.modules.assignments.domain.work import MaterialSnapshot, Work, WorkItem
+from app.modules.assignments.infrastructure.persistence.models import FileRow
+from app.modules.assignments.infrastructure.persistence.repository import to_file
+from app.modules.assignments.infrastructure.persistence.test_repository import (
+    PostgresTestsRepository,
+    decode_test_snapshot,
+    encode_test_snapshot,
+)
+from app.modules.assignments.infrastructure.persistence.work_models import (
+    WorkFileRow,
+    WorkItemRow,
+    WorkRow,
+)
+
+
+def encode_item(item: WorkItem) -> tuple[str, dict[str, Any]]:
+    snapshot = item.snapshot
+
+    if isinstance(snapshot, InteractiveTest):
+        return "test", encode_test_snapshot(snapshot)
+
+    return "material", dict(
+        title=snapshot.title,
+        description=snapshot.description,
+        text=snapshot.content.text,
+        links=list(snapshot.content.links),
+        file_ids=[str(file_id) for file_id in snapshot.file_ids],
+    )
+
+
+def decode_item(row: WorkItemRow) -> WorkItem:
+    data = row.snapshot
+
+    if row.kind == "test":
+        return WorkItem(row.item_id, decode_test_snapshot(data), row.started_at)
+
+    return WorkItem(
+        row.item_id,
+        MaterialSnapshot(
+            data["title"],
+            data["description"],
+            MaterialContent(
+                data["text"], tuple(data["links"]), tuple(UUID(value) for value in data["file_ids"])
+            ),
+        ),
+        row.started_at,
+    )
+
+
+class PostgresWorkRepository(PostgresTestsRepository):
+    async def _works(self, rows: Sequence[WorkRow]) -> list[Work]:
+        if not rows:
+            return []
+
+        items: dict[UUID, list[WorkItem]] = defaultdict(list)
+        item_rows = await self.db.scalars(
+            select(WorkItemRow)
+            .where(WorkItemRow.work_id.in_([row.id for row in rows]))
+            .order_by(WorkItemRow.work_id, WorkItemRow.position)
+        )
+
+        for item in item_rows:
+            items[item.work_id].append(decode_item(item))
+
+        return [
+            Work(
+                row.id,
+                row.batch_id,
+                row.teacher_id,
+                row.card_id,
+                row.lesson_id,
+                row.title,
+                row.created_at,
+                row.opens_at,
+                row.due_at,
+                row.allow_late,
+                tuple(items[row.id]),
+                row.cancelled_at,
+            )
+            for row in rows
+        ]
+
+    async def add_work(self, work: Work) -> None:
+        await self.db.execute(
+            insert(WorkRow).values(
+                id=work.id,
+                batch_id=work.batch_id,
+                teacher_id=work.teacher_id,
+                card_id=work.card_id,
+                lesson_id=work.lesson_id,
+                title=work.title,
+                created_at=work.created_at,
+                opens_at=work.opens_at,
+                due_at=work.due_at,
+                allow_late=work.allow_late,
+                cancelled_at=work.cancelled_at,
+            )
+        )
+
+        items = []
+        files = []
+
+        for position, item in enumerate(work.items):
+            kind, snapshot = encode_item(item)
+
+            items.append(
+                dict(
+                    work_id=work.id,
+                    item_id=item.id,
+                    teacher_id=work.teacher_id,
+                    position=position,
+                    kind=kind,
+                    snapshot=snapshot,
+                    started_at=item.started_at,
+                )
+            )
+            files.extend(
+                dict(work_id=work.id, item_id=item.id, teacher_id=work.teacher_id, file_id=file_id)
+                for file_id in item.file_ids
+            )
+
+        await self.db.execute(insert(WorkItemRow), items)
+
+        if files:
+            await self.db.execute(insert(WorkFileRow), files)
+
+    async def find_work(
+        self, teacher_id: UUID, work_id: UUID, *, lock: bool = False
+    ) -> Work | None:
+        row = await self.db.scalar(
+            select(WorkRow)
+            .where(WorkRow.id == work_id, WorkRow.teacher_id == teacher_id)
+            .with_for_update(read=not lock)
+        )
+
+        return (await self._works([row]))[0] if row is not None else None
+
+    async def find_history_item(
+        self, teacher_id: UUID, work_id: UUID, item_id: UUID
+    ) -> WorkItem | None:
+        row = await self.db.scalar(
+            select(WorkItemRow).where(
+                WorkItemRow.teacher_id == teacher_id,
+                WorkItemRow.work_id == work_id,
+                WorkItemRow.item_id == item_id,
+            )
+        )
+
+        return decode_item(row) if row is not None else None
+
+    async def list_works(
+        self,
+        teacher_id: UUID,
+        after_id: UUID | None,
+        limit: int,
+        card_id: UUID | None,
+        lesson_id: UUID | None,
+        batch_id: UUID | None,
+    ) -> list[Work]:
+        query = select(WorkRow).where(WorkRow.teacher_id == teacher_id)
+
+        if after_id is not None:
+            query = query.where(WorkRow.id > after_id)
+
+        if card_id is not None:
+            query = query.where(WorkRow.card_id == card_id)
+
+        if lesson_id is not None:
+            query = query.where(WorkRow.lesson_id == lesson_id)
+
+        if batch_id is not None:
+            query = query.where(WorkRow.batch_id == batch_id)
+
+        rows = (
+            await self.db.scalars(
+                query.order_by(WorkRow.id).limit(limit).with_for_update(read=True)
+            )
+        ).all()
+
+        return await self._works(rows)
+
+    async def batch_cards(self, teacher_id: UUID, batch_id: UUID) -> tuple[UUID, ...]:
+        return tuple(
+            await self.db.scalars(
+                select(WorkRow.card_id)
+                .where(WorkRow.teacher_id == teacher_id, WorkRow.batch_id == batch_id)
+                .order_by(WorkRow.card_id)
+            )
+        )
+
+    async def lock_batch(
+        self, teacher_id: UUID, batch_id: UUID, card_ids: tuple[UUID, ...]
+    ) -> list[Work]:
+        rows = (
+            await self.db.scalars(
+                select(WorkRow)
+                .where(
+                    WorkRow.teacher_id == teacher_id,
+                    WorkRow.batch_id == batch_id,
+                    WorkRow.card_id.in_(card_ids),
+                )
+                .order_by(WorkRow.card_id)
+                .with_for_update()
+            )
+        ).all()
+
+        return await self._works(rows)
+
+    async def save_work_deadline(self, work: Work) -> None:
+        await self.db.execute(
+            update(WorkRow)
+            .where(WorkRow.id == work.id, WorkRow.teacher_id == work.teacher_id)
+            .values(due_at=work.due_at, allow_late=work.allow_late)
+        )
+
+    async def save_work_item(self, work: Work, item: WorkItem) -> None:
+        kind, snapshot = encode_item(item)
+        updated = await self.db.scalar(
+            update(WorkItemRow)
+            .where(
+                WorkItemRow.work_id == work.id,
+                WorkItemRow.item_id == item.id,
+                WorkItemRow.teacher_id == work.teacher_id,
+                WorkItemRow.started_at.is_(None),
+            )
+            .values(kind=kind, snapshot=snapshot)
+            .returning(WorkItemRow.item_id)
+        )
+
+        if updated is None:
+            raise AssignmentError("work_conflict")
+
+        await self.db.execute(
+            delete(WorkFileRow).where(
+                WorkFileRow.work_id == work.id,
+                WorkFileRow.item_id == item.id,
+                WorkFileRow.teacher_id == work.teacher_id,
+            )
+        )
+
+        if item.file_ids:
+            await self.db.execute(
+                insert(WorkFileRow),
+                [
+                    dict(
+                        work_id=work.id,
+                        item_id=item.id,
+                        teacher_id=work.teacher_id,
+                        file_id=file_id,
+                    )
+                    for file_id in item.file_ids
+                ],
+            )
+
+    async def cancel_work(self, work: Work) -> None:
+        await self.db.execute(
+            update(WorkRow)
+            .where(WorkRow.id == work.id, WorkRow.teacher_id == work.teacher_id)
+            .values(cancelled_at=work.cancelled_at)
+        )
+
+    async def delete_work(self, work: Work) -> None:
+        await self.db.execute(
+            delete(WorkRow).where(WorkRow.id == work.id, WorkRow.teacher_id == work.teacher_id)
+        )
+
+    async def find_work_download(
+        self, teacher_id: UUID, work_id: UUID, item_id: UUID, file_id: UUID
+    ) -> Download | None:
+        row = (
+            await self.db.execute(
+                select(FileRow, FileRow.data)
+                .join(
+                    WorkFileRow,
+                    (FileRow.id == WorkFileRow.file_id)
+                    & (FileRow.teacher_id == WorkFileRow.teacher_id),
+                )
+                .where(
+                    FileRow.id == file_id,
+                    FileRow.teacher_id == teacher_id,
+                    WorkFileRow.work_id == work_id,
+                    WorkFileRow.item_id == item_id,
+                )
+            )
+        ).one_or_none()
+
+        return Download(to_file(row[0]), row[1]) if row is not None else None

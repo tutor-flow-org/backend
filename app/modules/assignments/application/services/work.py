@@ -1,0 +1,325 @@
+"""Выдача работ, чтение своей истории, изменение сроков и безопасные исправления."""
+
+from collections.abc import Callable
+from dataclasses import replace
+from datetime import datetime
+from uuid import UUID, uuid4
+
+from app.modules.assignments.application.contracts import Download
+from app.modules.assignments.application.services.assignments import (
+    require_page_size,
+    require_teacher,
+)
+from app.modules.assignments.application.services.work_recipients import (
+    lesson_recipients,
+    owned_card,
+    resolve_recipients,
+)
+from app.modules.assignments.application.services.work_sources import (
+    lock_snapshot_files,
+    owned_history_item,
+    resolve_source,
+    save_snapshot,
+)
+from app.modules.assignments.application.work_contracts import (
+    LessonRecipient,
+    SavedMaterial,
+    WorkCancelResult,
+    WorkChangeResult,
+    WorkDetail,
+    WorkDraft,
+    WorkSource,
+)
+from app.modules.assignments.application.work_ports import WorkTransaction, WorkUnitOfWork
+from app.modules.assignments.domain.exceptions import AssignmentError
+from app.modules.assignments.domain.work import (
+    DEFAULT_WORK_TITLE,
+    MAX_WORK_ITEMS,
+    MAX_WORK_RECIPIENTS,
+    Work,
+    WorkItem,
+)
+from app.modules.identity.public import Actor, Role
+from app.modules.students.public import CardReference
+
+
+async def student_card(unit: WorkTransaction, actor: Actor, card_id: UUID) -> CardReference:
+    if actor.role is not Role.STUDENT:
+        raise AssignmentError("student_required")
+
+    card = await unit.cards.find_accessible(card_id, actor, include_archived=True)
+
+    if card is None:
+        raise AssignmentError("student_card_not_found")
+
+    return card
+
+
+async def get_work(
+    unit: WorkTransaction, teacher_id: UUID, work_id: UUID, card_id: UUID | None = None
+) -> Work:
+    work = await unit.works.find_work(teacher_id, work_id)
+
+    if work is None or card_id is not None and work.card_id != card_id:
+        raise AssignmentError("work_not_found")
+
+    return work
+
+
+async def lock_batch(
+    unit: WorkTransaction, actor: Actor, batch_id: UUID, selected: tuple[UUID, ...] | None
+) -> list[Work]:
+    require_teacher(actor)
+
+    available = await unit.works.batch_cards(actor.account_id, batch_id)
+    targets = available if selected is None else tuple(sorted(set(selected)))
+
+    if not available or not set(targets) <= set(available):
+        raise AssignmentError("work_not_found")
+
+    if not 1 <= len(targets) <= MAX_WORK_RECIPIENTS:
+        raise AssignmentError("invalid_work")
+
+    for card_id in targets:
+        await owned_card(unit, actor, card_id, lock=True, active=True)
+
+    rows = await unit.works.lock_batch(actor.account_id, batch_id, targets)
+
+    if len(rows) != len(targets):
+        raise AssignmentError("work_conflict")
+
+    return rows
+
+
+class WorkService:
+    def __init__(self, persistence: WorkUnitOfWork, clock: Callable[[], datetime]) -> None:
+        self.persistence = persistence
+        self.clock = clock
+
+    async def create(self, actor: Actor, draft: WorkDraft) -> list[Work]:
+        require_teacher(actor)
+
+        if not 1 <= len(draft.items) <= MAX_WORK_ITEMS:
+            raise AssignmentError("invalid_work")
+
+        async with self.persistence.transaction() as unit:
+            cards = await resolve_recipients(unit, actor, draft)
+            snapshots = tuple(
+                [
+                    await resolve_source(unit.works, actor.account_id, source)
+                    for source in draft.items
+                ]
+            )
+
+            await lock_snapshot_files(unit.works, actor.account_id, snapshots)
+
+            items = tuple(WorkItem(uuid4(), snapshot) for snapshot in snapshots)
+            now = self.clock()
+            batch_id = uuid4()
+            works = [
+                Work(
+                    uuid4(),
+                    batch_id,
+                    actor.account_id,
+                    card_id,
+                    draft.lesson_id,
+                    draft.title or DEFAULT_WORK_TITLE,
+                    now,
+                    draft.opens_at or now,
+                    draft.due_at,
+                    draft.allow_late,
+                    items,
+                )
+                for card_id in cards
+            ]
+
+            for source, snapshot in zip(draft.items, snapshots, strict=True):
+                if source.save_to_bank:
+                    await save_snapshot(unit.works, actor.account_id, snapshot)
+
+            for work in works:
+                await unit.works.add_work(work)
+
+            return works
+
+    async def lesson_recipients(self, actor: Actor, lesson_id: UUID) -> tuple[LessonRecipient, ...]:
+        require_teacher(actor)
+
+        async with self.persistence.transaction() as unit:
+            return await lesson_recipients(unit, actor, lesson_id)
+
+    async def list_teacher(
+        self,
+        actor: Actor,
+        after_id: UUID | None,
+        limit: int,
+        card_id: UUID | None,
+        lesson_id: UUID | None,
+        batch_id: UUID | None,
+    ) -> list[Work]:
+        require_teacher(actor)
+        require_page_size(limit)
+
+        async with self.persistence.transaction() as unit:
+            if card_id is not None:
+                await owned_card(unit, actor, card_id)
+
+            return await unit.works.list_works(
+                actor.account_id, after_id, limit + 1, card_id, lesson_id, batch_id
+            )
+
+    async def list_student(
+        self, actor: Actor, card_id: UUID, after_id: UUID | None, limit: int
+    ) -> list[WorkDetail]:
+        require_page_size(limit)
+
+        async with self.persistence.transaction() as unit:
+            card = await student_card(unit, actor, card_id)
+            rows = await unit.works.list_works(
+                card.teacher_id, after_id, limit + 1, card_id, None, None
+            )
+            now = self.clock()
+
+            return [WorkDetail(work, card.archived, work.is_open(now)) for work in rows]
+
+    async def teacher_detail(self, actor: Actor, work_id: UUID) -> WorkDetail:
+        require_teacher(actor)
+
+        async with self.persistence.transaction() as unit:
+            work = await get_work(unit, actor.account_id, work_id)
+            card = await owned_card(unit, actor, work.card_id)
+
+            return await self._detail(unit, work, card.archived, True)
+
+    async def student_detail(self, actor: Actor, card_id: UUID, work_id: UUID) -> WorkDetail:
+        async with self.persistence.transaction() as unit:
+            card = await student_card(unit, actor, card_id)
+            work = await get_work(unit, card.teacher_id, work_id, card_id)
+
+            return await self._detail(unit, work, card.archived, work.is_open(self.clock()))
+
+    async def _detail(
+        self, unit: WorkTransaction, work: Work, archived: bool, visible: bool
+    ) -> WorkDetail:
+        file_ids = (
+            tuple(dict.fromkeys(file_id for item in work.items for file_id in item.file_ids))
+            if visible
+            else ()
+        )
+        files = await unit.works.list_files(work.teacher_id, file_ids)
+
+        return WorkDetail(work, archived, visible, files)
+
+    async def update_deadline(
+        self,
+        actor: Actor,
+        batch_id: UUID,
+        due_at: datetime | None,
+        allow_late: bool | None,
+        card_ids: tuple[UUID, ...] | None,
+    ) -> WorkChangeResult:
+        async with self.persistence.transaction() as unit:
+            works = await lock_batch(unit, actor, batch_id, card_ids)
+            changed = []
+            unchanged = []
+
+            for work in works:
+                if work.cancelled_at is not None:
+                    unchanged.append(work.id)
+                else:
+                    await unit.works.save_work_deadline(work.with_deadline(due_at, allow_late))
+                    changed.append(work.id)
+
+            return WorkChangeResult(tuple(changed), tuple(unchanged))
+
+    async def correct(
+        self,
+        actor: Actor,
+        batch_id: UUID,
+        item_id: UUID,
+        source: WorkSource,
+        card_ids: tuple[UUID, ...] | None,
+    ) -> WorkChangeResult:
+        async with self.persistence.transaction() as unit:
+            works = await lock_batch(unit, actor, batch_id, card_ids)
+            eligible = []
+            unchanged = []
+
+            for work in works:
+                item = work.get_item(item_id)
+
+                if work.cancelled_at is not None or item.started_at is not None:
+                    unchanged.append(work.id)
+                else:
+                    eligible.append((work, item))
+
+            if not eligible:
+                return WorkChangeResult((), tuple(unchanged))
+
+            snapshot = await resolve_source(unit.works, actor.account_id, source)
+
+            await lock_snapshot_files(unit.works, actor.account_id, (snapshot,))
+
+            if source.save_to_bank:
+                await save_snapshot(unit.works, actor.account_id, snapshot)
+
+            for work, item in eligible:
+                await unit.works.save_work_item(work, item.corrected(snapshot))
+
+            return WorkChangeResult(tuple(work.id for work, _ in eligible), tuple(unchanged))
+
+    async def cancel(
+        self, actor: Actor, batch_id: UUID, card_ids: tuple[UUID, ...] | None
+    ) -> WorkCancelResult:
+        async with self.persistence.transaction() as unit:
+            works = await lock_batch(unit, actor, batch_id, card_ids)
+            deleted = []
+            cancelled = []
+            unchanged = []
+            now = self.clock()
+
+            for work in works:
+                if work.cancelled_at is not None:
+                    unchanged.append(work.id)
+                elif work.started:
+                    await unit.works.cancel_work(replace(work, cancelled_at=now))
+                    cancelled.append(work.id)
+                else:
+                    await unit.works.delete_work(work)
+                    deleted.append(work.id)
+
+            return WorkCancelResult(tuple(deleted), tuple(cancelled), tuple(unchanged))
+
+    async def save_history_item(self, actor: Actor, work_id: UUID, item_id: UUID) -> SavedMaterial:
+        require_teacher(actor)
+
+        async with self.persistence.transaction() as unit:
+            snapshot = (
+                await owned_history_item(unit.works, actor.account_id, work_id, item_id)
+            ).snapshot
+
+            await lock_snapshot_files(unit.works, actor.account_id, (snapshot,))
+
+            return await save_snapshot(unit.works, actor.account_id, snapshot)
+
+    async def download(
+        self, actor: Actor, work_id: UUID, item_id: UUID, file_id: UUID, card_id: UUID | None = None
+    ) -> Download:
+        async with self.persistence.transaction() as unit:
+            if card_id is None:
+                require_teacher(actor)
+
+                work = await get_work(unit, actor.account_id, work_id)
+            else:
+                card = await student_card(unit, actor, card_id)
+                work = await get_work(unit, card.teacher_id, work_id, card_id)
+
+                if not work.is_open(self.clock()):
+                    raise AssignmentError("work_not_open")
+
+            result = await unit.works.find_work_download(work.teacher_id, work.id, item_id, file_id)
+
+            if result is None:
+                raise AssignmentError("assignment_file_not_found")
+
+            return result

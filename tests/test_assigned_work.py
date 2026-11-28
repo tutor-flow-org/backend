@@ -1,0 +1,447 @@
+"""Индивидуальные назначения, снимки, права и изменения работ."""
+
+from datetime import UTC, datetime, timedelta
+from uuid import UUID
+
+import pytest
+from sqlalchemy import update
+from sqlalchemy.ext.asyncio import AsyncSession
+from tests.identity_testkit import IDENTITY_SECRET
+from tests.postgres_testkit import check_schema, migrate, migrated_schema
+from tests.students_testkit import (
+    adult_invitation,
+    card,
+    client_for,
+    invitation,
+    register_adult,
+    signup,
+    teacher,
+)
+from tests.test_assignments import upload
+from tests.test_groups_api import add_member, group
+from tests.test_interactive_tests import create_test
+from tests.test_lessons_api import create_lesson, lesson_body
+
+from app.composition import build_services
+from app.modules.assignments.infrastructure.persistence.work_models import WorkItemRow
+
+
+pytestmark = pytest.mark.anyio
+BASE = "/api/v1"
+
+
+async def assign(client, headers, **values):
+    response = await client.post(f"{BASE}/works", json=values, headers=headers)
+
+    assert response.status_code == 201, response.text
+
+    return response.json()
+
+
+async def detail(client, work_id):
+    response = await client.get(f"{BASE}/works/{work_id}")
+
+    assert response.status_code == 200, response.text
+
+    return response.json()
+
+
+@pytest.mark.br_122
+@pytest.mark.br_123
+@pytest.mark.br_124
+@pytest.mark.br_126
+@pytest.mark.br_127
+@pytest.mark.br_134
+async def test_group_recipients_are_individual_fixed_and_card_owned(client, inbox, services):
+    headers = await teacher(client, inbox, "works@example.com")
+    a, b, c = [await card(client, headers, name) for name in ("А", "Б", "В")]
+    first, second = [await group(client, headers, name) for name in ("1", "2")]
+
+    for g, item in [(first, a), (first, b), (second, b), (second, c)]:
+        assert (await add_member(client, headers, g["id"], item["id"])).status_code == 201
+
+    source = {"material": {"text": "Решить пример"}}
+    payload = {
+        "card_ids": [a["id"], b["id"]],
+        "group_ids": [first["id"], second["id"]],
+        "items": [source],
+    }
+
+    assert (await client.post(f"{BASE}/works", json=payload)).status_code == 403
+
+    for invalid in [{"items": [source]}, {"card_ids": [a["id"]], "items": []}]:
+        assert (
+            await client.post(f"{BASE}/works", json=invalid, headers=headers)
+        ).status_code == 422
+
+    batch = await assign(client, headers, **payload)
+    works = {w["card_id"]: w for w in batch["works"]}
+
+    assert set(works) == {a["id"], b["id"], c["id"]}
+    assert len({w["id"] for w in works.values()}) == 3
+    assert (
+        await client.delete(f"{BASE}/groups/{first['id']}/members/{a['id']}", headers=headers)
+    ).status_code == 204
+    assert (
+        await client.post(f"{BASE}/students/cards/{a['id']}/archive", headers=headers)
+    ).status_code == 200
+    assert (
+        await client.post(
+            f"{BASE}/works", json={"card_ids": [a["id"]], "items": [source]}, headers=headers
+        )
+    ).status_code == 409
+    assert (await detail(client, works[a["id"]]["id"]))["archived"]
+
+    listed = await client.get(f"{BASE}/works", params={"batch_id": batch["batch_id"]})
+
+    assert listed.status_code == 200
+    assert {row["id"] for row in listed.json()["items"]} == {w["id"] for w in works.values()}
+    assert (
+        await client.patch(
+            f"{BASE}/work-batches/{batch['batch_id']}/deadline",
+            json={"card_ids": [a["id"]], "due_at": None},
+            headers=headers,
+        )
+    ).status_code == 409
+
+    async with client_for(services) as other:
+        other_headers = await teacher(other, inbox, "other@example.com")
+
+        assert (await other.get(f"{BASE}/works/{works[b['id']]['id']}")).status_code == 404
+        assert (
+            await other.post(f"{BASE}/works", json=payload, headers=other_headers)
+        ).status_code == 404
+
+    assert (
+        await client.delete(f"{BASE}/students/cards/{a['id']}", headers=headers)
+    ).status_code == 204
+    assert (await client.get(f"{BASE}/works/{works[a['id']]['id']}")).status_code == 404
+    assert (await client.get(f"{BASE}/works/{works[b['id']]['id']}")).status_code == 200
+
+
+@pytest.mark.br_104
+@pytest.mark.br_107
+@pytest.mark.br_109
+@pytest.mark.br_116
+@pytest.mark.br_125
+@pytest.mark.br_131
+async def test_snapshots_files_opening_and_current_student_history(
+    client, inbox, services, monkeypatch
+):
+    headers = await teacher(client, inbox, "works@example.com")
+    a, b = await card(client, headers), await card(client, headers)
+    file_response = await upload(client, headers, "task.txt", b"work", "text/plain")
+
+    assert file_response.status_code == 201, file_response.text
+
+    file_id = file_response.json()["id"]
+    saved = await client.post(
+        f"{BASE}/assignments", json={"text": "Original", "file_ids": [file_id]}, headers=headers
+    )
+
+    assert saved.status_code == 201, saved.text
+
+    material_id = saved.json()["id"]
+    test = await create_test(
+        client,
+        headers,
+        items=[
+            {
+                "question": {
+                    "text": "Question",
+                    "answer_type": "single",
+                    "options": ["yes", "no"],
+                    "correct_indices": [0],
+                    "private_note": "secret",
+                    "explanation": "hidden",
+                    "file_ids": [file_id],
+                }
+            }
+        ],
+    )
+    draft = await create_test(client, headers)
+    rejected = await client.post(
+        f"{BASE}/works",
+        json={"card_ids": [a["id"]], "items": [{"test_id": draft["id"]}]},
+        headers=headers,
+    )
+
+    assert rejected.status_code == 409, rejected.text
+
+    now = datetime.now(UTC)
+
+    monkeypatch.setattr(services.works, "clock", lambda: now)
+
+    batch = await assign(
+        client,
+        headers,
+        card_ids=[a["id"], b["id"]],
+        items=[
+            {"assignment_id": material_id},
+            {"test_id": test["id"]},
+            {"material": {"text": "inline"}},
+        ],
+        opens_at=(now + timedelta(hours=1)).isoformat(),
+    )
+    works = {w["card_id"]: w for w in batch["works"]}
+    work_id = works[a["id"]]["id"]
+    first_item = batch["item_ids"][0]
+
+    assert (
+        await client.delete(f"{BASE}/assignments/{material_id}", headers=headers)
+    ).status_code == 204
+    assert (
+        await client.delete(f"{BASE}/assignment-tests/{test['id']}", headers=headers)
+    ).status_code == 204
+    assert (
+        await client.delete(f"{BASE}/assignment-files/{file_id}", headers=headers)
+    ).status_code == 409
+
+    owner_detail = await detail(client, work_id)
+
+    assert owner_detail["items"][0]["material"]["text"] == "Original"
+    assert owner_detail["items"][1]["test"]["items"][0]["correct_indices"] == [0]
+    assert not (await client.get(f"{BASE}/assignments")).json()["items"]
+
+    copied = await client.post(
+        f"{BASE}/works/{work_id}/items/{first_item}/save-to-bank", headers=headers
+    )
+
+    assert copied.status_code == 201, copied.text
+    assert (await client.get(f"{BASE}/assignments/{copied.json()['id']}")).json()[
+        "text"
+    ] == "Original"
+
+    reused = await assign(
+        client,
+        headers,
+        card_ids=[a["id"]],
+        items=[{"history_work_id": work_id, "history_item_id": first_item}],
+    )
+
+    assert (await detail(client, reused["works"][0]["id"]))["items"][0]["material"][
+        "text"
+    ] == "Original"
+
+    token = await invitation(client, headers, a["id"])
+
+    async with client_for(services) as student:
+        student_headers = await signup(student, inbox, token, "student@example.com")
+
+        path = f"{BASE}/me/teachers/{a['id']}/works/{work_id}"
+        file_path = f"{path}/items/{first_item}/files/{file_id}"
+        closed = await student.get(path)
+
+        assert closed.status_code == 200, closed.text
+        assert closed.json()["items"] is None and not closed.json()["files"]
+        assert (await student.get(file_path)).status_code == 403
+
+        now += timedelta(hours=2)
+        opened = await student.get(path)
+
+        assert opened.status_code == 200, opened.text
+        assert opened.json()["items"][0]["material"]["text"] == "Original"
+        assert all(
+            key not in opened.text
+            for key in [
+                "correct_indices",
+                "private_note",
+                "explanation",
+                "secret",
+                "hidden",
+                "teacher_id",
+                "batch_id",
+            ]
+        )
+        assert (await student.get(file_path)).content == b"work"
+        assert (await student.get(f"{BASE}/works/{work_id}")).status_code == 403
+        assert (
+            await student.post(f"{BASE}/works", json={}, headers=student_headers)
+        ).status_code == 403
+        assert (
+            await student.get(f"{BASE}/me/teachers/{a['id']}/works/{works[b['id']]['id']}")
+        ).status_code == 404
+        assert (
+            await client.delete(f"{BASE}/students/cards/{a['id']}/connection", headers=headers)
+        ).status_code == 204
+        assert (await student.get(path)).status_code == 404
+        assert (await student.get(file_path)).status_code == 404
+
+        replacement_token = await invitation(client, headers, a["id"])
+
+        async with client_for(services) as replacement:
+            await signup(replacement, inbox, replacement_token, "replacement@example.com")
+
+            assert (await replacement.get(path)).json()["items"][0]["material"][
+                "text"
+            ] == "Original"
+            assert (await replacement.get(file_path)).content == b"work"
+            assert (await student.get(path)).status_code == 404
+
+    adult_token = await adult_invitation(client, headers, a["id"])
+
+    async with client_for(services) as adult:
+        await register_adult(adult, inbox, adult_token["token"], "adult@example.com")
+
+        assert (await adult.get(path)).status_code == 403
+        assert (await adult.get(f"{BASE}/works/{work_id}")).status_code == 403
+
+
+@pytest.mark.br_128
+@pytest.mark.br_129
+@pytest.mark.br_130
+@pytest.mark.br_132
+async def test_batch_correction_deadlines_and_cancellation_preserve_started(
+    client, inbox, database
+):
+    headers = await teacher(client, inbox, "works@example.com")
+    a, b = await card(client, headers), await card(client, headers)
+    batch = await assign(
+        client, headers, card_ids=[a["id"], b["id"]], items=[{"material": {"text": "Original"}}]
+    )
+    works = {w["card_id"]: w for w in batch["works"]}
+    a_id, b_id = works[a["id"]]["id"], works[b["id"]]["id"]
+    item_id = batch["item_ids"][0]
+
+    async with AsyncSession(database) as session, session.begin():
+        await session.execute(
+            update(WorkItemRow)
+            .where(WorkItemRow.work_id == UUID(a_id))
+            .values(started_at=datetime.now(UTC))
+        )
+
+    path = f"{BASE}/work-batches/{batch['batch_id']}"
+    response = await client.patch(
+        f"{path}/items/{item_id}",
+        json={"source": {"material": {"text": "Corrected"}}},
+        headers=headers,
+    )
+
+    assert response.status_code == 200, response.text
+    assert response.json() == {"changed": [b_id], "unchanged": [a_id]}
+    assert (await detail(client, a_id))["items"][0]["material"]["text"] == "Original"
+    assert (await detail(client, b_id))["items"][0]["material"]["text"] == "Corrected"
+
+    deadline = datetime.now(UTC) + timedelta(days=2)
+
+    assert (
+        await client.patch(
+            f"{path}/deadline",
+            json={"card_ids": [a["id"]], "due_at": deadline.isoformat(), "allow_late": False},
+            headers=headers,
+        )
+    ).status_code == 200
+    assert not (await detail(client, a_id))["allow_late"]
+    assert (await detail(client, b_id))["due_at"] is None and (await detail(client, b_id))[
+        "allow_late"
+    ]
+
+    cancelled = await client.post(f"{path}/cancel", json={}, headers=headers)
+
+    assert cancelled.status_code == 200, cancelled.text
+    assert cancelled.json() == {"deleted": [b_id], "cancelled": [a_id], "unchanged": []}
+    assert (await detail(client, a_id))["cancelled_at"]
+    assert (await client.get(f"{BASE}/works/{b_id}")).status_code == 404
+
+
+@pytest.mark.br_122
+@pytest.mark.br_133
+async def test_lesson_snapshot_recipients_support_exclusions(database, inbox):
+    clock = [datetime.now(UTC)]
+    services = await build_services(
+        database, IDENTITY_SECRET, inbox, secure_cookie=True, lesson_clock=lambda: clock[0]
+    )
+
+    async with client_for(services) as client:
+        headers = await teacher(client, inbox, "works@example.com")
+        a, b = await card(client, headers), await card(client, headers)
+        lesson = await create_lesson(client, headers, lesson_body([a["id"], b["id"]]))
+        clock[0] += timedelta(days=3)
+        completed = await client.post(
+            f"{BASE}/lessons/{lesson['id']}/completion",
+            json={
+                "expected_version": 1,
+                "outcome": "held",
+                "attendance": [
+                    {"card_id": a["id"], "attendance": "present"},
+                    {"card_id": b["id"], "attendance": "absent"},
+                ],
+            },
+            headers=headers,
+        )
+
+        assert completed.status_code == 200, completed.text
+
+        response = await client.get(f"{BASE}/lessons/{lesson['id']}/assignment-recipients")
+
+        assert response.status_code == 200, response.text
+        assert {row["card_id"] for row in response.json()} == {a["id"], b["id"]}
+
+        everyone = await assign(
+            client,
+            headers,
+            lesson_id=lesson["id"],
+            items=[{"material": {"text": "Всем участникам"}}],
+        )
+
+        assert {row["card_id"] for row in everyone["works"]} == {a["id"], b["id"]}
+
+        batch = await assign(
+            client,
+            headers,
+            lesson_id=lesson["id"],
+            exclude_card_ids=[b["id"]],
+            items=[{"material": {"text": "Задание"}}],
+        )
+
+        assert len(batch["works"]) == 1
+        assert batch["works"][0]["card_id"] == a["id"]
+        assert batch["works"][0]["lesson_id"] == lesson["id"]
+
+        async with client_for(services) as other:
+            other_headers = await teacher(other, inbox, "other@example.com")
+
+            assert (
+                await other.get(f"{BASE}/lessons/{lesson['id']}/assignment-recipients")
+            ).status_code == 404
+            assert (
+                await other.post(
+                    f"{BASE}/works",
+                    json={"lesson_id": lesson["id"], "items": [{"material": {"text": "X"}}]},
+                    headers=other_headers,
+                )
+            ).status_code == 404
+
+
+async def test_work_migration_schema(cluster, inbox):
+    async with migrated_schema(cluster, "0020") as engine:
+        services = await build_services(engine, IDENTITY_SECRET, inbox, secure_cookie=True)
+
+        async with client_for(services) as client:
+            headers = await teacher(client, inbox, "migration@example.com")
+            recipient = await card(client, headers)
+            test = await create_test(client, headers, items=[{"question": {"text": "Вопрос"}}])
+
+            await migrate(engine, "head")
+            await check_schema(engine)
+
+            batch = await assign(
+                client, headers, card_ids=[recipient["id"]], items=[{"test_id": test["id"]}]
+            )
+            work_id = batch["works"][0]["id"]
+
+            assert (await detail(client, work_id))["items"][0]["test"]["id"] == test["id"]
+
+            with pytest.raises(ValueError, match="Откат потеряет назначенные работы"):
+                await migrate(engine, "0020", downgrade=True)
+
+            assert (await detail(client, work_id))["id"] == work_id
+            assert (
+                await client.post(
+                    f"{BASE}/work-batches/{batch['batch_id']}/cancel", json={}, headers=headers
+                )
+            ).status_code == 200
+
+            await migrate(engine, "0020", downgrade=True)
+
+            assert (await client.get(f"{BASE}/assignment-tests/{test['id']}")).status_code == 200

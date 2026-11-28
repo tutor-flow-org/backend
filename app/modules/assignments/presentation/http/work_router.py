@@ -1,0 +1,205 @@
+"""HTTP-маршруты назначения и индивидуальной учебной истории."""
+
+from collections.abc import Awaitable, Callable
+from typing import Annotated
+from uuid import UUID
+
+from fastapi import APIRouter, Depends, Request, Response
+
+from app.modules.assignments.application.services.work import WorkService
+from app.modules.assignments.domain.values import DEFAULT_PAGE_SIZE
+from app.modules.assignments.presentation.http.schemas import Page, PageSize
+from app.modules.assignments.presentation.http.test_router import attachment
+from app.modules.assignments.presentation.http.work_schemas import (
+    CorrectionInput,
+    DeadlineInput,
+    LessonRecipientView,
+    SavedMaterialView,
+    StudentWorkDetail,
+    StudentWorkSummary,
+    Targets,
+    TeacherWorkDetail,
+    TeacherWorkSummary,
+    WorkBatchView,
+    WorkCancelView,
+    WorkChangeView,
+    WorkInput,
+)
+from app.modules.identity.public import Actor
+from app.shared.presentation.http import RequestAccess, require_json
+
+
+def work_router(
+    get_service: Callable[[Request], Awaitable[WorkService]],
+    teacher: RequestAccess[Actor],
+    student: RequestAccess[Actor],
+) -> APIRouter:
+    router = APIRouter(tags=["Учебные работы"])
+
+
+    @router.post("/works", status_code=201)
+    async def create(
+        command: WorkInput,
+        request: Request,
+        actor: Annotated[Actor, Depends(teacher.write)],
+        service: Annotated[WorkService, Depends(get_service)],
+    ) -> WorkBatchView:
+        require_json(request)
+
+        return WorkBatchView.from_works(await service.create(actor, command.to_draft()))
+
+
+    @router.get("/lessons/{lesson_id}/assignment-recipients")
+    async def recipients(
+        lesson_id: UUID,
+        actor: Annotated[Actor, Depends(teacher.read)],
+        service: Annotated[WorkService, Depends(get_service)],
+    ) -> list[LessonRecipientView]:
+        return [
+            LessonRecipientView.model_validate(row)
+            for row in await service.lesson_recipients(actor, lesson_id)
+        ]
+
+
+    @router.get("/works")
+    async def list_works(
+        actor: Annotated[Actor, Depends(teacher.read)],
+        service: Annotated[WorkService, Depends(get_service)],
+        limit: PageSize = DEFAULT_PAGE_SIZE,
+        after_id: UUID | None = None,
+        card_id: UUID | None = None,
+        lesson_id: UUID | None = None,
+        batch_id: UUID | None = None,
+    ) -> Page[TeacherWorkSummary]:
+        rows = await service.list_teacher(actor, after_id, limit, card_id, lesson_id, batch_id)
+
+        return Page(
+            items=[TeacherWorkSummary.from_work(row) for row in rows[:limit]],
+            next_after=rows[limit - 1].id if len(rows) > limit else None,
+        )
+
+
+    @router.get("/works/{work_id}")
+    async def detail(
+        work_id: UUID,
+        actor: Annotated[Actor, Depends(teacher.read)],
+        service: Annotated[WorkService, Depends(get_service)],
+    ) -> TeacherWorkDetail:
+        return TeacherWorkDetail.from_detail(await service.teacher_detail(actor, work_id))
+
+
+    @router.patch("/work-batches/{batch_id}/deadline")
+    async def deadline(
+        batch_id: UUID,
+        command: DeadlineInput,
+        request: Request,
+        actor: Annotated[Actor, Depends(teacher.write)],
+        service: Annotated[WorkService, Depends(get_service)],
+    ) -> WorkChangeView:
+        require_json(request)
+
+        return WorkChangeView.model_validate(
+            await service.update_deadline(
+                actor, batch_id, command.due_at, command.allow_late, command.card_ids
+            )
+        )
+
+
+    @router.patch("/work-batches/{batch_id}/items/{item_id}")
+    async def correct(
+        batch_id: UUID,
+        item_id: UUID,
+        command: CorrectionInput,
+        request: Request,
+        actor: Annotated[Actor, Depends(teacher.write)],
+        service: Annotated[WorkService, Depends(get_service)],
+    ) -> WorkChangeView:
+        require_json(request)
+
+        return WorkChangeView.model_validate(
+            await service.correct(
+                actor, batch_id, item_id, command.source.to_source(), command.card_ids
+            )
+        )
+
+
+    @router.post("/work-batches/{batch_id}/cancel")
+    async def cancel(
+        batch_id: UUID,
+        command: Targets,
+        request: Request,
+        actor: Annotated[Actor, Depends(teacher.write)],
+        service: Annotated[WorkService, Depends(get_service)],
+    ) -> WorkCancelView:
+        require_json(request)
+
+        return WorkCancelView.model_validate(
+            await service.cancel(actor, batch_id, command.card_ids)
+        )
+
+
+    @router.post("/works/{work_id}/items/{item_id}/save-to-bank", status_code=201)
+    async def save_history(
+        work_id: UUID,
+        item_id: UUID,
+        actor: Annotated[Actor, Depends(teacher.write)],
+        service: Annotated[WorkService, Depends(get_service)],
+    ) -> SavedMaterialView:
+        return SavedMaterialView.model_validate(
+            await service.save_history_item(actor, work_id, item_id)
+        )
+
+
+    @router.get("/works/{work_id}/items/{item_id}/files/{file_id}", response_class=Response)
+    async def teacher_file(
+        work_id: UUID,
+        item_id: UUID,
+        file_id: UUID,
+        actor: Annotated[Actor, Depends(teacher.read)],
+        service: Annotated[WorkService, Depends(get_service)],
+    ) -> Response:
+        return attachment(await service.download(actor, work_id, item_id, file_id))
+
+
+    @router.get("/me/teachers/{card_id}/works")
+    async def student_list(
+        card_id: UUID,
+        actor: Annotated[Actor, Depends(student.read)],
+        service: Annotated[WorkService, Depends(get_service)],
+        limit: PageSize = DEFAULT_PAGE_SIZE,
+        after_id: UUID | None = None,
+    ) -> Page[StudentWorkSummary]:
+        rows = await service.list_student(actor, card_id, after_id, limit)
+
+        return Page(
+            items=[StudentWorkSummary.from_detail(row) for row in rows[:limit]],
+            next_after=rows[limit - 1].work.id if len(rows) > limit else None,
+        )
+
+
+    @router.get("/me/teachers/{card_id}/works/{work_id}")
+    async def student_detail(
+        card_id: UUID,
+        work_id: UUID,
+        actor: Annotated[Actor, Depends(student.read)],
+        service: Annotated[WorkService, Depends(get_service)],
+    ) -> StudentWorkDetail:
+        return StudentWorkDetail.from_detail(await service.student_detail(actor, card_id, work_id))
+
+
+    @router.get(
+        "/me/teachers/{card_id}/works/{work_id}/items/{item_id}/files/{file_id}",
+        response_class=Response,
+    )
+    async def student_file(
+        card_id: UUID,
+        work_id: UUID,
+        item_id: UUID,
+        file_id: UUID,
+        actor: Annotated[Actor, Depends(student.read)],
+        service: Annotated[WorkService, Depends(get_service)],
+    ) -> Response:
+        return attachment(await service.download(actor, work_id, item_id, file_id, card_id))
+
+
+    return router
