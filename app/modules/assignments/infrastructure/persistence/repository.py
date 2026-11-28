@@ -4,7 +4,7 @@ from collections import defaultdict
 from collections.abc import Sequence
 from uuid import UUID
 
-from sqlalchemy import delete, insert, select
+from sqlalchemy import delete, insert, or_, select
 from sqlalchemy.dialects.postgresql import insert as upsert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -17,6 +17,10 @@ from app.modules.assignments.infrastructure.persistence.models import (
     AssignmentRow,
     CollectionRow,
     FileRow,
+)
+from app.modules.assignments.infrastructure.persistence.test_models import (
+    QuestionFileRow,
+    TestFileRow,
 )
 
 
@@ -304,12 +308,14 @@ class PostgresAssignmentsRepository:
         return bool(
             await self.db.scalar(
                 select(
-                    select(AssignmentFileRow.file_id)
-                    .where(
-                        AssignmentFileRow.teacher_id == teacher_id,
-                        AssignmentFileRow.file_id == file_id,
+                    or_(
+                        *(
+                            select(row.file_id)
+                            .where(row.teacher_id == teacher_id, row.file_id == file_id)
+                            .exists()
+                            for row in (AssignmentFileRow, QuestionFileRow, TestFileRow)
+                        )
                     )
-                    .exists()
                 )
             )
         )

@@ -29,6 +29,7 @@ class DatabaseSettings(BaseSettings):
 class HttpSettings(BaseSettings):
     model_config = SettingsConfigDict(env_prefix="TUTORFLOW_HTTP_", frozen=True)
     max_request_body_bytes: Annotated[int, Field(gt=0)] = 64 * 1024
+    max_assignment_json_bytes: Annotated[int, Field(gt=0, le=16 * 1024 * 1024)] = 2 * 1024 * 1024
 
 
 class MonitoringSettings(BaseSettings):
