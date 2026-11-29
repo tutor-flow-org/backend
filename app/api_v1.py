@@ -5,6 +5,7 @@ from fastapi import APIRouter
 from app.dependencies import (
     adult_access,
     adult_services,
+    assignment_service,
     authenticated_session,
     authentication_service,
     availability_services,
@@ -24,6 +25,7 @@ from app.dependencies import (
     student_services,
     teacher_access,
 )
+from app.modules.assignments.presentation.http.router import assignments_router
 from app.modules.groups.presentation.http.router import groups_router
 from app.modules.identity.presentation.http.router import identity_router
 from app.modules.scheduling.presentation.http.availability_router import availability_router
@@ -93,3 +95,5 @@ router.include_router(series_router(series_services, teacher_access, student_acc
 router.include_router(
     availability_router(availability_services, teacher_access, student_access, adult_access)
 )
+
+router.include_router(assignments_router(assignment_service, teacher_access))

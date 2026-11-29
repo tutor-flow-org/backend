@@ -14,6 +14,12 @@ from starlette.responses import JSONResponse
 
 MAX_VALIDATION_ERRORS = 20
 DESCRIPTIONS = {
+    "assignment_not_found": "Задание недоступно.",
+    "assignment_collection_not_found": "Коллекция недоступна.",
+    "assignment_file_not_found": "Файл недоступен.",
+    "invalid_assignment": "Проверьте содержимое и параметры задания.",
+    "invalid_assignment_file": "Формат или размер файла недопустим.",
+    "assignment_file_in_use": "Файл используется в задании.",
     "availability_not_found": "Публикация свободного времени недоступна.",
     "availability_conflict": "Свободное время или условия изменились; выберите время заново.",
     "availability_limit": "Сузьте диапазон либо выберите одну публикацию свободного времени.",
@@ -156,6 +162,18 @@ SAFE_LOCATIONS = {
     "include_archived",
     "kind",
     "contact",
+    "title",
+    "text",
+    "links",
+    "file_ids",
+    "tags",
+    "collection_ids",
+    "assignment_id",
+    "file_id",
+    "collection_id",
+    "filename",
+    "q",
+    "tag",
 }
 
 
