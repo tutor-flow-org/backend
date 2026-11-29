@@ -8,6 +8,7 @@ from datetime import UTC, datetime
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from app.config import Settings
+from app.integrations.assignments import PostgresWorkUnitOfWork
 from app.integrations.groups import PostgresGroupsUnitOfWork
 from app.integrations.scheduling import (
     PostgresAvailabilityUnitOfWork,
@@ -17,6 +18,7 @@ from app.integrations.scheduling import (
 from app.integrations.students import PostgresStudentsUnitOfWork, StudentRateLimits
 from app.modules.assignments.application.services.assignments import AssignmentService
 from app.modules.assignments.application.services.tests import TestService
+from app.modules.assignments.application.services.work import WorkService
 from app.modules.assignments.infrastructure.persistence.test_unit_of_work import (
     PostgresTestsUnitOfWork,
 )
@@ -132,6 +134,7 @@ class Services:
     availability: AvailabilityServices
     assignments: AssignmentService
     tests: TestService
+    works: WorkService
 
     @property
     def cookie_name(self) -> str:
@@ -314,6 +317,7 @@ async def build_services(
             SafeFileValidator(),
         ),
         TestService(PostgresTestsUnitOfWork(engine)),
+        WorkService(PostgresWorkUnitOfWork(engine), now_utc),
     )
 
 

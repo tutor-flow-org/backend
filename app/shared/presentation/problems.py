@@ -14,6 +14,12 @@ from starlette.responses import JSONResponse
 
 MAX_VALIDATION_ERRORS = 20
 DESCRIPTIONS = {
+    "work_not_found": "Работа недоступна.",
+    "work_item_not_found": "Задание работы недоступно.",
+    "work_not_open": "Работа ещё не открыта.",
+    "invalid_work": "Некорректные данные работы.",
+    "work_conflict": "Работа изменилась, повторите действие.",
+    "work_cancelled": "Работа отменена.",
     "assignment_not_found": "Задание недоступно.",
     "assignment_collection_not_found": "Коллекция недоступна.",
     "assignment_file_not_found": "Файл недоступен.",
