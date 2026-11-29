@@ -32,10 +32,12 @@ class RequestBodyLimit:
         app: ASGIApp,
         max_bytes: int,
         route_limits: Mapping[tuple[str, str], int] | None = None,
+        route_prefix_limits: Mapping[tuple[str, str], int] | None = None,
     ) -> None:
         self.app = app
         self.max_bytes = max_bytes
         self.route_limits = route_limits or {}
+        self.route_prefix_limits = route_prefix_limits or {}
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] != "http":
@@ -44,7 +46,18 @@ class RequestBodyLimit:
             return
 
         body = bytearray()
-        maximum = self.route_limits.get((scope["method"], scope["path"]), self.max_bytes)
+        method, path = scope["method"], scope["path"]
+        maximum = self.route_limits.get((method, path))
+
+        if maximum is None:
+            maximum = next(
+                (
+                    limit
+                    for (allowed_method, prefix), limit in self.route_prefix_limits.items()
+                    if method == allowed_method and path.startswith(prefix)
+                ),
+                self.max_bytes,
+            )
 
         while True:
             message = await receive()

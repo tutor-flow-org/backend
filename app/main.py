@@ -123,11 +123,21 @@ def create_app(services: Services | None = None) -> FastAPI:
     assignment_policy = (
         services.assignments.policy if services is not None else AssignmentSettings().policy
     )
+    http_settings = HttpSettings()
+    assignment_json_limit = http_settings.max_assignment_json_bytes
 
     application.add_middleware(
         RequestBodyLimit,
-        max_bytes=HttpSettings().max_request_body_bytes,
-        route_limits={("POST", f"{PREFIX}/assignment-files"): assignment_policy.max_file_bytes},
+        max_bytes=http_settings.max_request_body_bytes,
+        route_limits={
+            ("POST", f"{PREFIX}/assignment-files"): assignment_policy.max_file_bytes,
+            ("POST", f"{PREFIX}/assignment-questions"): assignment_json_limit,
+            ("POST", f"{PREFIX}/assignment-tests"): assignment_json_limit,
+        },
+        route_prefix_limits={
+            ("PUT", f"{PREFIX}/assignment-questions/"): assignment_json_limit,
+            ("PUT", f"{PREFIX}/assignment-tests/"): assignment_json_limit,
+        },
     )
     application.add_middleware(RequestObservability, metrics=metrics)
 

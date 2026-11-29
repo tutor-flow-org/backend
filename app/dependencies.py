@@ -5,6 +5,7 @@ from sqlalchemy.exc import ArgumentError
 
 from app.composition import Services, services_from_environment
 from app.modules.assignments.application.services.assignments import AssignmentService
+from app.modules.assignments.application.services.tests import TestService
 from app.modules.groups.application.services.collection import GroupServices
 from app.modules.identity.application.services.authentication import AuthenticationService
 from app.modules.identity.application.services.profiles import ProfileService
@@ -152,3 +153,7 @@ async def availability_services(request: Request) -> AvailabilityServices:
 
 async def assignment_service(request: Request) -> AssignmentService:
     return (await resolve_services(request)).assignments
+
+
+async def test_service(request: Request) -> TestService:
+    return (await resolve_services(request)).tests

@@ -1,6 +1,7 @@
 """Регистрация таблиц модулей для Alembic."""
 
 from app.modules.assignments.infrastructure.persistence.models import AssignmentsBase
+from app.modules.assignments.infrastructure.persistence.test_models import InteractiveTestRow
 from app.modules.groups.infrastructure.persistence.models import GroupsBase
 from app.modules.identity.infrastructure.persistence.models import IdentityBase
 from app.modules.scheduling.infrastructure.models import SchedulingBase
@@ -24,5 +25,6 @@ model_bases = (
     LessonChangeRequestRow,
     SeriesBase,
     AssignmentsBase,
+    InteractiveTestRow,
 )
 target_metadata = metadata
