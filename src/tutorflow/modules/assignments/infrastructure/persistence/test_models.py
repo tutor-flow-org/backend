@@ -1,5 +1,6 @@
 """Таблицы банка вопросов, снимков тестов и ссылок на общие файлы."""
 
+from typing import TypedDict
 from uuid import UUID
 
 from sqlalchemy import (
@@ -18,6 +19,36 @@ from sqlalchemy.orm import Mapped, mapped_column
 from tutorflow.database import Base
 
 
+class ContentData(TypedDict):
+    text: str
+    links: list[str]
+    file_ids: list[str]
+
+
+class QuestionData(TypedDict):
+    content: ContentData | None
+    answer_type: str
+    options: list[str]
+    correct_indices: list[int]
+    points: int
+    private_note: str | None
+    explanation: str | None
+
+
+class TestItemData(TypedDict):
+    id: str
+    spec: QuestionData
+
+
+class TestData(TypedDict):
+    id: str
+    teacher_id: str
+    title: str
+    items: list[TestItemData]
+    time_limit_seconds: int | None
+    shuffle: bool
+
+
 class QuestionRow(Base):
     __tablename__ = "assignments_questions"
     __table_args__ = (
@@ -28,7 +59,7 @@ class QuestionRow(Base):
     id: Mapped[UUID] = mapped_column(primary_key=True)
     teacher_id: Mapped[UUID] = mapped_column(ForeignKey("identity_accounts.id", ondelete="CASCADE"))
     title: Mapped[str] = mapped_column(String(120))
-    spec: Mapped[dict] = mapped_column(JSONB)
+    spec: Mapped[QuestionData] = mapped_column(JSONB)
     tags: Mapped[list[str]] = mapped_column(ARRAY(String(60)))
 
 
@@ -43,7 +74,7 @@ class InteractiveTestRow(Base):
     id: Mapped[UUID] = mapped_column(primary_key=True)
     teacher_id: Mapped[UUID] = mapped_column(ForeignKey("identity_accounts.id", ondelete="CASCADE"))
     title: Mapped[str] = mapped_column(String(120))
-    items: Mapped[list[dict]] = mapped_column(JSONB)
+    items: Mapped[list[TestItemData]] = mapped_column(JSONB)
     time_limit_seconds: Mapped[int | None] = mapped_column(Integer)
     shuffle: Mapped[bool] = mapped_column(Boolean)
 

@@ -37,6 +37,10 @@ def validate_points(points: int) -> None:
         raise AssignmentError("invalid_assignment")
 
 
+def is_answer_type(value: object) -> bool:
+    return isinstance(value, AnswerType)
+
+
 @dataclass(frozen=True)
 class QuestionSpec:
     content: MaterialContent | None
@@ -51,7 +55,7 @@ class QuestionSpec:
         validate_points(self.points)
 
         if (
-            not isinstance(self.answer_type, AnswerType)
+            not is_answer_type(self.answer_type)
             or len(self.options) > MAX_OPTIONS
             or len(self.correct_indices) > MAX_OPTIONS
             or any(type(index) is not int or index < 0 for index in self.correct_indices)

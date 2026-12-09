@@ -1,6 +1,5 @@
 """Транзакционные PostgreSQL-операции занятий, снимков, ответов и истории."""
 
-from dataclasses import asdict
 from datetime import datetime
 from itertools import batched
 from uuid import UUID
@@ -46,8 +45,17 @@ from tutorflow.modules.scheduling.infrastructure.persistence.series_models impor
 )
 
 
-def lesson_values(lesson: Lesson) -> dict:
-    return asdict(lesson.conditions) | dict(
+def lesson_values(lesson: Lesson) -> dict[str, object]:
+    conditions = lesson.conditions
+
+    return dict(
+        starts_at=conditions.starts_at,
+        timezone=conditions.timezone,
+        duration_minutes=conditions.duration_minutes,
+        title=conditions.title,
+        subject=conditions.subject,
+        delivery_format=conditions.delivery_format,
+        private_notes=conditions.private_notes,
         id=lesson.id,
         teacher_id=lesson.teacher_id,
         group_id=lesson.group_id,
@@ -476,7 +484,7 @@ class PostgresLessonsRepository:
             union_all(other_lessons, blocks).order_by("starts_at", "event_id").limit(limit)
         )
 
-        return [CalendarWarning(code, event_id) for event_id, code, starts_at in rows]
+        return [CalendarWarning(code, event_id) for event_id, code, _ in rows]
 
     async def preferences(self, teacher_id: UUID) -> TeachingPreferences:
         row = await self.db.get(TeachingPreferencesRow, teacher_id)

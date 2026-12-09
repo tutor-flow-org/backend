@@ -1,6 +1,6 @@
 """Общая транзакция Scheduling с публичными проекциями карточек и групп."""
 
-from collections.abc import AsyncIterator
+from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from decimal import Decimal
 from uuid import UUID
@@ -49,7 +49,7 @@ class PostgresLessonCards(PostgresCardAccess):
                 select(
                     ConnectionModel.account_id,
                     ConnectionModel.role,
-                    CardResponsibilityModel.account_id,
+                    CardResponsibilityModel.account_id.is_not(None),
                 )
                 .outerjoin(
                     CardResponsibilityModel,
@@ -60,7 +60,7 @@ class PostgresLessonCards(PostgresCardAccess):
                 .where(ConnectionModel.card_id == card_id)
             )
         ).all()
-        responsible = next((row for row in rows if row[2] is not None), None)
+        responsible = next((row for row in rows if row[2]), None)
 
         return ConfirmationRecipient(
             bool(rows),
@@ -151,7 +151,7 @@ class PostgresLessonsUnitOfWork:
         self.sessions = async_sessionmaker(engine, expire_on_commit=False)
 
     @asynccontextmanager
-    async def transaction(self) -> AsyncIterator[LessonTransaction]:
+    async def transaction(self) -> AsyncGenerator[LessonTransaction]:
         async with self.sessions.begin() as db:
             yield LessonTransaction(
                 PostgresLessonsRepository(db),
@@ -166,7 +166,7 @@ class PostgresSeriesUnitOfWork:
         self.sessions = async_sessionmaker(engine, expire_on_commit=False)
 
     @asynccontextmanager
-    async def transaction(self) -> AsyncIterator[SeriesTransaction]:
+    async def transaction(self) -> AsyncGenerator[SeriesTransaction]:
         async with self.sessions.begin() as db:
             yield SeriesTransaction(
                 PostgresLessonsRepository(db),
@@ -182,7 +182,7 @@ class PostgresAvailabilityUnitOfWork:
         self.sessions = async_sessionmaker(engine, expire_on_commit=False)
 
     @asynccontextmanager
-    async def transaction(self) -> AsyncIterator[AvailabilityTransaction]:
+    async def transaction(self) -> AsyncGenerator[AvailabilityTransaction]:
         async with self.sessions.begin() as db:
             yield AvailabilityTransaction(
                 PostgresLessonsRepository(db),

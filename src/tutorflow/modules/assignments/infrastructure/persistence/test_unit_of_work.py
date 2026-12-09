@@ -1,6 +1,6 @@
 """Транзакции конструктора тестов и совместного банка материалов."""
 
-from collections.abc import AsyncIterator
+from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 
 from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker
@@ -15,6 +15,6 @@ class PostgresTestsUnitOfWork:
         self.sessions = async_sessionmaker(engine, expire_on_commit=False)
 
     @asynccontextmanager
-    async def transaction(self) -> AsyncIterator[PostgresTestsRepository]:
+    async def transaction(self) -> AsyncGenerator[PostgresTestsRepository]:
         async with self.sessions.begin() as db:
             yield PostgresTestsRepository(db)

@@ -46,7 +46,10 @@ async def main():
             return {"code": code}
 
 
-        await uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=port)).serve()
+        try:
+            await uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=port)).serve()
+        finally:
+            await services.close_workers()
 
 
 if __name__ == "__main__":

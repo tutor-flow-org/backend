@@ -35,7 +35,7 @@ from tutorflow.modules.assignments.domain.work import (
     WorkItem,
 )
 from tutorflow.modules.identity import Actor, Role
-from tutorflow.modules.scheduling.public import AssignmentLesson
+from tutorflow.modules.scheduling import AssignmentLesson
 from tutorflow.modules.students import CardReference
 
 

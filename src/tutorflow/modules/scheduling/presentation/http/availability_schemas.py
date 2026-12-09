@@ -46,8 +46,8 @@ class WindowInput(Input):
 
 class AudienceInput(Input):
     all_connected: bool = True
-    card_ids: list[UUID] = Field(default_factory=list)
-    group_ids: list[UUID] = Field(default_factory=list)
+    card_ids: list[UUID] = Field(default_factory=list[UUID])
+    group_ids: list[UUID] = Field(default_factory=list[UUID])
 
     def to_audience(self) -> AvailabilityAudience:
         return AvailabilityAudience(self.all_connected, tuple(self.card_ids), tuple(self.group_ids))
@@ -186,8 +186,8 @@ class PublicationPage(BaseModel):
 class StudentHoursInput(Input):
     expected_version: Annotated[int, Field(ge=0)]
     timezone: Annotated[str, Field(min_length=1, max_length=80)] = "UTC"
-    free: list[WindowInput] = Field(default_factory=list)
-    busy: list[WindowInput] = Field(default_factory=list)
+    free: list[WindowInput] = Field(default_factory=list[WindowInput])
+    busy: list[WindowInput] = Field(default_factory=list[WindowInput])
 
 
 class StudentHoursView(BaseModel):

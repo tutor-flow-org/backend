@@ -115,14 +115,13 @@ class ConfiguredDelivery:
 
             result = response.json()
 
-        if (
-            not isinstance(result, dict)
-            or "error_code" in result
-            or "error" in result
-            or (type(result.get("id")) is not int)
-            or (result["id"] <= 0)
-        ):
-            raise DeliveryUnavailable
+        match result:
+            case {"error_code": _} | {"error": _}:
+                raise DeliveryUnavailable
+            case {"id": int() as message_id} if type(message_id) is int and message_id > 0:
+                return
+            case _:
+                raise DeliveryUnavailable
 
 
 class ObservedCodeDelivery:

@@ -11,7 +11,7 @@ from tutorflow.modules.assignments.application.test_contracts import TestsReposi
 from tutorflow.modules.assignments.domain.entities import MaterialFile
 from tutorflow.modules.assignments.domain.work import Work, WorkItem
 from tutorflow.modules.groups import LessonGroups
-from tutorflow.modules.scheduling.public import AssignmentLessons
+from tutorflow.modules.scheduling import AssignmentLessons
 from tutorflow.modules.students import CardAccess
 
 

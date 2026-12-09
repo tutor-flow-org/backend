@@ -22,12 +22,13 @@ from tutorflow.modules.assignments.infrastructure.validation import SafeFileVali
 def build_assignments(
     engine: AsyncEngine,
     now_utc: Callable[[], datetime],
+    validator: SafeFileValidator,
 ) -> tuple[AssignmentService, TestService, WorkService]:
     return (
         AssignmentService(
             PostgresAssignmentsUnitOfWork(engine),
             AssignmentSettings().policy,
-            SafeFileValidator(),
+            validator,
         ),
         TestService(PostgresTestsUnitOfWork(engine)),
         WorkService(PostgresWorkUnitOfWork(engine), now_utc),

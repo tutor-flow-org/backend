@@ -15,10 +15,14 @@ class ArchitectureTest(unittest.TestCase):
         source = (
             "import tutorflow.modules.identity.domain\n"
             "from ..identity import repository\n"
-            "from tutorflow.modules.identity.public import AccountId\n"
+            "from tutorflow.modules.identity import AccountId\n"
             "from .domain import Card\n"
         )
-        violations = list(architecture["violations"](source, Path("students/cards.py")))
+        violations = list(
+            architecture["violations"](
+                source, Path("students/cards.py"), exports={"identity": {"AccountId"}}
+            )
+        )
 
         self.assertEqual(
             violations,
@@ -32,13 +36,19 @@ class ArchitectureTest(unittest.TestCase):
         application = (
             "from ..domain.accounts import Account\n"
             "from ..infrastructure.persistence.repository import PostgresIdentityRepository\n"
-            "from tutorflow.modules.scheduling.public import CalendarPort\n"
+            "from tutorflow.modules.scheduling import CalendarPort\n"
             "from sqlalchemy import Engine\n"
             "from tutorflow.bootstrap import build_services\n"
         )
 
         self.assertEqual(
-            list(architecture["violations"](application, Path("identity/application/service.py"))),
+            list(
+                architecture["violations"](
+                    application,
+                    Path("identity/application/service.py"),
+                    exports={"scheduling": {"CalendarPort"}},
+                )
+            ),
             [
                 (
                     2,
@@ -56,7 +66,7 @@ class ArchitectureTest(unittest.TestCase):
         )
 
         self.assertEqual(
-            list(architecture["violations"](public, Path("identity/public.py"))),
+            list(architecture["violations"](public, Path("identity/__init__.py"))),
             [
                 (1, "tutorflow.modules.identity.presentation.http.router.route"),
                 (2, "tutorflow.modules.identity.application.services.sessions.SessionService"),
@@ -130,21 +140,26 @@ class ArchitectureTest(unittest.TestCase):
             "from .repository import GroupRepository\n"
             "from .models import GroupModel\n"
             "from .router import groups_router\n"
-            "from tutorflow.modules.students.public import CardAccess\n"
+            "from tutorflow.modules.students import CardAccess\n"
             "from tutorflow.modules.students.infrastructure import repository\n"
             "from sqlalchemy import select\n"
         )
 
 
         def rejected(file):
-            return [line for line, _ in architecture["violations"](imports, Path("groups") / file)]
+            return [
+                line
+                for line, _ in architecture["violations"](
+                    imports, Path("groups") / file, exports={"students": {"CardAccess"}}
+                )
+            ]
 
 
         self.assertEqual(rejected("domain.py"), [2, 3, 4, 5, 6, 7])
         self.assertEqual(rejected("service.py"), [3, 4, 6, 7])
         self.assertEqual(rejected("repository.py"), [4, 6])
         self.assertEqual(rejected("router.py"), [2, 3, 6, 7])
-        self.assertEqual(rejected("public.py"), [2, 3, 4, 6, 7])
+        self.assertEqual(rejected("__init__.py"), [2, 3, 4, 6, 7])
 
     def test_compact_package_cannot_reexport_private_dependencies(self):
         source = "from .repository import GroupRepository\n"
@@ -187,13 +202,15 @@ class ArchitectureTest(unittest.TestCase):
             "from tutorflow.modules.groups import *\n"
             "from tutorflow.modules.groups.public import LessonGroups\n"
             "import tutorflow.modules.groups\n"
+            "from tutorflow.modules.assignments.public import InternalPort\n"
+            "from tutorflow.modules.assignments import InternalPort\n"
         )
 
         rejected = list(
             architecture["violations"](source, Path("students/service.py"), exports=exports)
         )
 
-        self.assertEqual([line for line, _ in rejected], [3, 4, 5, 6])
+        self.assertEqual([line for line, _ in rejected], [3, 4, 5, 6, 7, 8])
 
     def test_package_exports_cannot_expose_accidental_stdlib_import(self):
         source = (

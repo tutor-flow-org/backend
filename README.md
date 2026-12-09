@@ -2,7 +2,7 @@
 
 FastAPI, PostgreSQL, SQLAlchemy async, Alembic. Модульный монолит: `src/tutorflow/modules/{identity,students,groups,scheduling,assignments}`, HTTP, БД и наблюдаемость в src/tutorflow/http, database.py и observability, сборка в src/tutorflow/bootstrap.py, межмодульная координация в src/tutorflow/integrations. Требования — [docs](https://github.com/tutor-flow-org/docs).
 
-Пакет `tutorflow` устанавливается через uv из `src/tutorflow`. Корневой `__init__.py` необходим для uv_build; внутренние каталоги используют namespace-пакеты без пустых `__init__.py`. Предметные пакеты groups и identity объявляют небольшой публичный интерфейс через содержательный `__init__.py` и явный `__all__`; остальные модули сохраняют `public.py` до поэтапного перехода. Рабочий каталог процесса — каталог развертывания с `alembic.ini` и `migrations/`; Docker устанавливает пакет без editable-режима.
+Пакет `tutorflow` устанавливается через uv из `src/tutorflow`. Корневой `__init__.py` необходим для uv_build; внутренние каталоги используют namespace-пакеты без пустых `__init__.py`. Предметные пакеты groups, identity, students и scheduling объявляют небольшой публичный интерфейс через содержательный `__init__.py` и явный `__all__`. Assignments не имеет внешних предметных потребителей и остаётся namespace-пакетом. Межмодульные импорты разрешены только через объявленный интерфейс; адаптеры сборки имеют отдельную ответственность. Рабочий каталог процесса — каталог развертывания с `alembic.ini` и `migrations/`; Docker устанавливает пакет без editable-режима.
 
 ## Запуск и проверка
 
@@ -13,7 +13,7 @@ uv run --locked poe check-quick
 uv run --locked poe check
 ```
 
-Полная проверка включает архитектуру, Python-оформление, Ruff, Pyright, OpenAPI и pytest. Интеграционные тесты создают отдельные PostgreSQL-схемы; Docker нужен для временного PostgreSQL. `uv run --locked pytest -q -m br_001` проверяет конкретное правило. `uv run --locked poe format` применяет Ruff и собственные правила пустых строк, не удаляя комментарии и docstring. Все команды определены в `pyproject.toml`; `scripts/check.sh` и `scripts/format.sh` — совместимые обёртки.
+Полная проверка включает архитектуру, Python-оформление, Ruff, строгий Pyright для всего src/tutorflow, OpenAPI и pytest. Python 3.15.3 и coverage 7.18.0 задают отдельную базовую линию измерения покрытия. Интеграционные тесты создают отдельные PostgreSQL-схемы; Docker нужен для временного PostgreSQL. `uv run --locked pytest -q -m br_001` проверяет конкретное правило. `uv run --locked poe format` применяет Ruff и собственные правила пустых строк, не удаляя комментарии и docstring. Все команды определены в `pyproject.toml`; `scripts/check.sh` и `scripts/format.sh` — совместимые обёртки.
 
 Для локального приложения запускай управляемый DEV из [agents](https://github.com/tutor-flow-org/agents), либо настрой PostgreSQL и Mailpit через [ops](https://github.com/tutor-flow-org/ops) и запусти из backend: `uv run --locked alembic upgrade head`, затем `uv run --locked uvicorn tutorflow.main:app`. Передай IDENTITY_DATABASE_URL, IDENTITY_SECRET и остальные настройки из локального окружения; реальные секреты не коммить.
 

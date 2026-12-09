@@ -61,3 +61,61 @@ def test_password_hashing_does_not_block_event_loop(monkeypatch):
     monkeypatch.setattr(passwords, "hasher", SimpleNamespace(hash=slow_hash))
     asyncio.run(run())
     assert events == ["heartbeat", "hashed"]
+
+
+def test_worker_close_drains_cancelled_calls_and_rejects_waiting_admission():
+    from threading import Event
+
+    import pytest
+
+    from tutorflow.runtime import BoundedWorker, WorkerBusy
+
+
+    entered = Event()
+    release = Event()
+
+
+    def operation() -> str:
+        entered.set()
+
+        if not release.wait(5):
+            raise RuntimeError("Тест не освободил поток")
+
+        return "done"
+
+
+    async def run():
+        worker = BoundedWorker(1, 1)
+        active = asyncio.create_task(worker.run(operation))
+
+        try:
+            assert await asyncio.to_thread(entered.wait, 1)
+            active.cancel()
+
+            with pytest.raises(asyncio.CancelledError):
+                await active
+
+            queued = asyncio.create_task(worker.run(lambda: "unexpected"))
+
+            await asyncio.sleep(0)
+
+            closing = asyncio.create_task(worker.aclose())
+
+            await asyncio.sleep(0)
+
+            assert not closing.done()
+
+            with pytest.raises(WorkerBusy):
+                await worker.run(lambda: "unexpected")
+        finally:
+            release.set()
+
+        await closing
+
+        with pytest.raises(WorkerBusy):
+            await queued
+
+        await worker.aclose()
+
+
+    asyncio.run(run())

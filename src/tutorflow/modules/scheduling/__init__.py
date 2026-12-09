@@ -21,3 +21,6 @@ class AssignmentLessons(Protocol):
     async def find_assignment_lesson(
         self, teacher_id: UUID, lesson_id: UUID, *, lock: bool = False
     ) -> AssignmentLesson | None: ...
+
+
+__all__ = ["AssignmentParticipant", "AssignmentLesson", "AssignmentLessons"]
