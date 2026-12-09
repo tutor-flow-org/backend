@@ -1,6 +1,7 @@
 """PostgreSQL-хранение серий, экземпляров и ограниченной истории изменений."""
 
 from datetime import datetime
+from itertools import batched
 from uuid import UUID
 
 from sqlalchemy import delete, or_, select, text, update
@@ -8,6 +9,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from tutorflow.modules.scheduling.application.series_contracts import (
+    PreparedOccurrence,
     SavedSeriesRequest,
     SeriesRevision,
 )
@@ -189,6 +191,36 @@ class PostgresSeriesRepository:
                 suppressed=occurrence.suppressed,
             )
         )
+
+    async def add_prepared(self, items: list[PreparedOccurrence]) -> None:
+        unique: dict[UUID, PreparedOccurrence] = {}
+
+        for item in items:
+            unique.setdefault(item.occurrence.lesson.id, item)
+
+        inserted = await self.lessons.add_prepared(
+            [(item.occurrence.lesson, item.fingerprint) for item in unique.values()]
+        )
+        selected = [item for key, item in unique.items() if key in inserted]
+
+        for batch in batched(selected, 100, strict=False):
+            await self.db.execute(
+                insert(SeriesOccurrenceRow).values(
+                    [
+                        dict(
+                            lesson_id=item.occurrence.lesson.id,
+                            series_id=item.occurrence.series_id,
+                            segment_id=item.occurrence.segment_id,
+                            local_date=item.occurrence.local_date,
+                            customized=item.occurrence.customized,
+                            suppressed=item.occurrence.suppressed,
+                        )
+                        for item in batch
+                    ]
+                )
+            )
+
+        await self.lessons.append_revisions([item.revision for item in selected])
 
     async def set_suppressed(self, lesson_id: UUID, suppressed: bool) -> None:
         await self.db.execute(

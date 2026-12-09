@@ -472,14 +472,14 @@ async def test_series_creation_audit_failure_rolls_back_series_lessons_and_reque
     headers = await teacher(client, inbox, "teacher@example.com")
     student = await card(client, headers)
     body = series_body(student["id"], request_id=str(uuid4()))
-    original = PostgresLessonsRepository.append_revision
+    original = PostgresLessonsRepository.append_revisions
 
 
     async def fail(self, revision):
         raise RuntimeError("audit unavailable")
 
 
-    monkeypatch.setattr(PostgresLessonsRepository, "append_revision", fail)
+    monkeypatch.setattr(PostgresLessonsRepository, "append_revisions", fail)
 
     failed = await client.post(f"{BASE}/lesson-series", json=body, headers=headers)
 
@@ -492,10 +492,12 @@ async def test_series_creation_audit_failure_rolls_back_series_lessons_and_reque
             "scheduling_series_revisions",
             "scheduling_series_occurrences",
             "scheduling_lessons",
+            "scheduling_lesson_participants",
+            "scheduling_lesson_revisions",
         ):
             assert await connection.scalar(text(f"SELECT count(*) FROM {table}")) == 0
 
-    monkeypatch.setattr(PostgresLessonsRepository, "append_revision", original)
+    monkeypatch.setattr(PostgresLessonsRepository, "append_revisions", original)
 
     await create_series(client, headers, body)
 
@@ -676,4 +678,57 @@ async def test_retired_revisions_do_not_consume_active_preparation_budget(databa
         assert (
             len((await owner.get(f"{BASE}/lesson-series/{saved['id']}/history")).json()["items"])
             == 5
+        )
+
+
+@pytest.mark.br_038
+async def test_series_creation_batches_rows_and_preserves_every_snapshot(client, inbox, database):
+    from sqlalchemy import event, text
+
+
+    headers = await teacher(client, inbox, "batch@example.com")
+    cards = [await card(client, headers, name=f"Ученик {index}") for index in range(4)]
+    body = series_body(cards[0]["id"], recurrence={"frequency": "daily", "count": 80})
+    body["lesson"]["participants"] = [
+        {"card_id": item["id"], "price": {"amount": "100"}} for item in cards
+    ]
+    executions = 0
+
+
+    def count(*args):
+        nonlocal executions
+
+        executions += 1
+
+
+    event.listen(database.sync_engine, "before_cursor_execute", count)
+
+    try:
+        await create_series(client, headers, body)
+    finally:
+        event.remove(database.sync_engine, "before_cursor_execute", count)
+
+    # A fixed number of bounded INSERTs, including the second participant batch.
+    # An INSERT/DELETE/SELECT per occurrence is a regression.
+    assert executions <= 18
+
+    async with database.connect() as connection:
+        expected = {
+            "scheduling_lessons": 80,
+            "scheduling_lesson_participants": 320,
+            "scheduling_series_occurrences": 80,
+            "scheduling_lesson_revisions": 80,
+        }
+
+        for table, rows in expected.items():
+            assert await connection.scalar(text(f"SELECT count(*) FROM {table}")) == rows
+
+        assert (
+            await connection.scalar(
+                text(
+                    "SELECT count(*) FROM scheduling_lesson_revisions "
+                    "WHERE jsonb_array_length(snapshot->'participants') = 4"
+                )
+            )
+            == 80
         )
