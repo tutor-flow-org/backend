@@ -27,6 +27,17 @@ jobs:
       - run: uv sync --locked
       - run: uvx --from pre-commit==4.7.0 pre-commit run --all-files
       - run: scripts/check.sh
+      - name: OpenAPI compatibility
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          git fetch --no-tags --depth=1 origin "$BASE_SHA"
+          git show "$BASE_SHA:openapi.json" > "$RUNNER_TEMP/base-openapi.json"
+          curl --fail --location --silent --show-error https://github.com/oasdiff/oasdiff/releases/download/v1.42.0/oasdiff_1.42.0_linux_amd64.tar.gz -o "$RUNNER_TEMP/oasdiff.tar.gz"
+          echo "38e86350eac8a1cb6e0dfe2e87b0fee04ebb44f552e2db693ce7284cbaed9462  $RUNNER_TEMP/oasdiff.tar.gz" | sha256sum --check
+          tar -xzf "$RUNNER_TEMP/oasdiff.tar.gz" -C "$RUNNER_TEMP" oasdiff
+          python3 scripts/check-openapi-compat.py "$RUNNER_TEMP/base-openapi.json" --oasdiff "$RUNNER_TEMP/oasdiff"
   integration:
     uses: tutor-flow-org/.github/.github/workflows/reusable-integration.yml@637a03b81580b468f57ae4fa3ac61beeaacf5164
     permissions:

@@ -283,7 +283,21 @@ async def validation_problem(request: Request, error: Exception) -> ProblemRespo
 PROBLEM_RESPONSES: dict[int | str, dict[str, Any]] = {
     status: {
         "description": HTTPStatus(status).phrase,
-        "content": {"application/problem+json": {"schema": Problem.model_json_schema()}},
+        "content": {
+            "application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}
+        },
     }
     for status in (400, 401, 403, 404, 405, 409, 413, 415, 422, 429, 500, 503)
 }
+
+
+def register_problem_schemas(schema: dict[str, Any]) -> None:
+    problem = Problem.model_json_schema(ref_template="#/components/schemas/{model}")
+    definitions = problem.pop("$defs", {})
+    schemas = schema.setdefault("components", {}).setdefault("schemas", {})
+
+    for name, definition in {**definitions, "Problem": problem}.items():
+        if name in schemas and schemas[name] != definition:
+            raise ValueError(f"OpenAPI: конфликт схемы {name}")
+
+        schemas[name] = definition

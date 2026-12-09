@@ -5,7 +5,7 @@ from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from functools import cache
 from pathlib import Path
-from typing import Literal
+from typing import Any, Literal
 
 from alembic.config import Config
 from alembic.script import ScriptDirectory
@@ -37,7 +37,21 @@ from app.shared.infrastructure.logging import configure_logging
 from app.shared.infrastructure.metrics import process_metrics
 from app.shared.presentation.http import RequestBodyLimit
 from app.shared.presentation.observability import RequestObservability
-from app.shared.presentation.problems import PROBLEM_RESPONSES, http_problem, validation_problem
+from app.shared.presentation.problems import (
+    PROBLEM_RESPONSES,
+    http_problem,
+    register_problem_schemas,
+    validation_problem,
+)
+
+
+class TutorFlowAPI(FastAPI):
+    def openapi(self) -> dict[str, Any]:
+        schema = super().openapi()
+
+        register_problem_schemas(schema)
+
+        return schema
 
 
 class HealthStatus(BaseModel):
@@ -67,7 +81,7 @@ def create_app(services: Services | None = None) -> FastAPI:
     configure_logging()
 
     metrics = services.metrics if services is not None else process_metrics()
-    application = FastAPI(
+    application = TutorFlowAPI(
         title="TutorFlow API", responses=PROBLEM_RESPONSES, lifespan=application_lifespan
     )
     application.state.services = services

@@ -12,7 +12,7 @@ uv run --locked python scripts/format-python.py check
 uv run --locked python -m scripts.openapi --check
 uv run --locked python -m unittest discover -s scripts -p 'test_*.py'
 if [ "${1:-all}" = --quick ]; then
-    uv run --locked pytest -q tests/test_health.py tests/test_architecture.py
+    uv run --locked pytest -q tests/unit/system/test_health.py tests/unit/system/test_architecture.py
 else
     uv run --locked pytest -q
 fi

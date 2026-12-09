@@ -8,8 +8,8 @@ import pytest
 
 from app.composition import build_services
 from tests.identity_testkit import IDENTITY_SECRET
+from tests.integration.scheduling.test_lessons_api import BASE, create_lesson, lesson_body
 from tests.students_testkit import card, client_for, invitation, signup, teacher
-from tests.test_lessons_api import BASE, create_lesson, lesson_body
 
 
 pytestmark = [
