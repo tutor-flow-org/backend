@@ -418,8 +418,8 @@ async def test_test_migration_preserves_bank_and_refuses_data_loss(cluster):
         await migrate(database, "head")
         await check_schema(database)
 
-        from tutorflow.modules.assignments.application.services.tests import TestService
         from tutorflow.modules.assignments.application.test_contracts import TestDraft
+        from tutorflow.modules.assignments.application.tests import TestService
         from tutorflow.modules.assignments.infrastructure.persistence.test_unit_of_work import (
             PostgresTestsUnitOfWork,
         )

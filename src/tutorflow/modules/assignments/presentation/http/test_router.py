@@ -8,7 +8,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, Query, Request, Response
 
 from tutorflow.modules.assignments.application.contracts import Download
-from tutorflow.modules.assignments.application.services.tests import TestService
+from tutorflow.modules.assignments.application.tests import TestService
 from tutorflow.modules.assignments.domain.values import (
     DEFAULT_PAGE_SIZE,
     TAG_MAX_LENGTH,

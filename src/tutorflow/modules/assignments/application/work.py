@@ -1,26 +1,12 @@
-"""Выдача работ, чтение своей истории, изменение сроков и безопасные исправления."""
+"""Сценарии назначения работ, получатели и снимки материалов."""
 
 from collections.abc import Callable
 from dataclasses import replace
 from datetime import datetime
 from uuid import UUID, uuid4
 
+from tutorflow.modules.assignments.application.bank import require_page_size, require_teacher
 from tutorflow.modules.assignments.application.contracts import Download
-from tutorflow.modules.assignments.application.services.assignments import (
-    require_page_size,
-    require_teacher,
-)
-from tutorflow.modules.assignments.application.services.work_recipients import (
-    lesson_recipients,
-    owned_card,
-    resolve_recipients,
-)
-from tutorflow.modules.assignments.application.services.work_sources import (
-    lock_snapshot_files,
-    owned_history_item,
-    resolve_source,
-    save_snapshot,
-)
 from tutorflow.modules.assignments.application.work_contracts import (
     LessonRecipient,
     SavedMaterial,
@@ -28,19 +14,221 @@ from tutorflow.modules.assignments.application.work_contracts import (
     WorkChangeResult,
     WorkDetail,
     WorkDraft,
+    WorkRepository,
     WorkSource,
+    WorkTransaction,
+    WorkUnitOfWork,
 )
-from tutorflow.modules.assignments.application.work_ports import WorkTransaction, WorkUnitOfWork
+from tutorflow.modules.assignments.domain.entities import Assignment
 from tutorflow.modules.assignments.domain.exceptions import AssignmentError
+from tutorflow.modules.assignments.domain.tests import InteractiveTest
+from tutorflow.modules.assignments.domain.values import MaterialContent
 from tutorflow.modules.assignments.domain.work import (
     DEFAULT_WORK_TITLE,
     MAX_WORK_ITEMS,
     MAX_WORK_RECIPIENTS,
+    MaterialSnapshot,
     Work,
     WorkItem,
 )
 from tutorflow.modules.identity import Actor, Role
+from tutorflow.modules.scheduling.public import AssignmentLesson
 from tutorflow.modules.students import CardReference
+
+
+async def owned_card(
+    unit: WorkTransaction, actor: Actor, card_id: UUID, *, lock: bool = False, active: bool = False
+) -> CardReference:
+    card = await unit.cards.find_owned(card_id, actor.account_id, lock=lock)
+
+    if card is None:
+        raise AssignmentError("student_card_not_found")
+
+    if active and card.archived:
+        raise AssignmentError("student_card_archived")
+
+    return card
+
+
+async def owned_lesson(
+    unit: WorkTransaction, actor: Actor, lesson_id: UUID, *, lock: bool = False
+) -> AssignmentLesson:
+    lesson = await unit.lessons.find_assignment_lesson(actor.account_id, lesson_id, lock=lock)
+
+    if lesson is None:
+        raise AssignmentError("lesson_not_found")
+
+    return lesson
+
+
+async def group_members(
+    unit: WorkTransaction, actor: Actor, group_id: UUID, *, lock: bool = False
+) -> set[UUID]:
+    group = await unit.groups.find(group_id, actor.account_id, lock=lock)
+
+    if group is None:
+        raise AssignmentError("group_not_found")
+
+    if group.archived:
+        raise AssignmentError("group_archived")
+
+    members = await unit.groups.members(group.id, MAX_WORK_RECIPIENTS + 1)
+
+    return {member.card_id for member in members}
+
+
+async def resolve_recipients(
+    unit: WorkTransaction, actor: Actor, draft: WorkDraft
+) -> tuple[UUID, ...]:
+    if any(
+        len(values) > MAX_WORK_RECIPIENTS
+        for values in (draft.card_ids, draft.group_ids, draft.exclude_card_ids)
+    ):
+        raise AssignmentError("invalid_work")
+
+    card_ids = set(draft.card_ids)
+    groups = {
+        group_id: await group_members(unit, actor, group_id)
+        for group_id in sorted(set(draft.group_ids))
+    }
+
+    for members in groups.values():
+        card_ids.update(members)
+
+    lesson = (
+        await owned_lesson(unit, actor, draft.lesson_id) if draft.lesson_id is not None else None
+    )
+    lesson_cards = {item.card_id for item in lesson.participants} if lesson else set()
+    excluded = set(draft.exclude_card_ids)
+
+    if excluded and (not draft.include_lesson_participants or not excluded <= lesson_cards):
+        raise AssignmentError("invalid_work")
+
+    if draft.include_lesson_participants:
+        card_ids.update(lesson_cards - excluded)
+
+    if not 1 <= len(card_ids) <= MAX_WORK_RECIPIENTS:
+        raise AssignmentError("invalid_work")
+
+    for card_id in sorted(card_ids):
+        await owned_card(unit, actor, card_id, lock=True, active=True)
+
+    for group_id, members in groups.items():
+        if await group_members(unit, actor, group_id, lock=True) != members:
+            raise AssignmentError("work_conflict")
+
+    if lesson is not None:
+        locked = await owned_lesson(unit, actor, lesson.id, lock=True)
+
+        if {item.card_id for item in locked.participants} != lesson_cards:
+            raise AssignmentError("work_conflict")
+
+    return tuple(sorted(card_ids))
+
+
+async def lesson_recipients(
+    unit: WorkTransaction, actor: Actor, lesson_id: UUID
+) -> tuple[LessonRecipient, ...]:
+    lesson = await owned_lesson(unit, actor, lesson_id)
+    result = []
+
+    for participant in lesson.participants:
+        card = await unit.cards.find_owned(participant.card_id, actor.account_id, lock=False)
+
+        result.append(
+            LessonRecipient(
+                participant.card_id, participant.name, card is not None and not card.archived
+            )
+        )
+
+    return tuple(result)
+
+
+async def owned_history_item(
+    repository: WorkRepository, teacher_id: UUID, work_id: UUID, item_id: UUID
+) -> WorkItem:
+    item = await repository.find_history_item(teacher_id, work_id, item_id)
+
+    if item is None:
+        raise AssignmentError("work_item_not_found")
+
+    return item
+
+
+async def resolve_source(
+    repository: WorkRepository, teacher_id: UUID, source: WorkSource
+) -> MaterialSnapshot | InteractiveTest:
+    if source.assignment_id is not None:
+        overview = await repository.find_assignment(teacher_id, source.assignment_id)
+
+        if overview is None:
+            raise AssignmentError("assignment_not_found")
+
+        assignment = overview.assignment
+
+        return MaterialSnapshot(assignment.title, assignment.description, assignment.content)
+
+    if source.test_id is not None:
+        test = await repository.find_test(teacher_id, source.test_id)
+
+        if test is None:
+            raise AssignmentError("assignment_test_not_found")
+
+        test.require_ready()
+
+        return test
+
+    if source.material is not None:
+        draft = source.material
+        content = MaterialContent(draft.text, draft.links, draft.file_ids)
+        files = await repository.list_files(teacher_id, content.file_ids)
+
+        if len(files) != len(content.file_ids):
+            raise AssignmentError("assignment_file_not_found")
+
+        return MaterialSnapshot(
+            draft.title or Assignment.suggest_title(content, files), draft.description, content
+        )
+
+    assert source.history_work_id is not None and source.history_item_id is not None
+
+    return (
+        await owned_history_item(
+            repository, teacher_id, source.history_work_id, source.history_item_id
+        )
+    ).snapshot
+
+
+async def lock_snapshot_files(
+    repository: WorkRepository,
+    teacher_id: UUID,
+    snapshots: tuple[MaterialSnapshot | InteractiveTest, ...],
+) -> None:
+    file_ids = tuple(sorted({file_id for snapshot in snapshots for file_id in snapshot.file_ids}))
+
+    if len(await repository.list_files(teacher_id, file_ids, lock=True)) != len(file_ids):
+        raise AssignmentError("assignment_file_not_found")
+
+
+async def save_snapshot(
+    repository: WorkRepository, teacher_id: UUID, snapshot: MaterialSnapshot | InteractiveTest
+) -> SavedMaterial:
+    if isinstance(snapshot, InteractiveTest):
+        test = replace(
+            snapshot, id=uuid4(), items=tuple(replace(item, id=uuid4()) for item in snapshot.items)
+        )
+
+        await repository.save_test(test)
+
+        return SavedMaterial("test", test.id)
+
+    assignment = Assignment(
+        uuid4(), teacher_id, snapshot.title, snapshot.description, snapshot.content
+    )
+
+    await repository.save_assignment(assignment)
+
+    return SavedMaterial("assignment", assignment.id)
 
 
 async def student_card(unit: WorkTransaction, actor: Actor, card_id: UUID) -> CardReference:
