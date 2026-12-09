@@ -5,7 +5,10 @@ from contextlib import AbstractAsyncContextManager
 from dataclasses import dataclass, replace
 from uuid import UUID
 
-from tutorflow.modules.groups.domain import (
+from tutorflow.modules.identity import Actor, Role
+from tutorflow.modules.students.public import CardAccess
+
+from .domain import (
     Group,
     GroupError,
     GroupOverview,
@@ -14,9 +17,7 @@ from tutorflow.modules.groups.domain import (
     Participation,
     Price,
 )
-from tutorflow.modules.groups.repository import GroupRepository
-from tutorflow.modules.identity.public import Actor, Role
-from tutorflow.modules.students.public import CardAccess
+from .repository import GroupRepository
 
 
 PAGE_MAX_SIZE = 100

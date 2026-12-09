@@ -6,8 +6,8 @@ from datetime import datetime
 from typing import Protocol
 from uuid import UUID
 
-from tutorflow.modules.groups.public import LessonGroups
-from tutorflow.modules.identity.public import Actor
+from tutorflow.modules.groups import LessonGroups
+from tutorflow.modules.identity import Actor
 from tutorflow.modules.scheduling.application.lesson_contracts import (
     CalendarWarning,
     LessonCursor,

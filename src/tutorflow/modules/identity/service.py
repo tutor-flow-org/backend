@@ -7,7 +7,8 @@ from datetime import datetime, timedelta
 from typing import Protocol
 from uuid import UUID
 
-from tutorflow.modules.identity.domain import (
+from . import ChildManagement, PublicProfile
+from .domain import (
     Account,
     AttemptLimit,
     Contact,
@@ -23,7 +24,6 @@ from tutorflow.modules.identity.domain import (
     SignedIn,
     validate_password,
 )
-from tutorflow.modules.identity.public import ChildManagement, PublicProfile
 
 
 class IdentityStore(Protocol):

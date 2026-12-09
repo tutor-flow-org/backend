@@ -7,7 +7,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, Query, Request
 from pydantic import AwareDatetime
 
-from tutorflow.modules.identity.public import Actor
+from tutorflow.modules.identity import Actor
 from tutorflow.modules.scheduling.application.services.lesson_collection import LessonServices
 from tutorflow.modules.scheduling.presentation.http.completion_router import completion_router
 from tutorflow.modules.scheduling.presentation.http.lesson_changes_router import (

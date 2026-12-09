@@ -6,8 +6,12 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, Request
 
-from tutorflow.modules.groups.domain import GroupError
-from tutorflow.modules.groups.schemas import (
+from tutorflow.modules.identity import Actor
+from tutorflow.shared.presentation.http import RequestAccess, require_json
+from tutorflow.shared.presentation.problems import ProblemResponse, problem_response, request_id
+
+from .domain import GroupError
+from .schemas import (
     Amount,
     GroupCreate,
     GroupPatch,
@@ -20,10 +24,7 @@ from tutorflow.modules.groups.schemas import (
     PageSize,
     ParticipationView,
 )
-from tutorflow.modules.groups.service import DEFAULT_PAGE_SIZE, GroupService
-from tutorflow.modules.identity.public import Actor
-from tutorflow.shared.presentation.http import RequestAccess, require_json
-from tutorflow.shared.presentation.problems import ProblemResponse, problem_response, request_id
+from .service import DEFAULT_PAGE_SIZE, GroupService
 
 
 def groups_router(

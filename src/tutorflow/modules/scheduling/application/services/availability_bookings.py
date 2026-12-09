@@ -4,7 +4,7 @@ from datetime import datetime
 from hashlib import sha256
 from uuid import UUID, uuid4
 
-from tutorflow.modules.identity.public import Actor, Role
+from tutorflow.modules.identity import Actor, Role
 from tutorflow.modules.scheduling.application.availability_ports import AvailabilityTransaction
 from tutorflow.modules.scheduling.application.lesson_contracts import LessonPatch, LessonRevision
 from tutorflow.modules.scheduling.application.services.availability_access import (

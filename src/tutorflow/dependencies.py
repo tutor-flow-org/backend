@@ -8,7 +8,7 @@ from tutorflow.modules.assignments.application.services.assignments import Assig
 from tutorflow.modules.assignments.application.services.tests import TestService
 from tutorflow.modules.assignments.application.services.work import WorkService
 from tutorflow.modules.groups.service import GroupService
-from tutorflow.modules.identity.public import Actor, InvitedSession, Principal, Role
+from tutorflow.modules.identity import Actor, InvitedSession, Principal, Role
 from tutorflow.modules.identity.registration import RegistrationService
 from tutorflow.modules.identity.router import (
     LOCAL_SESSION_COOKIE,

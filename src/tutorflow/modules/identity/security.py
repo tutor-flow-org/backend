@@ -16,7 +16,7 @@ from email_validator import EmailNotValidError, validate_email
 from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-from tutorflow.modules.identity.domain import (
+from .domain import (
     CONTACT_MAX_LENGTH,
     REGISTRATION_CODE_DIGITS,
     Contact,

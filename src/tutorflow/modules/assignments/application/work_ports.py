@@ -8,7 +8,7 @@ from uuid import UUID
 from tutorflow.modules.assignments.application.contracts import Download
 from tutorflow.modules.assignments.application.test_ports import TestsRepository
 from tutorflow.modules.assignments.domain.work import Work, WorkItem
-from tutorflow.modules.groups.public import LessonGroups
+from tutorflow.modules.groups import LessonGroups
 from tutorflow.modules.scheduling.public import AssignmentLessons
 from tutorflow.modules.students.public import CardAccess
 

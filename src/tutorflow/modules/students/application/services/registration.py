@@ -2,7 +2,7 @@
 
 from uuid import UUID
 
-from tutorflow.modules.identity.public import InvitedRegistration, InvitedSession, Role
+from tutorflow.modules.identity import InvitedRegistration, InvitedSession, Role
 from tutorflow.modules.students.application.ports import (
     CardInvitationAccess,
     ConnectionAcceptance,

@@ -27,7 +27,7 @@ from tutorflow.modules.assignments.infrastructure.persistence.test_repository im
     decode_test_snapshot,
     encode_test_snapshot,
 )
-from tutorflow.modules.identity.public import Actor, Role
+from tutorflow.modules.identity import Actor, Role
 
 
 pytestmark = pytest.mark.anyio

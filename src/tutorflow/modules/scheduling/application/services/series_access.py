@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from uuid import UUID, uuid4
 
-from tutorflow.modules.identity.public import Actor
+from tutorflow.modules.identity import Actor
 from tutorflow.modules.scheduling.application.lesson_contracts import LessonDraft
 from tutorflow.modules.scheduling.application.series_contracts import SeriesRevision
 from tutorflow.modules.scheduling.application.series_ports import (

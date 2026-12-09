@@ -7,7 +7,7 @@ from uuid import UUID
 from fastapi import Query
 from pydantic import BaseModel, ConfigDict, Field
 
-from tutorflow.modules.groups.domain import (
+from .domain import (
     NAME_MAX_LENGTH,
     NOTES_MAX_LENGTH,
     PRICE_QUANTUM,
@@ -16,7 +16,7 @@ from tutorflow.modules.groups.domain import (
     Participation,
     Price,
 )
-from tutorflow.modules.groups.service import PAGE_MAX_SIZE
+from .service import PAGE_MAX_SIZE
 
 
 PageSize = Annotated[int, Query(ge=1, le=PAGE_MAX_SIZE)]

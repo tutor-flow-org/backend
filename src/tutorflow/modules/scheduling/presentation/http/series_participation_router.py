@@ -6,7 +6,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, Request
 
-from tutorflow.modules.identity.public import Actor
+from tutorflow.modules.identity import Actor
 from tutorflow.modules.scheduling.application.services.series_collection import SeriesServices
 from tutorflow.modules.scheduling.domain.lessons import ReplyState
 from tutorflow.modules.scheduling.presentation.http.lesson_schemas import ReplyInput

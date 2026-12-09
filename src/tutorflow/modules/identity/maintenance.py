@@ -6,8 +6,8 @@ from prometheus_client import CollectorRegistry, Gauge, generate_latest
 from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker
 
-from tutorflow.modules.identity.domain import PurgedIdentityRecords
-from tutorflow.modules.identity.models import LoginSessionModel, RateWindowModel, RegistrationModel
+from .domain import PurgedIdentityRecords
+from .models import LoginSessionModel, RateWindowModel, RegistrationModel
 
 
 class IdentityRetention:

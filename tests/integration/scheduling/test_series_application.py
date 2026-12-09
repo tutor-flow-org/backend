@@ -7,7 +7,7 @@ from uuid import UUID, uuid4
 import pytest
 
 from tests.students_testkit import card, teacher
-from tutorflow.modules.identity.public import Actor, Role
+from tutorflow.modules.identity import Actor, Role
 from tutorflow.modules.scheduling.application.lesson_contracts import LessonDraft, ParticipantDraft
 from tutorflow.modules.scheduling.application.series_contracts import SeriesCreate
 from tutorflow.modules.scheduling.domain.recurrence import Frequency, RecurrenceDraft

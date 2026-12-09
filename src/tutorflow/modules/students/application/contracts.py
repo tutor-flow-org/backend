@@ -1,10 +1,10 @@
 """Контракты списков, приглашений и результатов карточки."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 from uuid import UUID
 
-from tutorflow.modules.identity.public import ChildManagement, PublicProfile, Role, field
+from tutorflow.modules.identity import ChildManagement, PublicProfile, Role
 from tutorflow.modules.students.domain.entities import StudentCard
 from tutorflow.modules.students.domain.values import Money
 

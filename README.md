@@ -2,7 +2,7 @@
 
 FastAPI, PostgreSQL, SQLAlchemy async, Alembic. Модульный монолит: `src/tutorflow/modules/{identity,students,groups,scheduling,assignments}`, общие примитивы в src/tutorflow/shared, сборка в src/tutorflow/composition.py, межмодульная координация в src/tutorflow/integrations. Требования — [docs](https://github.com/tutor-flow-org/docs).
 
-Пакет `tutorflow` устанавливается через uv из `src/tutorflow`. Корневой `__init__.py` необходим для uv_build; внутренние каталоги используют namespace-пакеты без пустых `__init__.py`. Публичные проекции остаются в `public.py`, без массовых реэкспортов. Рабочий каталог процесса — каталог развертывания с `alembic.ini` и `migrations/`; Docker устанавливает пакет без editable-режима.
+Пакет `tutorflow` устанавливается через uv из `src/tutorflow`. Корневой `__init__.py` необходим для uv_build; внутренние каталоги используют namespace-пакеты без пустых `__init__.py`. Предметные пакеты groups и identity объявляют небольшой публичный интерфейс через содержательный `__init__.py` и явный `__all__`; остальные модули сохраняют `public.py` до поэтапного перехода. Рабочий каталог процесса — каталог развертывания с `alembic.ini` и `migrations/`; Docker устанавливает пакет без editable-режима.
 
 ## Запуск и проверка
 
@@ -24,7 +24,7 @@ HTTP-схема — openapi.json. При согласованном измене
 В `src/tutorflow/modules/groups` доменные правила и проекции находятся в
 `domain.py`, таблицы — в `models.py`, запросы — в `repository.py`, сценарии —
 в `service.py`, HTTP-контракты и маршруты — в `schemas.py` и `router.py`.
-`public.py` оставляет только используемые межмодульные проекции. Сервис
+`__init__.py` объявляет только используемые межмодульные проекции в `__all__`. Сервис
 получает фабрику транзакции: `integrations/groups.py` открывает одну async-сессию
 для групп и карточек. Сервис использует собственный репозиторий, не ORM;
 домен не знает о БД. В остальных областях старые слои сохраняются до

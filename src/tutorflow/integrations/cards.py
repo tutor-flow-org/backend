@@ -5,7 +5,7 @@ from uuid import UUID
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from tutorflow.modules.identity.public import Actor
+from tutorflow.modules.identity import Actor
 from tutorflow.modules.students.infrastructure.persistence.models import Connection, StudentCard
 from tutorflow.modules.students.infrastructure.persistence.repository import (
     PostgresStudentsRepository,

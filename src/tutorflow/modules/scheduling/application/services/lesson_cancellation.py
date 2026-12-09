@@ -5,7 +5,7 @@ from dataclasses import replace
 from datetime import datetime
 from uuid import UUID, uuid4
 
-from tutorflow.modules.identity.public import Actor
+from tutorflow.modules.identity import Actor
 from tutorflow.modules.scheduling.application.lesson_contracts import LessonResult, LessonRevision
 from tutorflow.modules.scheduling.application.lesson_ports import (
     LessonsUnitOfWork,

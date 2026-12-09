@@ -4,7 +4,7 @@ from asyncio import to_thread
 from datetime import datetime, timedelta
 from uuid import UUID
 
-from tutorflow.modules.identity.public import Actor
+from tutorflow.modules.identity import Actor
 from tutorflow.modules.scheduling.application.availability_ports import AvailabilityTransaction
 from tutorflow.modules.scheduling.application.services.availability_access import (
     AvailabilityRuntime,

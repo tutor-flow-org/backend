@@ -6,7 +6,7 @@ from datetime import datetime
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from tutorflow.integrations.students import PostgresStudentsUnitOfWork, StudentRateLimits
-from tutorflow.modules.identity.public import Role
+from tutorflow.modules.identity import Role
 from tutorflow.modules.identity.registration import RegistrationService
 from tutorflow.modules.identity.service import RateLimitService
 from tutorflow.modules.students.application.services.adult_connections import AdultConnectionService

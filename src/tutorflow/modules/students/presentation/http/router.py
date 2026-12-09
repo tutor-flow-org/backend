@@ -6,7 +6,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, BackgroundTasks, Depends, Request, Response
 
-from tutorflow.modules.identity.public import Actor, InvitedSession, Principal
+from tutorflow.modules.identity import Actor, InvitedSession, Principal
 from tutorflow.modules.students.application.contracts import DEFAULT_PAGE_SIZE, CardDetails
 from tutorflow.modules.students.application.services.collection import StudentServices
 from tutorflow.modules.students.domain.entities import LearningProfile

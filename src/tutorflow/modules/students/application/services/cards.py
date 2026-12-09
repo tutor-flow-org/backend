@@ -3,7 +3,7 @@
 from dataclasses import replace
 from uuid import UUID
 
-from tutorflow.modules.identity.public import Actor, PublicProfile
+from tutorflow.modules.identity import Actor, PublicProfile
 from tutorflow.modules.students.application.contracts import CardDetails
 from tutorflow.modules.students.application.ports import StudentsUnitOfWork
 from tutorflow.modules.students.application.services.access import (

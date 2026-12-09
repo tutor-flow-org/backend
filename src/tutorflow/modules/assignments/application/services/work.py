@@ -39,7 +39,7 @@ from tutorflow.modules.assignments.domain.work import (
     Work,
     WorkItem,
 )
-from tutorflow.modules.identity.public import Actor, Role
+from tutorflow.modules.identity import Actor, Role
 from tutorflow.modules.students.public import CardReference
 
 

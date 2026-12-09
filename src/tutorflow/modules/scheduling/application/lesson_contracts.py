@@ -5,7 +5,7 @@ from datetime import datetime
 from decimal import Decimal
 from uuid import UUID
 
-from tutorflow.modules.groups.public import LessonGroup
+from tutorflow.modules.groups import LessonGroup
 from tutorflow.modules.scheduling.domain.lessons import Lesson
 from tutorflow.modules.scheduling.domain.values import LessonPrice, RevisionKind
 from tutorflow.modules.students.public import CardReference

@@ -8,9 +8,9 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from tests.identity_testkit import PASSWORD, finish, start
+from tutorflow.modules.identity import Role
 from tutorflow.modules.identity.domain import IdentityError
 from tutorflow.modules.identity.models import AccountModel, LoginSessionModel
-from tutorflow.modules.identity.public import Role
 from tutorflow.modules.identity.repository import IdentityRepository
 
 

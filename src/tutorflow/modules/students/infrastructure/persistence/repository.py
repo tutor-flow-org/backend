@@ -8,7 +8,7 @@ from sqlalchemy import and_, delete, func, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from tutorflow.modules.identity.public import Role
+from tutorflow.modules.identity import Role
 from tutorflow.modules.students.application.contracts import CardDetails
 from tutorflow.modules.students.domain.entities import (
     Connection,

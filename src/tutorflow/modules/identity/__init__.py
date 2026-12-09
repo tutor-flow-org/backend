@@ -4,12 +4,14 @@ from dataclasses import dataclass, field
 from typing import Protocol
 from uuid import UUID
 
-from tutorflow.modules.identity.domain import CONTACT_MAX_LENGTH as CONTACT_MAX_LENGTH
-from tutorflow.modules.identity.domain import PASSWORD_MAX_LENGTH as PASSWORD_MAX_LENGTH
-from tutorflow.modules.identity.domain import PASSWORD_MIN_LENGTH as PASSWORD_MIN_LENGTH
-from tutorflow.modules.identity.domain import REGISTRATION_CODE_DIGITS as REGISTRATION_CODE_DIGITS
-from tutorflow.modules.identity.domain import Role as Role
-from tutorflow.modules.identity.domain import require_invited_role
+from .domain import (
+    CONTACT_MAX_LENGTH,
+    PASSWORD_MAX_LENGTH,
+    PASSWORD_MIN_LENGTH,
+    REGISTRATION_CODE_DIGITS,
+    Role,
+    require_invited_role,
+)
 
 
 @dataclass(frozen=True)
@@ -114,3 +116,21 @@ class InvitedRegistration(Protocol):
     ) -> InvitedRegistrationProof: ...
 
     async def deliver_pending(self, challenge_id: UUID | None = None) -> bool: ...
+
+
+__all__ = [
+    "Actor",
+    "CONTACT_MAX_LENGTH",
+    "ChildCredentials",
+    "ChildManagement",
+    "InvitedAccounts",
+    "InvitedRegistration",
+    "InvitedRegistrationProof",
+    "InvitedSession",
+    "PASSWORD_MAX_LENGTH",
+    "PASSWORD_MIN_LENGTH",
+    "Principal",
+    "PublicProfile",
+    "REGISTRATION_CODE_DIGITS",
+    "Role",
+]

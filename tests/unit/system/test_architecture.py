@@ -177,3 +177,49 @@ class ArchitectureTest(unittest.TestCase):
         self.assertEqual(rejected("delivery.py"), [3, 4, 5, 6])
         self.assertEqual(rejected("maintenance.py"), [2, 4, 5, 7])
         self.assertEqual(rejected("security.py"), [2, 3, 4, 5, 6, 7])
+
+    def test_explicit_package_exports_are_allowed_without_private_bypass(self):
+        exports = {"groups": frozenset({"LessonGroups"})}
+        source = (
+            "from tutorflow.modules.groups import LessonGroups\n"
+            "from ..groups import LessonGroups as Groups\n"
+            "from tutorflow.modules.groups import repository\n"
+            "from tutorflow.modules.groups import *\n"
+            "from tutorflow.modules.groups.public import LessonGroups\n"
+            "import tutorflow.modules.groups\n"
+        )
+
+        rejected = list(
+            architecture["violations"](source, Path("students/service.py"), exports=exports)
+        )
+
+        self.assertEqual([line for line, _ in rejected], [3, 4, 5, 6])
+
+    def test_package_exports_cannot_expose_accidental_stdlib_import(self):
+        source = (
+            "from dataclasses import field\n"
+            "from .domain import Role\n"
+            "class Principal: pass\n"
+            "__all__ = ['Principal', 'Role']\n"
+        )
+
+        self.assertEqual(architecture["package_exports"](source, "identity"), {"Principal", "Role"})
+
+        for invalid in (
+            source.replace("'Role'", "'field'"),
+            source.replace("'Role'", "'missing'"),
+            source.replace("'Role'", "'Principal'"),
+            "from .domain import _private as Public\n__all__ = ['Public']\n",
+            "from .repository import Repository\n__all__ = ['Repository']\n",
+        ):
+            with self.subTest(invalid=invalid), self.assertRaises(ValueError):
+                architecture["package_exports"](invalid, "identity")
+
+    def test_unknown_compact_file_does_not_bypass_dependency_rules(self):
+        self.assertTrue(
+            list(
+                architecture["violations"](
+                    "from .repository import GroupRepository\n", Path("groups/helpers.py")
+                )
+            )
+        )
