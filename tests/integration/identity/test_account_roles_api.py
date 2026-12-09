@@ -22,12 +22,12 @@ from tests.students_testkit import (
     teacher,
 )
 from tutorflow.modules.identity.models import AccountModel, AccountRoleModel
-from tutorflow.modules.students.infrastructure.persistence.adult_repository import (
-    PostgresAdultAccessRepository,
+from tutorflow.modules.students.adult_repository import (
+    AdultRepository,
 )
-from tutorflow.modules.students.infrastructure.persistence.models import Connection
-from tutorflow.modules.students.infrastructure.persistence.repository import (
-    PostgresStudentsRepository,
+from tutorflow.modules.students.models import ConnectionModel
+from tutorflow.modules.students.repository import (
+    StudentRepository,
 )
 
 
@@ -157,7 +157,7 @@ async def test_racing_student_and_parent_acceptance_creates_only_one_relation(
         assert len(await roles(person)) == 2
 
     async with AsyncSession(database) as db:
-        assert await db.scalar(select(func.count()).select_from(Connection)) == 1
+        assert await db.scalar(select(func.count()).select_from(ConnectionModel)) == 1
         assert await db.scalar(select(func.count()).select_from(AccountRoleModel)) == 3
 
 
@@ -206,11 +206,11 @@ async def test_final_invitation_failure_rolls_back_new_role_and_preserves_accoun
     if target == "student":
         token = await invitation(client, headers, item["id"])
 
-        repository = PostgresStudentsRepository
+        repository = StudentRepository
     else:
         token = (await issue(client, headers, item["id"]))["token"]
 
-        repository = PostgresAdultAccessRepository
+        repository = AdultRepository
 
 
     async def refuse_claim(self, *arguments):
@@ -246,7 +246,7 @@ async def test_final_invitation_failure_rolls_back_new_role_and_preserves_accoun
 
     async with AsyncSession(database) as db:
         assert await db.scalar(select(func.count()).select_from(AccountModel)) == 2
-        assert await db.scalar(select(func.count()).select_from(Connection)) == 1
+        assert await db.scalar(select(func.count()).select_from(ConnectionModel)) == 1
 
 
 async def test_forged_context_and_repeat_registration_cannot_grant_role(
@@ -291,4 +291,4 @@ async def test_forged_context_and_repeat_registration_cannot_grant_role(
     async with AsyncSession(database) as db:
         assert await db.scalar(select(func.count()).select_from(AccountModel)) == 1
         assert await db.scalar(select(func.count()).select_from(AccountRoleModel)) == 1
-        assert await db.scalar(select(func.count()).select_from(Connection)) == 0
+        assert await db.scalar(select(func.count()).select_from(ConnectionModel)) == 0

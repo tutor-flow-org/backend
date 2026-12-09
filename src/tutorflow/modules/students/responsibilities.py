@@ -5,11 +5,10 @@ from datetime import datetime
 from uuid import UUID
 
 from tutorflow.modules.identity import Actor
-from tutorflow.modules.students.application.contracts import ResponsibilityAssignment
-from tutorflow.modules.students.application.ports import StudentsTransaction, StudentsUnitOfWork
-from tutorflow.modules.students.application.services.access import owned_card
-from tutorflow.modules.students.domain.exceptions import StudentError
-from tutorflow.modules.students.domain.responsibilities import Responsibility
+
+from .access import owned_card
+from .contracts import ResponsibilityAssignment, StudentsTransaction, StudentsUnitOfWork
+from .domain import Responsibility, StudentError
 
 
 async def assign_initial_responsibility(

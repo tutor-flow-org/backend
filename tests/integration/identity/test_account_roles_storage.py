@@ -11,7 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from tests.identity_testkit import seed_account
 from tests.postgres_testkit import check_schema, migrate, migrated_schema
 from tutorflow.modules.identity.models import AccountModel, AccountRoleModel, LoginSessionModel
-from tutorflow.modules.students.infrastructure.persistence.models import Connection, StudentCard
+from tutorflow.modules.students.models import ConnectionModel, StudentCardModel
 
 
 pytestmark = [pytest.mark.anyio, pytest.mark.br_090]
@@ -39,7 +39,7 @@ async def test_upgrade_preserves_accounts_profiles_sessions_and_both_connection_
                 text("UPDATE identity_accounts SET display_name = 'Имя', timezone = 'UTC'")
             )
             await db.execute(
-                insert(StudentCard).values(id=card_id, teacher_id=owner, name="Ребёнок")
+                insert(StudentCardModel).values(id=card_id, teacher_id=owner, name="Ребёнок")
             )
             await db.execute(
                 text(
@@ -68,7 +68,9 @@ async def test_upgrade_preserves_accounts_profiles_sessions_and_both_connection_
 
         async with AsyncSession(engine) as db:
             accounts = (await db.scalars(select(AccountModel))).all()
-            connections = (await db.scalars(select(Connection).order_by(Connection.slot))).all()
+            connections = (
+                await db.scalars(select(ConnectionModel).order_by(ConnectionModel.slot))
+            ).all()
 
             assert {account.id for account in accounts} == {owner, child, adult}
             assert all(account.password_hash == "preserved-hash" for account in accounts)
@@ -113,7 +115,7 @@ async def test_upgrade_preserves_accounts_profiles_sessions_and_both_connection_
                     select(AccountRoleModel.role).where(AccountRoleModel.account_id == adult)
                 )
             ) == {"adult", "teacher"}
-            assert len((await db.scalars(select(Connection))).all()) == 2
+            assert len((await db.scalars(select(ConnectionModel))).all()) == 2
 
 
 @pytest.mark.br_088
@@ -140,9 +142,11 @@ async def test_database_rejects_self_student_and_two_participation_types(databas
                     )
                 )
 
-        await db.execute(insert(StudentCard).values(id=card_id, teacher_id=owner, name="Ребёнок"))
         await db.execute(
-            insert(Connection).values(
+            insert(StudentCardModel).values(id=card_id, teacher_id=owner, name="Ребёнок")
+        )
+        await db.execute(
+            insert(ConnectionModel).values(
                 card_id=card_id, teacher_id=owner, account_id=person, role="student", slot=0
             )
         )
@@ -151,7 +155,7 @@ async def test_database_rejects_self_student_and_two_participation_types(databas
         with pytest.raises(IntegrityError):
             async with AsyncSession(database) as db, db.begin():
                 await db.execute(
-                    insert(Connection).values(
+                    insert(ConnectionModel).values(
                         card_id=card_id,
                         teacher_id=owner,
                         account_id=account_id,
@@ -162,7 +166,7 @@ async def test_database_rejects_self_student_and_two_participation_types(databas
 
     async with AsyncSession(database) as db, db.begin():
         await db.execute(
-            insert(Connection).values(
+            insert(ConnectionModel).values(
                 card_id=card_id, teacher_id=owner, account_id=owner, role="adult", slot=1
             )
         )

@@ -2,8 +2,7 @@
 
 import pytest
 
-from tutorflow.modules.students.domain.exceptions import StudentError
-from tutorflow.modules.students.domain.policies import AdultAccessPolicy
+from tutorflow.modules.students.domain import AdultAccessPolicy, StudentError
 
 
 @pytest.mark.br_082

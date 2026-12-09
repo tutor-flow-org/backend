@@ -8,7 +8,7 @@ from uuid import UUID
 from tutorflow.modules.groups import LessonGroup
 from tutorflow.modules.scheduling.domain.lessons import Lesson
 from tutorflow.modules.scheduling.domain.values import LessonPrice, RevisionKind
-from tutorflow.modules.students.public import CardReference
+from tutorflow.modules.students import CardReference
 
 
 @dataclass(frozen=True)

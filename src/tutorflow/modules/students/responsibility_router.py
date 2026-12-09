@@ -8,8 +8,9 @@ from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel, ConfigDict
 
 from tutorflow.modules.identity import Actor, Role
-from tutorflow.modules.students.application.services.collection import StudentServices
 from tutorflow.shared.presentation.http import RequestAccess, require_json
+
+from .service import StudentServices
 
 
 class AssignmentInput(BaseModel):

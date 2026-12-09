@@ -17,7 +17,7 @@ from tutorflow.modules.scheduling.application.lesson_contracts import (
 )
 from tutorflow.modules.scheduling.domain.change_requests import LessonChangeRequest
 from tutorflow.modules.scheduling.domain.lessons import Lesson
-from tutorflow.modules.students.public import LessonCards
+from tutorflow.modules.students import LessonCards
 
 
 class LessonsRepository(Protocol):

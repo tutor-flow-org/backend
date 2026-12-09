@@ -14,8 +14,7 @@ from tutorflow.modules.scheduling.infrastructure.persistence.change_requests imp
 )
 from tutorflow.modules.scheduling.infrastructure.persistence.lesson_models import LessonsBase
 from tutorflow.modules.scheduling.infrastructure.persistence.series_models import SeriesBase
-from tutorflow.modules.students.infrastructure.persistence.adult_models import AdultAccessBase
-from tutorflow.modules.students.infrastructure.persistence.models import StudentsBase
+from tutorflow.modules.students.models import StudentsBase
 from tutorflow.shared.infrastructure.database import metadata
 
 
@@ -23,7 +22,6 @@ model_bases = (
     IdentityBase,
     SchedulingBase,
     StudentsBase,
-    AdultAccessBase,
     GroupsBase,
     LessonsBase,
     AvailabilityRow,

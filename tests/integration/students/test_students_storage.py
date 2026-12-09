@@ -12,10 +12,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from tests.identity_testkit import seed_account
 from tests.postgres_testkit import check_schema, migrate, migrated_schema
 from tutorflow.modules.identity.models import RegistrationModel
-from tutorflow.modules.students.infrastructure.persistence.models import (
-    Connection,
-    LearningProfile,
-    StudentCard,
+from tutorflow.modules.students.models import (
+    ConnectionModel,
+    LearningProfileModel,
+    StudentCardModel,
 )
 
 
@@ -78,11 +78,11 @@ async def test_database_protects_price_card_owner_and_connection_uniqueness(data
 
         for identifier in (first, second):
             await db.execute(
-                insert(StudentCard).values(id=identifier, teacher_id=teacher_a, name="Имя")
+                insert(StudentCardModel).values(id=identifier, teacher_id=teacher_a, name="Имя")
             )
 
         await db.execute(
-            insert(Connection).values(card_id=first, teacher_id=teacher_a, account_id=student)
+            insert(ConnectionModel).values(card_id=first, teacher_id=teacher_a, account_id=student)
         )
 
     for values in [
@@ -93,14 +93,16 @@ async def test_database_protects_price_card_owner_and_connection_uniqueness(data
         with pytest.raises(IntegrityError):
             async with AsyncSession(database) as db, db.begin():
                 await db.execute(
-                    insert(LearningProfile).values(id=uuid4(), card_id=first, **values)
+                    insert(LearningProfileModel).values(id=uuid4(), card_id=first, **values)
                 )
 
     for owner in (teacher_a, teacher_b):
         with pytest.raises(IntegrityError):
             async with AsyncSession(database) as db, db.begin():
                 await db.execute(
-                    insert(Connection).values(card_id=second, teacher_id=owner, account_id=student)
+                    insert(ConnectionModel).values(
+                        card_id=second, teacher_id=owner, account_id=student
+                    )
                 )
 
     with pytest.raises(IntegrityError):

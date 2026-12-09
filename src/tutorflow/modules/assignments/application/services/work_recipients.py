@@ -8,7 +8,7 @@ from tutorflow.modules.assignments.domain.exceptions import AssignmentError
 from tutorflow.modules.assignments.domain.work import MAX_WORK_RECIPIENTS
 from tutorflow.modules.identity import Actor
 from tutorflow.modules.scheduling.public import AssignmentLesson
-from tutorflow.modules.students.public import CardReference
+from tutorflow.modules.students import CardReference
 
 
 async def owned_card(

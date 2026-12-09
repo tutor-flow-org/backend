@@ -19,7 +19,7 @@ from tutorflow.modules.scheduling.domain.lessons import (
 )
 from tutorflow.modules.scheduling.domain.policies import LessonPolicy
 from tutorflow.modules.scheduling.domain.values import LessonPrice
-from tutorflow.modules.students.public import CardReference
+from tutorflow.modules.students import CardReference
 
 
 class LessonParticipantBuilder:

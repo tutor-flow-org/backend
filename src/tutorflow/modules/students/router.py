@@ -1,4 +1,4 @@
-"""Тонкие HTTP-адаптеры карточек, приглашений и подключений."""
+"""HTTP-маршруты карточек, профилей, приглашений и общие ошибки."""
 
 from collections.abc import Awaitable, Callable
 from typing import Annotated
@@ -7,11 +7,12 @@ from uuid import UUID
 from fastapi import APIRouter, BackgroundTasks, Depends, Request, Response
 
 from tutorflow.modules.identity import Actor, InvitedSession, Principal
-from tutorflow.modules.students.application.contracts import DEFAULT_PAGE_SIZE, CardDetails
-from tutorflow.modules.students.application.services.collection import StudentServices
-from tutorflow.modules.students.domain.entities import LearningProfile
-from tutorflow.modules.students.domain.values import Money
-from tutorflow.modules.students.presentation.http.schemas import (
+from tutorflow.shared.presentation.http import RequestAccess, request_ip, require_json
+from tutorflow.shared.presentation.problems import ProblemResponse, problem_response, request_id
+
+from .contracts import DEFAULT_PAGE_SIZE, CardDetails
+from .domain import LearningProfile, Money, StudentError
+from .schemas import (
     CardCreate,
     CardPatch,
     CardView,
@@ -32,7 +33,7 @@ from tutorflow.modules.students.presentation.http.schemas import (
     Token,
     Welcome,
 )
-from tutorflow.shared.presentation.http import RequestAccess, request_ip, require_json
+from .service import StudentServices
 
 
 def card_view(details: CardDetails) -> CardView:
@@ -171,7 +172,7 @@ def students_router(
     ) -> ProfileView:
         require_json(request)
 
-        value = await services.profiles.save(
+        value = await services.cards.save_profile(
             actor,
             card_id,
             None,
@@ -193,7 +194,7 @@ def students_router(
     ) -> ProfileView:
         require_json(request)
 
-        value = await services.profiles.save(
+        value = await services.cards.save_profile(
             actor,
             card_id,
             profile_id,
@@ -212,7 +213,7 @@ def students_router(
         limit: PageSize = DEFAULT_PAGE_SIZE,
         after_id: UUID | None = None,
     ) -> Page[ProfileView]:
-        rows = await services.profiles.list(actor, card_id, after_id, limit)
+        rows = await services.cards.list_profiles(actor, card_id, after_id, limit)
 
         return Page(
             items=[profile_view(row) for row in rows[:limit]],
@@ -227,7 +228,7 @@ def students_router(
         actor: Annotated[Actor, Depends(teacher.read)],
         services: Annotated[StudentServices, Depends(get_services)],
     ) -> ProfileView:
-        return profile_view(await services.profiles.get(actor, card_id, profile_id))
+        return profile_view(await services.cards.get_profile(actor, card_id, profile_id))
 
 
     @router.delete("/students/cards/{card_id}/profiles/{profile_id}", status_code=204)
@@ -237,7 +238,7 @@ def students_router(
         actor: Annotated[Actor, Depends(teacher.write)],
         services: Annotated[StudentServices, Depends(get_services)],
     ) -> None:
-        await services.profiles.delete(actor, card_id, profile_id)
+        await services.cards.delete_profile(actor, card_id, profile_id)
 
 
     @router.post("/students/cards/{card_id}/invitation", status_code=201)
@@ -289,7 +290,7 @@ def students_router(
         require_json(request)
 
         return ConnectionView.model_validate(
-            await services.connections.accept(
+            await services.invitations.accept(
                 actor, command.token.get_secret_value(), request_ip(request)
             )
         )
@@ -346,7 +347,7 @@ def students_router(
         limit: PageSize = DEFAULT_PAGE_SIZE,
         after_id: UUID | None = None,
     ) -> Page[TeacherView]:
-        rows = await services.connections.list(actor, after_id, limit)
+        rows = await services.invitations.list(actor, after_id, limit)
 
         return Page(
             items=[TeacherView.model_validate(row) for row in rows[:limit]],
@@ -360,7 +361,7 @@ def students_router(
         actor: Annotated[Actor, Depends(teacher.write)],
         services: Annotated[StudentServices, Depends(get_services)],
     ) -> None:
-        await services.connections.disconnect(actor, card_id)
+        await services.invitations.disconnect(actor, card_id)
 
 
     @router.delete("/me/teachers/{card_id}/connection", status_code=204)
@@ -369,7 +370,34 @@ def students_router(
         actor: Annotated[Actor, Depends(student.write)],
         services: Annotated[StudentServices, Depends(get_services)],
     ) -> None:
-        await services.connections.disconnect(actor, card_id)
+        await services.invitations.disconnect(actor, card_id)
 
 
     return router
+
+
+STUDENT_STATUSES = {
+    "self_connection_forbidden": 409,
+    "authentication_required": 401,
+    "adult_required": 403,
+    "adult_limit_reached": 409,
+    "adult_already_connected": 409,
+    "adult_connection_not_found": 404,
+    "adult_invitation_not_found": 404,
+    "teacher_required": 403,
+    "student_required": 403,
+    "student_card_not_found": 404,
+    "student_profile_not_found": 404,
+    "student_connection_not_found": 404,
+    "student_already_connected": 409,
+    "student_card_archived": 409,
+    "invitation_invalid": 400,
+    "invalid_student_data": 422,
+    "invalid_student_price": 422,
+}
+
+
+async def student_problem(request: Request, error: Exception) -> ProblemResponse:
+    assert isinstance(error, StudentError)
+
+    return problem_response(request_id(request), STUDENT_STATUSES[error.code], error.code)

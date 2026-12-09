@@ -1,4 +1,4 @@
-"""Таблицы карточек, профилей, приглашений и связей Students."""
+"""Таблицы карточек, профилей, приглашений и связей."""
 
 from datetime import datetime
 from decimal import Decimal
@@ -26,7 +26,7 @@ class StudentsBase(DeclarativeBase):
     metadata = metadata
 
 
-class StudentCard(StudentsBase):
+class StudentCardModel(StudentsBase):
     __tablename__ = "students_cards"
     __table_args__ = (
         UniqueConstraint("id", "teacher_id", name="uq_students_card_owner"),
@@ -40,7 +40,7 @@ class StudentCard(StudentsBase):
     archived: Mapped[bool] = mapped_column(Boolean, server_default="false")
 
 
-class LearningProfile(StudentsBase):
+class LearningProfileModel(StudentsBase):
     __tablename__ = "students_learning_profiles"
     __table_args__ = (
         CheckConstraint(
@@ -61,7 +61,7 @@ class LearningProfile(StudentsBase):
     description: Mapped[str | None] = mapped_column(String(4000))
 
 
-class Invitation(StudentsBase):
+class InvitationModel(StudentsBase):
     __tablename__ = "students_invitations"
     __table_args__ = (
         CheckConstraint("expires_at > created_at", name="ck_students_invitation_expiry"),
@@ -77,7 +77,7 @@ class Invitation(StudentsBase):
     consumed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
-class Connection(StudentsBase):
+class ConnectionModel(StudentsBase):
     __tablename__ = "students_connections"
     __table_args__ = (
         ForeignKeyConstraint(
@@ -115,7 +115,7 @@ class Connection(StudentsBase):
     slot: Mapped[int] = mapped_column(SmallInteger, server_default="0")
 
 
-class CardResponsibility(StudentsBase):
+class CardResponsibilityModel(StudentsBase):
     __tablename__ = "students_responsibilities"
     __table_args__ = (
         ForeignKeyConstraint(
@@ -129,3 +129,19 @@ class CardResponsibility(StudentsBase):
     category: Mapped[str] = mapped_column(String(30), primary_key=True)
     account_id: Mapped[UUID] = mapped_column()
     assigned_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class AdultInvitationModel(StudentsBase):
+    __tablename__ = "students_adult_invitations"
+    __table_args__ = (
+        UniqueConstraint("card_id", "slot", name="uq_adult_invitation_slot"),
+        CheckConstraint("slot BETWEEN 1 AND 2", name="ck_adult_invitation_slot"),
+        CheckConstraint("expires_at > created_at", name="ck_adult_invitation_expiry"),
+    )
+    id: Mapped[UUID] = mapped_column(primary_key=True)
+    card_id: Mapped[UUID] = mapped_column(ForeignKey("students_cards.id", ondelete="CASCADE"))
+    slot: Mapped[int] = mapped_column(SmallInteger)
+    token_digest: Mapped[str] = mapped_column(String(64), unique=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    welcome: Mapped[str | None] = mapped_column(String(2000))

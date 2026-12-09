@@ -40,7 +40,7 @@ from tutorflow.modules.assignments.domain.work import (
     WorkItem,
 )
 from tutorflow.modules.identity import Actor, Role
-from tutorflow.modules.students.public import CardReference
+from tutorflow.modules.students import CardReference
 
 
 async def student_card(unit: WorkTransaction, actor: Actor, card_id: UUID) -> CardReference:

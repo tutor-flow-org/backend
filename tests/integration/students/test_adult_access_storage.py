@@ -11,13 +11,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from tests.identity_testkit import seed_account
 from tests.postgres_testkit import check_schema, migrate, migrated_schema
 from tutorflow.modules.identity.models import RegistrationModel
-from tutorflow.modules.students.infrastructure.persistence.adult_models import (
-    AdultInvitation,
+from tutorflow.modules.students.models import (
+    AdultInvitationModel,
+    ConnectionModel,
+    StudentCardModel,
 )
-from tutorflow.modules.students.infrastructure.persistence.models import (
-    Connection as AdultConnection,
-)
-from tutorflow.modules.students.infrastructure.persistence.models import StudentCard
 
 
 pytestmark = pytest.mark.anyio
@@ -43,17 +41,19 @@ async def test_database_rejects_third_slot_duplicate_account_and_wrong_card_owne
             )
 
         for card_id in (card, second_card):
-            await db.execute(insert(StudentCard).values(id=card_id, teacher_id=owner, name="Имя"))
+            await db.execute(
+                insert(StudentCardModel).values(id=card_id, teacher_id=owner, name="Имя")
+            )
 
         await db.execute(
-            insert(AdultConnection).values(
+            insert(ConnectionModel).values(
                 role="adult", card_id=second_card, teacher_id=owner, account_id=adults[0], slot=1
             )
         )
 
         for slot, account_id in enumerate(adults[:2], 1):
             await db.execute(
-                insert(AdultConnection).values(
+                insert(ConnectionModel).values(
                     role="adult", card_id=card, teacher_id=owner, account_id=account_id, slot=slot
                 )
             )
@@ -67,7 +67,7 @@ async def test_database_rejects_third_slot_duplicate_account_and_wrong_card_owne
         with pytest.raises(IntegrityError):
             async with AsyncSession(database) as db, db.begin():
                 await db.execute(
-                    insert(AdultConnection).values(
+                    insert(ConnectionModel).values(
                         role="adult",
                         card_id=target_card,
                         teacher_id=teacher_id,
@@ -79,7 +79,7 @@ async def test_database_rejects_third_slot_duplicate_account_and_wrong_card_owne
     async with AsyncSession(database) as db, db.begin():
         for slot in [1, 2]:
             await db.execute(
-                insert(AdultInvitation).values(
+                insert(AdultInvitationModel).values(
                     id=uuid4(),
                     card_id=card,
                     slot=slot,
@@ -93,7 +93,7 @@ async def test_database_rejects_third_slot_duplicate_account_and_wrong_card_owne
         with pytest.raises(IntegrityError):
             async with AsyncSession(database) as db, db.begin():
                 await db.execute(
-                    insert(AdultInvitation).values(
+                    insert(AdultInvitationModel).values(
                         id=uuid4(),
                         card_id=card,
                         slot=slot,
