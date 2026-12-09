@@ -108,7 +108,7 @@ async def test_upgrade_keeps_old_snapshots_and_database_rejects_duplicate_open_r
 
             await requests.add(request)
 
-            with pytest.raises(IntegrityError):
+            with pytest.raises(IntegrityError, match="uq_change_request_pending"):
                 async with db.begin_nested():
                     duplicate = replace(request, id=uuid4())
 

@@ -192,9 +192,10 @@ async def test_reschedule_request_is_versioned_and_concurrent_decision_runs_once
                 path, json={"expected_version": 2, "title": "Изменённое занятие"}, headers=headers
             )
         ).status_code == 200
-        assert (await student.get(own)).json()["items"][
-            0 if pending["id"] < requested["id"] else 1
-        ]["state"] == "superseded"
+        assert {row["id"]: row["state"] for row in (await student.get(own)).json()["items"]} == {
+            requested["id"]: "accepted",
+            pending["id"]: "superseded",
+        }
         assert (
             await client.post(
                 f"{path}/change-requests/{pending['id']}/decision",
@@ -270,9 +271,7 @@ async def test_restored_series_occurrence_stays_exception(client, inbox):
 
     assert response.status_code == 201, response.text
 
-    series_id = (
-        response.json()["series"]["id"] if "series" in response.json() else response.json()["id"]
-    )
+    series_id = response.json()["id"]
     start = datetime.now(UTC)
     end = start + timedelta(days=7)
     params = {"from": start.isoformat(), "to": end.isoformat()}
@@ -300,7 +299,18 @@ async def test_restored_series_occurrence_stays_exception(client, inbox):
             headers=headers,
         )
     ).status_code == 200
-    assert len((await client.get(f"{BASE}/lessons", params=params)).json()["items"]) == 3
+    assert (
+        await client.post(
+            f"{BASE}/lesson-series/{series_id}/prepare",
+            json={"starts_at": start.isoformat(), "ends_at": end.isoformat()},
+            headers=headers,
+        )
+    ).status_code == 200
+
+    restored = (await client.get(f"{BASE}/lessons", params=params)).json()["items"]
+
+    assert [row["id"] for row in restored] == [row["id"] for row in lessons]
+    assert not restored[0]["cancelled"]
 
 
 async def test_request_acceptance_audit_failure_rolls_back(client, inbox, services, monkeypatch):
@@ -343,6 +353,16 @@ async def test_request_acceptance_audit_failure_rolls_back(client, inbox, servic
         assert not (await client.get(path)).json()["cancelled"]
         assert (await student.get(own)).json()["items"][0]["state"] == "pending"
         assert len((await client.get(f"{path}/history")).json()["items"]) == 1
+
+        retry = await client.post(
+            f"{path}/change-requests/{requested['id']}/decision",
+            json={"state": "accepted", "expected_version": 1},
+            headers=headers,
+        )
+
+        assert retry.status_code == 200, retry.text
+        assert (await client.get(path)).json()["cancelled"]
+        assert (await student.get(own)).json()["items"][0]["state"] == "accepted"
 
 
 async def test_cancelled_future_lesson_can_be_removed_without_losing_history(client, inbox):

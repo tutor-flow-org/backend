@@ -120,7 +120,7 @@ async def test_upgrade_preserves_old_lesson_history_and_rejects_duplicate_occurr
                 SeriesOccurrence(series.id, segment.id, rule.first_date, lesson)
             )
 
-        with pytest.raises(IntegrityError):
+        with pytest.raises(IntegrityError, match="uq_series_occurrence_date"):
             async with AsyncSession(engine) as db, db.begin():
                 duplicate_id = uuid4()
 
@@ -143,7 +143,9 @@ async def test_upgrade_preserves_old_lesson_history_and_rejects_duplicate_occurr
                     )
                 )
 
-        with pytest.raises(IntegrityError):
+        with pytest.raises(
+            IntegrityError, match="scheduling_series_response_overrides_lesson_id_card_id_fkey"
+        ):
             async with AsyncSession(engine) as db, db.begin():
                 await db.execute(
                     insert(SeriesResponseOverrideRow).values(lesson_id=lesson_id, card_id=uuid4())

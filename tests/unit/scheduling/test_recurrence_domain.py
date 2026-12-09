@@ -88,7 +88,9 @@ def test_until_is_inclusive_and_expansion_budget_rejects_partial_results():
     )
     start, end = datetime(2030, 1, 1, tzinfo=UTC), datetime(2030, 1, 10, tzinfo=UTC)
 
-    assert len(rule.expand(start, end, 10).occurrences) == 3
+    assert [item.local_date for item in rule.expand(start, end, 10).occurrences] == [
+        date(2030, 1, day) for day in (1, 2, 3)
+    ]
 
     with pytest.raises(LessonError, match="series_expansion_limit"):
         rule.expand(start, end, 2)

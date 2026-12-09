@@ -311,7 +311,12 @@ async def test_selecting_one_time_option_moves_existing_lesson_once(client, inbo
             "id"
         ] == selected.json()["id"]
         assert (await student.get(f"{own}/available-slots", params=query())).json() == []
-        assert len((await client.get(f"{BASE}/lessons", params=query())).json()["items"]) == 1
+
+        current = (await client.get(f"{BASE}/lessons", params=query())).json()["items"]
+
+        assert [row["id"] for row in current] == [saved["id"]]
+        assert datetime.fromisoformat(current[0]["starts_at"]) == options[0]
+        assert current[0]["version"] == 2
 
         history = (await client.get(f"{BASE}/lessons/{saved['id']}/history")).json()["items"]
         student_id = (await student.get(f"{BASE}/me")).json()["id"]
@@ -353,7 +358,13 @@ async def test_student_hours_only_expose_free_intervals_and_suggest_matches(
         )
 
         assert teacher_view.status_code == 200, teacher_view.text
-        assert len(teacher_view.json()) == 2
+        assert [
+            (datetime.fromisoformat(row["starts_at"]), datetime.fromisoformat(row["ends_at"]))
+            for row in teacher_view.json()
+        ] == [
+            (start, start + timedelta(hours=1)),
+            (start + timedelta(hours=2), start + timedelta(hours=4)),
+        ]
         assert all(set(interval) == {"starts_at", "ends_at"} for interval in teacher_view.json())
 
         await publish(client, headers)
@@ -363,7 +374,9 @@ async def test_student_hours_only_expose_free_intervals_and_suggest_matches(
         )
 
         assert matches.status_code == 200, matches.text
-        assert len(matches.json()) == 4
+        assert [datetime.fromisoformat(row["starts_at"]) for row in matches.json()] == [
+            start + timedelta(minutes=offset) for offset in (0, 120, 150, 180)
+        ]
 
         await teacher(other, inbox, "other@example.com")
 
@@ -526,10 +539,10 @@ async def test_publication_change_invalidates_reservation_and_stale_versions(
                 headers=headers,
             )
         ).status_code == 204
-        assert all(
-            row["state"] == "invalidated"
+        assert {
+            row["id"]: row["state"]
             for row in (await student.get(f"{own}/bookings")).json()["items"]
-        )
+        } == {requested["id"]: "invalidated", fresh.json()["id"]: "invalidated"}
 
 
 async def test_booking_audit_failure_rolls_back_claim_and_lesson(
@@ -682,7 +695,7 @@ async def test_database_rejects_booking_with_foreign_publication_owner(
         item, student_headers = await connect(
             client, headers, student, inbox, "student@example.com"
         )
-        publication = await publish(client, headers)
+        publication = await publish(client, headers, publication_body(mode="approval"))
         own = f"{BASE}/me/teachers/{item['id']}"
         saved = (
             await student.post(
@@ -704,6 +717,6 @@ async def test_database_rejects_booking_with_foreign_publication_owner(
 
             invalid = replace(booking, id=uuid4(), request_id=uuid4(), teacher_id=other_id)
 
-            with pytest.raises(IntegrityError):
+            with pytest.raises(IntegrityError, match="fk_booking_publication_owner"):
                 async with db.begin_nested():
                     await db.execute(insert(BookingRow).values(**asdict(invalid)))
