@@ -21,6 +21,10 @@ class CardAccess(Protocol):
         self, card_id: UUID, teacher_id: UUID, *, lock: bool
     ) -> CardReference | None: ...
 
+    async def find_owned_many(
+        self, card_ids: tuple[UUID, ...], teacher_id: UUID, *, lock: bool
+    ) -> dict[UUID, CardReference]: ...
+
     async def find_accessible(
         self, card_id: UUID, actor: Actor, *, include_archived: bool = False
     ) -> CardReference | None: ...

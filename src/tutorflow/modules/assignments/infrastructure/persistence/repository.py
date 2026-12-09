@@ -101,8 +101,8 @@ class PostgresAssignmentsRepository:
             return []
 
         ids = [row.id for row in rows]
-        files = defaultdict(list)
-        collections = defaultdict(list)
+        files: dict[UUID, list[MaterialFile]] = defaultdict(list)
+        collections: dict[UUID, list[UUID]] = defaultdict(list)
         file_rows = await self.db.execute(
             select(AssignmentFileRow.assignment_id, FileRow)
             .join(
@@ -126,7 +126,7 @@ class PostgresAssignmentsRepository:
         for assignment_id, collection_id in collection_rows:
             collections[assignment_id].append(collection_id)
 
-        result = []
+        result: list[AssignmentOverview] = []
 
         for row in rows:
             attachments = tuple(files[row.id])
@@ -223,6 +223,23 @@ class PostgresAssignmentsRepository:
         row = await self.db.scalar(query)
 
         return to_collection(row) if row is not None else None
+
+    async def find_collections(
+        self, teacher_id: UUID, collection_ids: tuple[UUID, ...], *, lock: bool
+    ) -> dict[UUID, AssignmentCollection]:
+        if not collection_ids:
+            return {}
+
+        query = (
+            select(CollectionRow)
+            .where(CollectionRow.id.in_(collection_ids), CollectionRow.teacher_id == teacher_id)
+            .order_by(CollectionRow.id)
+        )
+
+        if lock:
+            query = query.with_for_update()
+
+        return {row.id: to_collection(row) for row in await self.db.scalars(query)}
 
     async def list_collections(
         self, teacher_id: UUID, after_id: UUID | None, limit: int

@@ -58,6 +58,10 @@ class AssignmentsRepository(Protocol):
         self, teacher_id: UUID, collection_id: UUID, *, lock: bool = False
     ) -> AssignmentCollection | None: ...
 
+    async def find_collections(
+        self, teacher_id: UUID, collection_ids: tuple[UUID, ...], *, lock: bool
+    ) -> dict[UUID, AssignmentCollection]: ...
+
     async def list_collections(
         self, teacher_id: UUID, after_id: UUID | None, limit: int
     ) -> list[AssignmentCollection]: ...

@@ -8,8 +8,11 @@ from uuid import UUID, uuid4
 from tutorflow.modules.assignments.application.bank import require_page_size, require_teacher
 from tutorflow.modules.assignments.application.contracts import Download
 from tutorflow.modules.assignments.application.work_contracts import (
+    AssignmentSource,
+    InlineMaterialSource,
     LessonRecipient,
     SavedMaterial,
+    TestSource,
     WorkCancelResult,
     WorkChangeResult,
     WorkDetail,
@@ -19,7 +22,7 @@ from tutorflow.modules.assignments.application.work_contracts import (
     WorkTransaction,
     WorkUnitOfWork,
 )
-from tutorflow.modules.assignments.domain.entities import Assignment
+from tutorflow.modules.assignments.domain.entities import Assignment, MaterialFile
 from tutorflow.modules.assignments.domain.exceptions import AssignmentError
 from tutorflow.modules.assignments.domain.tests import InteractiveTest
 from tutorflow.modules.assignments.domain.values import MaterialContent
@@ -61,20 +64,41 @@ async def owned_lesson(
     return lesson
 
 
+async def lock_active_cards(
+    unit: WorkTransaction, actor: Actor, card_ids: tuple[UUID, ...]
+) -> None:
+    cards = await unit.cards.find_owned_many(card_ids, actor.account_id, lock=True)
+
+    for card_id in card_ids:
+        card = cards.get(card_id)
+
+        if card is None:
+            raise AssignmentError("student_card_not_found")
+
+        if card.archived:
+            raise AssignmentError("student_card_archived")
+
+
 async def group_members(
-    unit: WorkTransaction, actor: Actor, group_id: UUID, *, lock: bool = False
-) -> set[UUID]:
-    group = await unit.groups.find(group_id, actor.account_id, lock=lock)
+    unit: WorkTransaction, actor: Actor, group_ids: tuple[UUID, ...], *, lock: bool = False
+) -> dict[UUID, set[UUID]]:
+    groups = await unit.groups.recipient_groups(
+        group_ids, actor.account_id, MAX_WORK_RECIPIENTS + 1, lock=lock
+    )
+    result: dict[UUID, set[UUID]] = {}
 
-    if group is None:
-        raise AssignmentError("group_not_found")
+    for group_id in group_ids:
+        snapshot = groups.get(group_id)
 
-    if group.archived:
-        raise AssignmentError("group_archived")
+        if snapshot is None:
+            raise AssignmentError("group_not_found")
 
-    members = await unit.groups.members(group.id, MAX_WORK_RECIPIENTS + 1)
+        if snapshot.group.archived:
+            raise AssignmentError("group_archived")
 
-    return {member.card_id for member in members}
+        result[group_id] = set(snapshot.card_ids)
+
+    return result
 
 
 async def resolve_recipients(
@@ -87,10 +111,8 @@ async def resolve_recipients(
         raise AssignmentError("invalid_work")
 
     card_ids = set(draft.card_ids)
-    groups = {
-        group_id: await group_members(unit, actor, group_id)
-        for group_id in sorted(set(draft.group_ids))
-    }
+    group_ids = tuple(sorted(set(draft.group_ids)))
+    groups = await group_members(unit, actor, group_ids)
 
     for members in groups.values():
         card_ids.update(members)
@@ -98,7 +120,7 @@ async def resolve_recipients(
     lesson = (
         await owned_lesson(unit, actor, draft.lesson_id) if draft.lesson_id is not None else None
     )
-    lesson_cards = {item.card_id for item in lesson.participants} if lesson else set()
+    lesson_cards: set[UUID] = {item.card_id for item in lesson.participants} if lesson else set()
     excluded = set(draft.exclude_card_ids)
 
     if excluded and (not draft.include_lesson_participants or not excluded <= lesson_cards):
@@ -110,12 +132,12 @@ async def resolve_recipients(
     if not 1 <= len(card_ids) <= MAX_WORK_RECIPIENTS:
         raise AssignmentError("invalid_work")
 
-    for card_id in sorted(card_ids):
-        await owned_card(unit, actor, card_id, lock=True, active=True)
+    targets = tuple(sorted(card_ids))
 
-    for group_id, members in groups.items():
-        if await group_members(unit, actor, group_id, lock=True) != members:
-            raise AssignmentError("work_conflict")
+    await lock_active_cards(unit, actor, targets)
+
+    if await group_members(unit, actor, group_ids, lock=True) != groups:
+        raise AssignmentError("work_conflict")
 
     if lesson is not None:
         locked = await owned_lesson(unit, actor, lesson.id, lock=True)
@@ -123,17 +145,22 @@ async def resolve_recipients(
         if {item.card_id for item in locked.participants} != lesson_cards:
             raise AssignmentError("work_conflict")
 
-    return tuple(sorted(card_ids))
+    return targets
 
 
 async def lesson_recipients(
     unit: WorkTransaction, actor: Actor, lesson_id: UUID
 ) -> tuple[LessonRecipient, ...]:
     lesson = await owned_lesson(unit, actor, lesson_id)
-    result = []
+    cards = await unit.cards.find_owned_many(
+        tuple(participant.card_id for participant in lesson.participants),
+        actor.account_id,
+        lock=False,
+    )
+    result: list[LessonRecipient] = []
 
     for participant in lesson.participants:
-        card = await unit.cards.find_owned(participant.card_id, actor.account_id, lock=False)
+        card = cards.get(participant.card_id)
 
         result.append(
             LessonRecipient(
@@ -156,9 +183,12 @@ async def owned_history_item(
 
 
 async def resolve_source(
-    repository: WorkRepository, teacher_id: UUID, source: WorkSource
+    repository: WorkRepository,
+    teacher_id: UUID,
+    source: WorkSource,
+    inline_files: dict[UUID, MaterialFile],
 ) -> MaterialSnapshot | InteractiveTest:
-    if source.assignment_id is not None:
+    if isinstance(source, AssignmentSource):
         overview = await repository.find_assignment(teacher_id, source.assignment_id)
 
         if overview is None:
@@ -168,7 +198,7 @@ async def resolve_source(
 
         return MaterialSnapshot(assignment.title, assignment.description, assignment.content)
 
-    if source.test_id is not None:
+    if isinstance(source, TestSource):
         test = await repository.find_test(teacher_id, source.test_id)
 
         if test is None:
@@ -178,10 +208,12 @@ async def resolve_source(
 
         return test
 
-    if source.material is not None:
+    if isinstance(source, InlineMaterialSource):
         draft = source.material
         content = MaterialContent(draft.text, draft.links, draft.file_ids)
-        files = await repository.list_files(teacher_id, content.file_ids)
+        files = tuple(
+            inline_files[file_id] for file_id in content.file_ids if file_id in inline_files
+        )
 
         if len(files) != len(content.file_ids):
             raise AssignmentError("assignment_file_not_found")
@@ -190,13 +222,29 @@ async def resolve_source(
             draft.title or Assignment.suggest_title(content, files), draft.description, content
         )
 
-    assert source.history_work_id is not None and source.history_item_id is not None
-
     return (
-        await owned_history_item(
-            repository, teacher_id, source.history_work_id, source.history_item_id
-        )
+        await owned_history_item(repository, teacher_id, source.work_id, source.item_id)
     ).snapshot
+
+
+async def resolve_sources(
+    repository: WorkRepository, teacher_id: UUID, sources: tuple[WorkSource, ...]
+) -> tuple[MaterialSnapshot | InteractiveTest, ...]:
+    file_ids = tuple(
+        sorted(
+            {
+                file_id
+                for source in sources
+                if isinstance(source, InlineMaterialSource)
+                for file_id in source.material.file_ids
+            }
+        )
+    )
+    inline_files = {file.id: file for file in await repository.list_files(teacher_id, file_ids)}
+
+    return tuple(
+        [await resolve_source(repository, teacher_id, source, inline_files) for source in sources]
+    )
 
 
 async def lock_snapshot_files(
@@ -268,8 +316,7 @@ async def lock_batch(
     if not 1 <= len(targets) <= MAX_WORK_RECIPIENTS:
         raise AssignmentError("invalid_work")
 
-    for card_id in targets:
-        await owned_card(unit, actor, card_id, lock=True, active=True)
+    await lock_active_cards(unit, actor, targets)
 
     rows = await unit.works.lock_batch(actor.account_id, batch_id, targets)
 
@@ -292,12 +339,7 @@ class WorkService:
 
         async with self.persistence.transaction() as unit:
             cards = await resolve_recipients(unit, actor, draft)
-            snapshots = tuple(
-                [
-                    await resolve_source(unit.works, actor.account_id, source)
-                    for source in draft.items
-                ]
-            )
+            snapshots = await resolve_sources(unit.works, actor.account_id, draft.items)
 
             await lock_snapshot_files(unit.works, actor.account_id, snapshots)
 
@@ -325,8 +367,7 @@ class WorkService:
                 if source.save_to_bank:
                     await save_snapshot(unit.works, actor.account_id, snapshot)
 
-            for work in works:
-                await unit.works.add_work(work)
+            await unit.works.add_works(works)
 
             return works
 
@@ -408,8 +449,8 @@ class WorkService:
     ) -> WorkChangeResult:
         async with self.persistence.transaction() as unit:
             works = await lock_batch(unit, actor, batch_id, card_ids)
-            changed = []
-            unchanged = []
+            changed: list[UUID] = []
+            unchanged: list[UUID] = []
 
             for work in works:
                 if work.cancelled_at is not None:
@@ -430,8 +471,8 @@ class WorkService:
     ) -> WorkChangeResult:
         async with self.persistence.transaction() as unit:
             works = await lock_batch(unit, actor, batch_id, card_ids)
-            eligible = []
-            unchanged = []
+            eligible: list[tuple[Work, WorkItem]] = []
+            unchanged: list[UUID] = []
 
             for work in works:
                 item = work.get_item(item_id)
@@ -444,7 +485,7 @@ class WorkService:
             if not eligible:
                 return WorkChangeResult((), tuple(unchanged))
 
-            snapshot = await resolve_source(unit.works, actor.account_id, source)
+            (snapshot,) = await resolve_sources(unit.works, actor.account_id, (source,))
 
             await lock_snapshot_files(unit.works, actor.account_id, (snapshot,))
 
@@ -461,9 +502,9 @@ class WorkService:
     ) -> WorkCancelResult:
         async with self.persistence.transaction() as unit:
             works = await lock_batch(unit, actor, batch_id, card_ids)
-            deleted = []
-            cancelled = []
-            unchanged = []
+            deleted: list[UUID] = []
+            cancelled: list[UUID] = []
+            unchanged: list[UUID] = []
             now = self.clock()
 
             for work in works:

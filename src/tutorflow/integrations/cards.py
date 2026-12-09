@@ -25,6 +25,31 @@ class PostgresCardAccess:
 
         return CardReference(card.id, card.teacher_id, card.name, card.archived) if card else None
 
+    async def find_owned_many(
+        self, card_ids: tuple[UUID, ...], teacher_id: UUID, *, lock: bool
+    ) -> dict[UUID, CardReference]:
+        if not card_ids:
+            return {}
+
+        query = (
+            select(
+                StudentCardModel.id,
+                StudentCardModel.teacher_id,
+                StudentCardModel.name,
+                StudentCardModel.archived,
+            )
+            .where(StudentCardModel.id.in_(card_ids), StudentCardModel.teacher_id == teacher_id)
+            .order_by(StudentCardModel.id)
+        )
+
+        if lock:
+            query = query.with_for_update()
+
+        return {
+            card_id: CardReference(card_id, owner, name, archived)
+            for card_id, owner, name, archived in await self.db.execute(query)
+        }
+
     async def find_accessible(
         self, card_id: UUID, actor: Actor, *, include_archived: bool = False
     ) -> CardReference | None:

@@ -66,6 +66,15 @@ async def owned_collection(
     return result
 
 
+async def lock_collections(
+    repository: AssignmentsRepository, actor: Actor, collection_ids: tuple[UUID, ...]
+) -> None:
+    if len(await repository.find_collections(actor.account_id, collection_ids, lock=True)) != len(
+        collection_ids
+    ):
+        raise AssignmentError("assignment_collection_not_found")
+
+
 class AssignmentService:
     def __init__(
         self, persistence: AssignmentsUnitOfWork, policy: AssignmentPolicy, validator: FileValidator
@@ -153,8 +162,7 @@ class AssignmentService:
         if len(files) != len(content.file_ids):
             raise AssignmentError("assignment_file_not_found")
 
-        for collection_id in sorted(collection_ids):
-            await owned_collection(repository, actor, collection_id, lock=True)
+        await lock_collections(repository, actor, collection_ids)
 
         title = draft.title or Assignment.suggest_title(content, files)
         assignment = Assignment(

@@ -8,10 +8,15 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from tutorflow.modules.assignments.application.contracts import AssignmentDraft
 from tutorflow.modules.assignments.application.work_contracts import (
+    AssignmentSource,
+    HistorySource,
+    InlineMaterialSource,
+    TestSource,
     WorkDetail,
     WorkDraft,
     WorkSource,
 )
+from tutorflow.modules.assignments.domain.exceptions import AssignmentError
 from tutorflow.modules.assignments.domain.tests import InteractiveTest
 from tutorflow.modules.assignments.domain.work import (
     MAX_WORK_ITEMS,
@@ -58,14 +63,38 @@ class SourceInput(Input):
     save_to_bank: bool = False
 
     def to_source(self) -> WorkSource:
-        return WorkSource(
-            self.assignment_id,
-            self.test_id,
-            self.material.to_draft() if self.material else None,
-            self.history_work_id,
-            self.history_item_id,
-            self.save_to_bank,
-        )
+        history = self.history_work_id is not None
+
+        if (
+            history != (self.history_item_id is not None)
+            or sum(
+                (
+                    self.assignment_id is not None,
+                    self.test_id is not None,
+                    self.material is not None,
+                    history,
+                )
+            )
+            != 1
+            or self.save_to_bank
+            and self.material is None
+            and not history
+        ):
+            raise AssignmentError("invalid_work")
+
+        if self.assignment_id is not None:
+            return AssignmentSource(self.assignment_id)
+
+        if self.test_id is not None:
+            return TestSource(self.test_id)
+
+        if self.material is not None:
+            return InlineMaterialSource(self.material.to_draft(), self.save_to_bank)
+
+        if self.history_work_id is not None and self.history_item_id is not None:
+            return HistorySource(self.history_work_id, self.history_item_id, self.save_to_bank)
+
+        raise AssignmentError("invalid_work")
 
 
 class WorkInput(Input):
