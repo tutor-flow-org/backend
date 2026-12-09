@@ -4,7 +4,7 @@ from collections.abc import Callable
 from datetime import datetime
 from uuid import UUID
 
-from tutorflow.modules.identity.public import Actor
+from tutorflow.modules.identity import Actor
 from tutorflow.modules.students.application.contracts import ResponsibilityAssignment
 from tutorflow.modules.students.application.ports import StudentsTransaction, StudentsUnitOfWork
 from tutorflow.modules.students.application.services.access import owned_card

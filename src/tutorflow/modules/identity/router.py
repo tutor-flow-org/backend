@@ -5,10 +5,13 @@ from typing import Annotated, NoReturn
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, Response
 
-from tutorflow.modules.identity.domain import Account, IdentityError, SignedIn
-from tutorflow.modules.identity.public import Actor, InvitedSession, Principal, Role
-from tutorflow.modules.identity.registration import RegistrationService
-from tutorflow.modules.identity.schemas import (
+from tutorflow.shared.presentation.http import request_ip, require_json
+from tutorflow.shared.presentation.problems import ProblemResponse, problem_response, request_id
+
+from . import Actor, InvitedSession, Principal, Role
+from .domain import Account, IdentityError, SignedIn
+from .registration import RegistrationService
+from .schemas import (
     AccountView,
     AuthenticatedSession,
     ChildPassword,
@@ -22,14 +25,12 @@ from tutorflow.modules.identity.schemas import (
     SessionView,
     StartRegistration,
 )
-from tutorflow.modules.identity.service import (
+from .service import (
     AuthenticationService,
     ProfileService,
     RoleService,
     SessionService,
 )
-from tutorflow.shared.presentation.http import request_ip, require_json
-from tutorflow.shared.presentation.problems import ProblemResponse, problem_response, request_id
 
 
 SECURE_SESSION_COOKIE = "__Host-tutorflow_session"

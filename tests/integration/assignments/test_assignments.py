@@ -30,8 +30,8 @@ from tutorflow.modules.assignments.infrastructure.persistence.unit_of_work impor
 )
 from tutorflow.modules.assignments.infrastructure.settings import AssignmentSettings
 from tutorflow.modules.assignments.infrastructure.validation import SafeFileValidator, validate_file
+from tutorflow.modules.identity import Actor, Role
 from tutorflow.modules.identity.models import AccountModel
-from tutorflow.modules.identity.public import Actor, Role
 
 
 pytestmark = pytest.mark.anyio

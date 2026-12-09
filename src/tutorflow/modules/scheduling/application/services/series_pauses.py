@@ -3,7 +3,7 @@
 from dataclasses import replace
 from uuid import UUID
 
-from tutorflow.modules.identity.public import Actor
+from tutorflow.modules.identity import Actor
 from tutorflow.modules.scheduling.application.series_contracts import SeriesResult
 from tutorflow.modules.scheduling.application.services.series_access import (
     SeriesRuntime,

@@ -6,7 +6,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, PrivateAttr, SecretStr, model_validator
 
-from tutorflow.modules.identity.domain import (
+from .domain import (
     CONTACT_MAX_LENGTH,
     DISPLAY_NAME_MAX_LENGTH,
     PASSWORD_MAX_LENGTH,
@@ -18,7 +18,7 @@ from tutorflow.modules.identity.domain import (
     ProfileChange,
     Role,
 )
-from tutorflow.modules.identity.domain import Account as DomainAccount
+from .domain import Account as DomainAccount
 
 
 class Input(BaseModel):

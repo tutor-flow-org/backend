@@ -7,7 +7,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel, ConfigDict
 
-from tutorflow.modules.identity.public import Actor, Role
+from tutorflow.modules.identity import Actor, Role
 from tutorflow.modules.students.application.services.collection import StudentServices
 from tutorflow.shared.presentation.http import RequestAccess, require_json
 

@@ -3,7 +3,7 @@
 from datetime import UTC, datetime, timedelta
 from uuid import UUID
 
-from tutorflow.modules.identity.public import Actor, Role
+from tutorflow.modules.identity import Actor, Role
 from tutorflow.modules.scheduling.application.lesson_contracts import LessonResult
 from tutorflow.modules.scheduling.application.lesson_ports import LessonTransaction
 from tutorflow.modules.scheduling.domain.exceptions import LessonError

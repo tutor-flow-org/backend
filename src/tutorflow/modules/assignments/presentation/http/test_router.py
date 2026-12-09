@@ -23,7 +23,7 @@ from tutorflow.modules.assignments.presentation.http.test_schemas import (
     TestPreview,
     TestView,
 )
-from tutorflow.modules.identity.public import Actor
+from tutorflow.modules.identity import Actor
 from tutorflow.shared.presentation.http import RequestAccess, require_json
 
 

@@ -10,7 +10,8 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker
 from sqlalchemy.ext.asyncio import AsyncSession as DatabaseSession
 
-from tutorflow.modules.identity.domain import (
+from . import ChildManagement, PublicProfile
+from .domain import (
     Account,
     Contact,
     ContactKind,
@@ -20,14 +21,13 @@ from tutorflow.modules.identity.domain import (
     Role,
     Session,
 )
-from tutorflow.modules.identity.models import (
+from .models import (
     AccountModel,
     AccountRoleModel,
     LoginSessionModel,
     RateWindowModel,
     RegistrationModel,
 )
-from tutorflow.modules.identity.public import ChildManagement, PublicProfile
 
 
 def to_account(row: AccountModel | None) -> Account | None:

@@ -6,7 +6,7 @@ from tutorflow.modules.assignments.application.work_contracts import LessonRecip
 from tutorflow.modules.assignments.application.work_ports import WorkTransaction
 from tutorflow.modules.assignments.domain.exceptions import AssignmentError
 from tutorflow.modules.assignments.domain.work import MAX_WORK_RECIPIENTS
-from tutorflow.modules.identity.public import Actor
+from tutorflow.modules.identity import Actor
 from tutorflow.modules.scheduling.public import AssignmentLesson
 from tutorflow.modules.students.public import CardReference
 

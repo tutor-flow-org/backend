@@ -29,7 +29,7 @@ from tutorflow.modules.assignments.domain.values import (
     normalize_tag,
     unique_ids,
 )
-from tutorflow.modules.identity.public import Actor, Role
+from tutorflow.modules.identity import Actor, Role
 
 
 def require_teacher(actor: Actor) -> None:

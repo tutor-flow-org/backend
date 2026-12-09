@@ -2,7 +2,7 @@
 
 from dataclasses import replace
 
-from tutorflow.modules.identity.public import Actor
+from tutorflow.modules.identity import Actor
 from tutorflow.modules.scheduling.application.lesson_contracts import (
     PreferencesPatch,
     TeachingPreferences,

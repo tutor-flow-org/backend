@@ -2,7 +2,7 @@
 
 from uuid import UUID
 
-from tutorflow.modules.identity.public import Actor, Principal, Role
+from tutorflow.modules.identity import Actor, Principal, Role
 from tutorflow.modules.students.application.ports import StudentsTransaction, StudentsUnitOfWork
 from tutorflow.modules.students.application.services.access import (
     owned_card,

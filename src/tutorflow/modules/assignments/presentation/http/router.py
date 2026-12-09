@@ -25,7 +25,7 @@ from tutorflow.modules.assignments.presentation.http.schemas import (
     Page,
     PageSize,
 )
-from tutorflow.modules.identity.public import Actor
+from tutorflow.modules.identity import Actor
 from tutorflow.shared.presentation.http import RequestAccess, require_json
 
 

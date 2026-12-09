@@ -6,8 +6,8 @@ from datetime import datetime
 from typing import Protocol
 from uuid import UUID
 
-from tutorflow.modules.groups.public import GroupMemberships
-from tutorflow.modules.identity.public import InvitedAccounts, Role
+from tutorflow.modules.groups import GroupMemberships
+from tutorflow.modules.identity import InvitedAccounts, Role
 from tutorflow.modules.students.application.contracts import (
     AdultLearningProfile,
     CardDetails,

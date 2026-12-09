@@ -4,7 +4,7 @@ from collections.abc import Callable
 from datetime import datetime
 from uuid import UUID, uuid4
 
-from tutorflow.modules.identity.public import Actor
+from tutorflow.modules.identity import Actor
 from tutorflow.modules.students.application.contracts import InvitationPreview, IssuedInvitation
 from tutorflow.modules.students.application.ports import (
     InvitationLookup,

@@ -30,3 +30,11 @@ class LessonGroups(Protocol):
     async def members(self, group_id: UUID, limit: int) -> tuple[LessonGroupMember, ...]: ...
 
     async def prices(self, group_id: UUID, card_ids: tuple[UUID, ...]) -> dict[UUID, Decimal]: ...
+
+
+__all__ = [
+    "GroupMemberships",
+    "LessonGroup",
+    "LessonGroupMember",
+    "LessonGroups",
+]

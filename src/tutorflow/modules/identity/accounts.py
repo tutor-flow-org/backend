@@ -3,16 +3,16 @@
 from secrets import token_urlsafe
 from uuid import UUID, uuid4
 
-from tutorflow.modules.identity.domain import Account, Contact, ContactKind, IdentityError, Role
-from tutorflow.modules.identity.public import (
+from . import (
     ChildCredentials,
     ChildManagement,
     InvitedRegistrationProof,
     InvitedSession,
     PublicProfile,
 )
-from tutorflow.modules.identity.registration import RegistrationService
-from tutorflow.modules.identity.service import IdentityStore
+from .domain import Account, Contact, ContactKind, IdentityError, Role
+from .registration import RegistrationService
+from .service import IdentityStore
 
 
 CHILD_PASSWORD_BYTES = 24

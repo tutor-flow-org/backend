@@ -4,7 +4,7 @@ from collections.abc import Callable
 from datetime import datetime
 from uuid import UUID, uuid4
 
-from tutorflow.modules.identity.public import Actor, Role
+from tutorflow.modules.identity import Actor, Role
 from tutorflow.modules.scheduling.application.lesson_contracts import LessonRevision, OwnLesson
 from tutorflow.modules.scheduling.application.lesson_ports import LessonsUnitOfWork
 from tutorflow.modules.scheduling.domain.exceptions import LessonError

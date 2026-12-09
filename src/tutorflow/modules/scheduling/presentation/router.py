@@ -8,7 +8,7 @@ from uuid import UUID
 from fastapi import APIRouter, HTTPException, Query, Request
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, NaiveDatetime
 
-from tutorflow.modules.identity.public import Actor
+from tutorflow.modules.identity import Actor
 from tutorflow.modules.scheduling.application.calendar import Calendar
 from tutorflow.modules.scheduling.application.ports import BlockCursor
 from tutorflow.modules.scheduling.domain.calendar import MAX_DURATION, MIN_DURATION, CalendarError

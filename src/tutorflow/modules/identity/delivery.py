@@ -11,9 +11,10 @@ import structlog
 from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-from tutorflow.modules.identity.domain import Contact, ContactKind
-from tutorflow.modules.identity.service import CodeDelivery, DeliveryUnavailable
 from tutorflow.shared.infrastructure.metrics import Metrics
+
+from .domain import Contact, ContactKind
+from .service import CodeDelivery, DeliveryUnavailable
 
 
 Port = Annotated[int, Field(ge=1, le=65535)]

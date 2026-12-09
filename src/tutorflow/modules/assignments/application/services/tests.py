@@ -28,7 +28,7 @@ from tutorflow.modules.assignments.domain.values import (
     normalize_tag,
     unique_ids,
 )
-from tutorflow.modules.identity.public import Actor
+from tutorflow.modules.identity import Actor
 
 
 async def owned_question(

@@ -8,7 +8,7 @@ import pytest
 
 from tests.postgres_testkit import check_schema
 from tests.students_testkit import card, teacher
-from tutorflow.modules.identity.public import Actor, Role
+from tutorflow.modules.identity import Actor, Role
 from tutorflow.modules.scheduling.application.lesson_contracts import (
     LessonDraft,
     LessonPatch,

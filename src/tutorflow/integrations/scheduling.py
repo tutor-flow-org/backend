@@ -9,10 +9,10 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
 from tutorflow.integrations.cards import PostgresCardAccess
+from tutorflow.modules.groups import LessonGroup, LessonGroupMember
 from tutorflow.modules.groups.models import MembershipModel
-from tutorflow.modules.groups.public import LessonGroup, LessonGroupMember
 from tutorflow.modules.groups.repository import GroupRepository
-from tutorflow.modules.identity.public import Role
+from tutorflow.modules.identity import Role
 from tutorflow.modules.scheduling.application.availability_ports import AvailabilityTransaction
 from tutorflow.modules.scheduling.application.lesson_ports import LessonTransaction
 from tutorflow.modules.scheduling.application.series_ports import SeriesTransaction

@@ -2,7 +2,7 @@
 
 from uuid import UUID
 
-from tutorflow.modules.identity.public import Actor, Role
+from tutorflow.modules.identity import Actor, Role
 from tutorflow.modules.students.application.contracts import PAGE_MAX_SIZE
 from tutorflow.modules.students.application.ports import StudentsRepository, StudentsTransaction
 from tutorflow.modules.students.domain.entities import StudentCard

@@ -6,8 +6,8 @@ from uuid import UUID
 from sqlalchemy import delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from tutorflow.modules.groups.domain import Group, GroupOverview, Member, Participation, Price
-from tutorflow.modules.groups.models import GroupModel, MembershipModel
+from .domain import Group, GroupOverview, Member, Participation, Price
+from .models import GroupModel, MembershipModel
 
 
 def group_value(row: GroupModel) -> Group:

@@ -4,7 +4,8 @@ from collections.abc import Callable
 from datetime import datetime
 from uuid import UUID, uuid4
 
-from tutorflow.modules.identity.domain import (
+from . import InvitedRegistrationProof
+from .domain import (
     Account,
     ContactInput,
     ContactKind,
@@ -17,8 +18,7 @@ from tutorflow.modules.identity.domain import (
     validate_password,
     validate_registration_code,
 )
-from tutorflow.modules.identity.public import InvitedRegistrationProof
-from tutorflow.modules.identity.service import (
+from .service import (
     CodeDelivery,
     ContactNormalizer,
     DeliveryUnavailable,

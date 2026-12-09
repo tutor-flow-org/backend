@@ -4,7 +4,7 @@ from datetime import datetime
 from hashlib import sha256
 from uuid import UUID
 
-from tutorflow.modules.identity.public import Actor, Role
+from tutorflow.modules.identity import Actor, Role
 from tutorflow.modules.scheduling.application.ports import BlockCursor, CalendarRepository
 from tutorflow.modules.scheduling.domain.calendar import CalendarBlock, CalendarError
 

@@ -106,7 +106,69 @@ def imports(node, package):
     return []
 
 
-def is_forbidden(name, owner, layer, *, flat=False):
+def known_flat_layer(owner, layer):
+    return layer in FLAT_IMPORTS or layer in FLAT_SUBJECTS.get(owner, {})
+
+
+def package_exports(source, owner):
+    """Читает явный интерфейс без импорта и исполнения продуктового кода."""
+
+    tree = ast.parse(source)
+    declarations = [
+        node.value
+        for node in tree.body
+        if isinstance(node, ast.Assign)
+        and any(isinstance(target, ast.Name) and target.id == "__all__" for target in node.targets)
+    ]
+
+    if len(declarations) != 1:
+        raise ValueError("нужен один явный __all__")
+
+    names = ast.literal_eval(declarations[0])
+
+    if (
+        not isinstance(names, (list, tuple))
+        or not names
+        or not all(
+            isinstance(name, str) and name.isidentifier() and not name.startswith("_")
+            for name in names
+        )
+        or len(set(names)) != len(names)
+    ):
+        raise ValueError("__all__ должен содержать уникальные публичные имена")
+
+    defined = set()
+    package = f"tutorflow.modules.{owner}"
+
+    for node in tree.body:
+        if isinstance(node, (ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)):
+            defined.add(node.name)
+        elif isinstance(node, ast.TypeAlias) and isinstance(node.name, ast.Name):
+            defined.add(node.name.id)
+        elif isinstance(node, ast.Assign):
+            defined.update(target.id for target in node.targets if isinstance(target, ast.Name))
+        elif isinstance(node, ast.AnnAssign) and isinstance(node.target, ast.Name):
+            defined.add(node.target.id)
+        elif isinstance(node, ast.ImportFrom):
+            module = node.module or ""
+
+            if node.level:
+                module = resolve_name("." * node.level + module, package)
+
+            if module in {f"{package}.domain", f"{package}.public"}:
+                defined.update(
+                    item.asname or item.name
+                    for item in node.names
+                    if item.name != "*" and not item.name.startswith("_")
+                )
+
+    if missing := set(names) - defined:
+        raise ValueError(f"необъявленные или приватные экспорты: {', '.join(sorted(missing))}")
+
+    return frozenset(names)
+
+
+def is_forbidden(name, owner, layer, *, flat=False, exports=None):
     if any(name == blocked or name.startswith(f"{blocked}.") for blocked in BLOCKING_IMPORTS):
         return True
 
@@ -114,11 +176,24 @@ def is_forbidden(name, owner, layer, *, flat=False):
     module_import = parts[:2] == ["tutorflow", "modules"] and len(parts) >= 3
     local_module = module_import and parts[2] == owner
     target = parts[3:4]
+    interface = (exports or {}).get(parts[2]) if module_import else None
+    package_symbol = interface is not None and len(parts) == 4 and parts[3] in interface
 
-    if module_import and not local_module and target != ["public"]:
-        return True
+    if module_import and not local_module:
+        if interface is not None:
+            if not package_symbol:
+                return True
+        elif target != ["public"]:
+            return True
 
-    if flat and (layer in FLAT_IMPORTS or layer in FLAT_SUBJECTS.get(owner, {})):
+    if package_symbol:
+        parts = [*parts[:3], "public", parts[3]]
+        target = ["public"]
+
+    if flat:
+        if not known_flat_layer(owner, layer):
+            return True
+
         return flat_forbidden(parts, owner, layer, module_import, local_module)
 
     if layer == "domain":
@@ -154,7 +229,7 @@ def is_forbidden(name, owner, layer, *, flat=False):
     return layer == "presentation" and local_module and target == ["infrastructure"]
 
 
-def violations(source, path, *, area="modules"):
+def violations(source, path, *, area="modules", exports=None):
     owner = path.parts[0]
     layer = path.parts[1].removesuffix(".py") if len(path.parts) > 1 else ""
     package = ".".join(("tutorflow", area, *path.parts[:-1]))
@@ -166,10 +241,16 @@ def violations(source, path, *, area="modules"):
 
                 if parts[0] == "tutorflow" and parts[:3] != ["tutorflow", "shared", owner]:
                     yield node.lineno, name
-            elif path.name == "__init__.py":
+            elif path.name == "__init__.py" and len(path.parts) > 2:
                 if name.split(".")[0] not in sys.stdlib_module_names:
                     yield node.lineno, name
-            elif is_forbidden(name, owner, layer, flat=len(path.parts) == 2):
+            elif is_forbidden(
+                name,
+                owner,
+                "public" if path.name == "__init__.py" else layer,
+                flat=len(path.parts) == 2,
+                exports=exports,
+            ):
                 yield node.lineno, name
 
 
@@ -193,6 +274,15 @@ def blocking_handlers(source):
 def main():
     files = sorted(APP.rglob("*.py"))
     errors = []
+    exports = {}
+
+    for facade in MODULES.glob("*/__init__.py"):
+        try:
+            exports[facade.parent.name] = package_exports(
+                facade.read_text(encoding="utf-8"), facade.parent.name
+            )
+        except (ValueError, SyntaxError, ImportError) as error:
+            errors.append(f"{facade.relative_to(ROOT)}: {error}")
 
     for file in files:
         label = file.relative_to(ROOT)
@@ -205,7 +295,16 @@ def main():
             errors.append(f"{label}: нужен модульный docstring")
 
         if file.is_relative_to(MODULES):
-            for line, name in violations(source, file.relative_to(MODULES)):
+            relative = file.relative_to(MODULES)
+
+            if (
+                len(relative.parts) == 2
+                and file.name != "__init__.py"
+                and not known_flat_layer(relative.parts[0], file.stem)
+            ):
+                errors.append(f"{label}: для предметного файла нужны явные границы импортов")
+
+            for line, name in violations(source, relative, exports=exports):
                 errors.append(f"{label}:{line}: недопустимый импорт {name}")
 
         if file.is_relative_to(SHARED):
