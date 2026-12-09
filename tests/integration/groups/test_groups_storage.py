@@ -4,6 +4,7 @@ from datetime import UTC, datetime
 from uuid import uuid4
 
 import pytest
+from psycopg import Error as PostgresError
 from sqlalchemy import delete, func, insert, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -47,12 +48,12 @@ async def test_database_rejects_cross_owner_duplicate_and_invalid_memberships(da
             )
         )
 
-    for target, teacher_id, amount in [
-        (card_id, owner, 1),
-        (foreign_card, owner, 1),
-        (foreign_card, other, 1),
+    for target, teacher_id, amount, constraint in [
+        (card_id, owner, 1, "groups_memberships_pkey"),
+        (foreign_card, owner, 1, "groups_memberships_card_id_teacher_id_fkey"),
+        (foreign_card, other, 1, "groups_memberships_group_id_teacher_id_fkey"),
     ]:
-        with pytest.raises(IntegrityError):
+        with pytest.raises(IntegrityError) as error:
             async with AsyncSession(database) as db, db.begin():
                 await db.execute(
                     insert(MembershipModel).values(
@@ -60,17 +61,24 @@ async def test_database_rejects_cross_owner_duplicate_and_invalid_memberships(da
                     )
                 )
 
+        assert isinstance(error.value.orig, PostgresError)
+        assert error.value.orig.diag.constraint_name == constraint
+
     async with AsyncSession(database) as db, db.begin():
+        assert await db.scalar(select(func.count()).select_from(MembershipModel)) == 1
         await db.execute(delete(MembershipModel))
 
     for amount in ("-1", "NaN"):
-        with pytest.raises(IntegrityError):
+        with pytest.raises(IntegrityError) as error:
             async with AsyncSession(database) as db, db.begin():
                 await db.execute(
                     insert(MembershipModel).values(
                         group_id=group_id, card_id=card_id, teacher_id=owner, amount=amount
                     )
                 )
+
+        assert isinstance(error.value.orig, PostgresError)
+        assert error.value.orig.diag.constraint_name == "ck_group_member_price"
 
 
 @pytest.mark.br_021

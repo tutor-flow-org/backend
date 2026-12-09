@@ -2,6 +2,7 @@
 
 from asyncio import TaskGroup
 from collections.abc import Callable
+from contextlib import AsyncExitStack
 from dataclasses import dataclass
 from datetime import UTC, datetime
 
@@ -101,38 +102,56 @@ async def build_services(
     lesson_clock: Callable[[], datetime] | None = None,
 ) -> Services:
     metrics = metrics or Metrics()
-    passwords = ArgonPasswords(password_hashing)
-    validator = SafeFileValidator()
-    identity, rate_limits = await build_identity(
-        engine, secret, delivery, metrics, identity_policy, passwords, now_utc
-    )
-    students, adults, children = build_students(
-        engine, secret, identity.registration, rate_limits, student_policy, adult_policy, now_utc
-    )
-    lessons, series, availability = build_scheduling(
-        engine, lesson_policy, series_policy, availability_policy, lesson_clock or now_utc
-    )
-    assignments, tests, works = build_assignments(engine, now_utc, validator)
 
-    return Services(
-        identity=identity,
-        calendar=Calendar(PostgresCalendarRepository(engine)),
-        secure_cookie=secure_cookie,
-        engine=engine,
-        metrics=metrics,
-        students=students,
-        adults=adults,
-        children=children,
-        groups=build_groups(engine),
-        lessons=lessons,
-        series=series,
-        availability=availability,
-        assignments=assignments,
-        tests=tests,
-        works=works,
-        passwords=passwords,
-        file_validator=validator,
-    )
+    async with AsyncExitStack() as resources:
+        passwords = ArgonPasswords(password_hashing)
+
+        resources.push_async_callback(passwords.aclose)
+
+        validator = SafeFileValidator()
+
+        resources.push_async_callback(validator.aclose)
+
+        identity, rate_limits = await build_identity(
+            engine, secret, delivery, metrics, identity_policy, passwords, now_utc
+        )
+        students, adults, children = build_students(
+            engine,
+            secret,
+            identity.registration,
+            rate_limits,
+            student_policy,
+            adult_policy,
+            now_utc,
+        )
+        lessons, series, availability = build_scheduling(
+            engine, lesson_policy, series_policy, availability_policy, lesson_clock or now_utc
+        )
+        assignments, tests, works = build_assignments(engine, now_utc, validator)
+
+        services = Services(
+            identity=identity,
+            calendar=Calendar(PostgresCalendarRepository(engine)),
+            secure_cookie=secure_cookie,
+            engine=engine,
+            metrics=metrics,
+            students=students,
+            adults=adults,
+            children=children,
+            groups=build_groups(engine),
+            lessons=lessons,
+            series=series,
+            availability=availability,
+            assignments=assignments,
+            tests=tests,
+            works=works,
+            passwords=passwords,
+            file_validator=validator,
+        )
+
+        resources.pop_all()
+
+        return services
 
 
 async def services_from_environment() -> Services:

@@ -13,7 +13,7 @@ from tutorflow.modules.students.domain import Invitation, Money, StudentCard, St
 @pytest.mark.br_076
 @pytest.mark.parametrize("amount", ["-0.01", "0.001", "NaN", "Infinity"])
 def test_money_rejects_invalid_amount(amount):
-    with pytest.raises(StudentError):
+    with pytest.raises(StudentError, match="^invalid_student_price$"):
         Money(Decimal(amount))
 
 
@@ -32,7 +32,7 @@ def test_card_requires_name_and_preserves_independent_ids():
     assert first.name == second.name == "Ученик"
     assert first.id != second.id
 
-    with pytest.raises(StudentError):
+    with pytest.raises(StudentError, match="^invalid_student_data$"):
         StudentCard.create(owner, " ", None)
 
 
@@ -43,10 +43,10 @@ def test_invitation_rechecks_expiry_and_consumption():
 
     invitation.require_active(now)
 
-    with pytest.raises(StudentError):
+    with pytest.raises(StudentError, match="^invitation_invalid$"):
         invitation.require_active(now + timedelta(seconds=1))
 
-    with pytest.raises(StudentError):
+    with pytest.raises(StudentError, match="^invitation_invalid$"):
         replace(invitation, consumed_at=now).require_active(now)
 
 
@@ -63,7 +63,7 @@ def test_tokens_are_random_scoped_and_settings_are_validated(monkeypatch):
     assert tokens.digest(first) != first
     assert tokens.digest(first) != SecureInvitationTokens(b"y" * 32).digest(first)
 
-    with pytest.raises(StudentError):
+    with pytest.raises(StudentError, match="^invitation_invalid$"):
         tokens.digest("/" * 43)
 
     monkeypatch.setenv("TUTORFLOW_STUDENTS_POLICY__INVITATION_ACCESS_ATTEMPTS", "2")
@@ -77,7 +77,7 @@ def test_tokens_are_random_scoped_and_settings_are_validated(monkeypatch):
 @pytest.mark.br_005
 @pytest.mark.parametrize("name,notes", [(" ", None), ("Имя", "bad\x00text")])
 def test_direct_card_construction_enforces_invariants(name, notes):
-    with pytest.raises(StudentError):
+    with pytest.raises(StudentError, match="^invalid_student_data$"):
         StudentCard(uuid4(), uuid4(), name, notes)
 
 
@@ -88,7 +88,7 @@ def test_card_updates_normalize_values_and_reject_clearing_name():
     assert card.name == "Имя" and card.notes == "Заметка"
     assert card.change({"notes": "  "}).notes is None
 
-    with pytest.raises(StudentError):
+    with pytest.raises(StudentError, match="^invalid_student_data$"):
         card.change({"name": None})
 
 
@@ -101,5 +101,5 @@ def test_invitation_belongs_to_one_active_card():
     invitation.require_for(card, now)
 
     for changed in [replace(card, id=uuid4()), replace(card, archived=True)]:
-        with pytest.raises(StudentError):
+        with pytest.raises(StudentError, match="^invitation_invalid$"):
             invitation.require_for(changed, now)

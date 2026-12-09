@@ -474,10 +474,14 @@ async def test_disconnect_then_new_account_uses_same_card_and_old_account_remain
 
 @pytest.mark.br_010
 async def test_anonymous_students_request_does_not_initialize_identity():
+    application = create_app()
+
     async with AsyncClient(
-        transport=ASGITransport(app=create_app()), base_url="https://test"
+        transport=ASGITransport(app=application), base_url="https://test"
     ) as anonymous:
         assert (await anonymous.get(f"{BASE}/students/cards")).status_code == 401
+
+    assert application.state.services is None
 
 
 @pytest.mark.br_008
@@ -667,6 +671,11 @@ async def test_invitation_flow_works_with_one_database_connection(database, inbo
             token = await invitation(owner, headers, item["id"])
 
             await signup(student, inbox, token, "student@example.com")
+
+            own = await student.get(f"{BASE}/me/teachers")
+
+            assert own.status_code == 200
+            assert [entry["card_id"] for entry in own.json()["items"]] == [item["id"]]
     finally:
         await engine.dispose()
 
