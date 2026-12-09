@@ -58,7 +58,7 @@ class GroupView(BaseModel):
     total_price: TotalPrice
 
     @classmethod
-    def from_overview(cls, value: GroupOverview) -> "GroupView":
+    def from_overview(cls, value: GroupOverview) -> GroupView:
         group = value.group
 
         return cls(
@@ -85,7 +85,7 @@ class MemberPrice(BaseModel):
     price: Amount
 
     @classmethod
-    def from_member(cls, member: Member) -> "MemberPrice":
+    def from_member(cls, member: Member) -> MemberPrice:
         return cls(card_id=member.card_id, price=Amount(amount=member.price.amount))
 
 
@@ -102,7 +102,7 @@ class ParticipationView(BaseModel):
     price: Amount
 
     @classmethod
-    def from_participation(cls, value: Participation) -> "ParticipationView":
+    def from_participation(cls, value: Participation) -> ParticipationView:
         return cls(
             group_id=value.group_id,
             teacher_id=value.teacher_id,

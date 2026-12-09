@@ -26,10 +26,10 @@ class StudentCard:
         object.__setattr__(self, "notes", optional_text(self.notes))
 
     @classmethod
-    def create(cls, teacher_id: UUID, name: str, notes: str | None) -> "StudentCard":
+    def create(cls, teacher_id: UUID, name: str, notes: str | None) -> StudentCard:
         return cls(uuid4(), teacher_id, name, notes)
 
-    def change(self, fields: dict[str, str | None]) -> "StudentCard":
+    def change(self, fields: dict[str, str | None]) -> StudentCard:
         if not fields or fields.keys() - {"name", "notes"}:
             raise StudentError("invalid_student_data")
 

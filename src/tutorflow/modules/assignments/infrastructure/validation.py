@@ -56,7 +56,7 @@ def valid_office(data: bytes, suffix: str) -> bool:
             content_types = archive.read("[Content_Types].xml").lower()
 
             return b"macroenabled" not in content_types and b"vbaproject" not in content_types
-    except (BadZipFile, OSError, RuntimeError, NotImplementedError, ValueError):
+    except BadZipFile, OSError, RuntimeError, NotImplementedError, ValueError:
         return False
 
 

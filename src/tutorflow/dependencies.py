@@ -42,7 +42,7 @@ async def resolve_services(request: Request) -> Services:
                 request.app.state.services = await services_from_environment()
 
             return request.app.state.services
-    except (ValueError, ArgumentError):
+    except ValueError, ArgumentError:
         raise HTTPException(503, "identity_unavailable") from None
 
 

@@ -18,7 +18,7 @@ class Responsibility:
     @classmethod
     def initial(
         cls, card_id: UUID, account_id: UUID, assigned_at: datetime, participant_count: int
-    ) -> "Responsibility | None":
+    ) -> Responsibility | None:
         if participant_count != 1:
             return None
 

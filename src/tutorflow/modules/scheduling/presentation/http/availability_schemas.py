@@ -106,7 +106,7 @@ class PublicationView(BaseModel):
     lesson_id: UUID | None
 
     @classmethod
-    def from_publication(cls, publication: AvailabilityPublication) -> "PublicationView":
+    def from_publication(cls, publication: AvailabilityPublication) -> PublicationView:
         windows = [window_view(window) for window in publication.windows]
 
         return cls(
@@ -137,7 +137,7 @@ class SlotView(BaseModel):
     price: Price
 
     @classmethod
-    def from_slot(cls, slot: AvailableSlot) -> "SlotView":
+    def from_slot(cls, slot: AvailableSlot) -> SlotView:
         return cls(
             publication_id=slot.publication_id,
             version=slot.version,
@@ -197,7 +197,7 @@ class StudentHoursView(BaseModel):
     busy: list[WindowView]
 
     @classmethod
-    def from_hours(cls, hours: StudentHours) -> "StudentHoursView":
+    def from_hours(cls, hours: StudentHours) -> StudentHoursView:
         return cls(
             card_id=hours.card_id,
             version=hours.version,

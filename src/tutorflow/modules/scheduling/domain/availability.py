@@ -28,7 +28,7 @@ class TimeWindow:
         if self.ends_at <= self.starts_at:
             raise LessonError("invalid_availability")
 
-    def expand(self, start: datetime, end: datetime, limit: int) -> tuple["TimeWindow", ...]:
+    def expand(self, start: datetime, end: datetime, limit: int) -> tuple[TimeWindow, ...]:
         if self.recurrence is None:
             return (self,) if self.starts_at < end and self.ends_at > start else ()
 
@@ -103,7 +103,7 @@ class AvailabilityPublication:
         if not self.active or self.version != expected_version:
             raise LessonError("availability_conflict")
 
-    def remove(self, expected_version: int) -> "AvailabilityPublication":
+    def remove(self, expected_version: int) -> AvailabilityPublication:
         self.require_version(expected_version)
 
         return replace(self, active=False, version=self.version + 1)

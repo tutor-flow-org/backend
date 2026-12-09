@@ -127,7 +127,7 @@ class Lesson:
         group_id: UUID | None = None,
         group_name: str | None = None,
         confirmation: bool = False,
-    ) -> "Lesson":
+    ) -> Lesson:
         if conditions.starts_at <= now:
             raise LessonError("lesson_already_started")
 
@@ -159,7 +159,7 @@ class Lesson:
         now: datetime,
         expected_version: int,
         card_id: UUID | None = None,
-    ) -> "Lesson":
+    ) -> Lesson:
         self.require_future_version(now, expected_version)
 
         reason = lesson_text(reason) if cancelled else None
@@ -207,7 +207,7 @@ class Lesson:
         confirmation: bool,
         now: datetime,
         expected_version: int,
-    ) -> "Lesson":
+    ) -> Lesson:
         self.require_editable(now, expected_version)
 
         if conditions.starts_at <= now:
@@ -228,7 +228,7 @@ class Lesson:
         notes: str | None,
         now: datetime,
         expected_version: int,
-    ) -> "Lesson":
+    ) -> Lesson:
         if self.deleted or self.version != expected_version:
             raise LessonError("lesson_conflict")
 
@@ -264,7 +264,7 @@ class Lesson:
             version=self.version + 1,
         )
 
-    def remove(self, now: datetime, expected_version: int) -> "Lesson":
+    def remove(self, now: datetime, expected_version: int) -> Lesson:
         self.require_future_version(now, expected_version)
 
         return replace(self, deleted=True, version=self.version + 1)
@@ -277,7 +277,7 @@ class Lesson:
         now: datetime,
         *,
         expected_version: int,
-    ) -> "Lesson":
+    ) -> Lesson:
         self.require_editable(now, expected_version)
 
         if answer not in {ReplyState.ACCEPTED, ReplyState.DECLINED}:

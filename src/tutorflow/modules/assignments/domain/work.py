@@ -63,7 +63,7 @@ class WorkItem:
     def file_ids(self) -> tuple[UUID, ...]:
         return self.snapshot.file_ids
 
-    def corrected(self, snapshot: MaterialSnapshot | InteractiveTest) -> "WorkItem":
+    def corrected(self, snapshot: MaterialSnapshot | InteractiveTest) -> WorkItem:
         if self.started_at is not None:
             return self
 
@@ -124,7 +124,7 @@ class Work:
 
         raise AssignmentError("work_item_not_found")
 
-    def with_deadline(self, due_at: datetime | None, allow_late: bool | None) -> "Work":
+    def with_deadline(self, due_at: datetime | None, allow_late: bool | None) -> Work:
         self.require_editable()
 
         return replace(

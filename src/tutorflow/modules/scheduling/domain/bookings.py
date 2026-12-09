@@ -47,7 +47,7 @@ class Booking:
         start: datetime,
         now: datetime,
         lifetime: timedelta,
-    ) -> "Booking":
+    ) -> Booking:
         if start <= now:
             raise LessonError("availability_conflict")
 
@@ -68,7 +68,7 @@ class Booking:
 
     def decide(
         self, state: BookingState, actor_id: UUID, now: datetime, lesson_id: UUID | None = None
-    ) -> "Booking":
+    ) -> Booking:
         if self.state is not BookingState.PENDING or self.expires_at <= now:
             raise LessonError("booking_conflict")
 
