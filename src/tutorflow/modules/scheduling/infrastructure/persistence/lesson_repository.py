@@ -2,6 +2,7 @@
 
 from dataclasses import asdict
 from datetime import datetime
+from itertools import batched
 from uuid import UUID
 
 from sqlalchemy import delete, literal, select, text, tuple_, union_all, update
@@ -59,6 +60,27 @@ def lesson_values(lesson: Lesson) -> dict:
         outcome=lesson.outcome,
         completion_notes=lesson.completion_notes,
     )
+
+
+def participant_values(lesson: Lesson) -> list[dict[str, object]]:
+    return [
+        dict(
+            lesson_id=lesson.id,
+            card_id=item.card_id,
+            name=item.name,
+            amount=item.price.amount,
+            profile_id=item.profile_id,
+            profile_subject=item.profile_subject,
+            state=item.state,
+            deadline=item.deadline,
+            response_by=item.response_by,
+            replied_at=item.replied_at,
+            cancelled=item.cancelled,
+            cancellation_reason=item.cancellation_reason,
+            attendance=item.attendance,
+        )
+        for item in lesson.participants
+    ]
 
 
 def participant_value(row: LessonParticipantRow) -> LessonParticipant:
@@ -193,6 +215,59 @@ class PostgresLessonsRepository:
 
         return True
 
+    async def add_prepared(self, items: list[tuple[Lesson, str]]) -> set[UUID]:
+        # Rows are new; no participant deletion or upsert is needed after a successful insert.
+        inserted: set[UUID] = set()
+        unique: dict[UUID, tuple[Lesson, str]] = {}
+
+        for lesson, fingerprint in items:
+            unique.setdefault(lesson.id, (lesson, fingerprint))
+
+        for batch in batched(unique.values(), 100, strict=False):
+            statement = (
+                insert(LessonRow)
+                .values(
+                    [
+                        lesson_values(lesson) | dict(request_id=None, fingerprint=fingerprint)
+                        for lesson, fingerprint in batch
+                    ]
+                )
+                .on_conflict_do_nothing()
+                .returning(LessonRow.id)
+            )
+            ids = set(await self.db.scalars(statement))
+            participants = (
+                values
+                for lesson, _ in batch
+                if lesson.id in ids
+                for values in participant_values(lesson)
+            )
+
+            for rows in batched(participants, 250, strict=False):
+                await self.db.execute(insert(LessonParticipantRow).values(list(rows)))
+
+            inserted.update(ids)
+
+        return inserted
+
+    async def append_revisions(self, revisions: list[LessonRevision]) -> None:
+        for batch in batched(revisions, 100, strict=False):
+            await self.db.execute(
+                insert(LessonRevisionRow).values(
+                    [
+                        dict(
+                            id=revision.id,
+                            lesson_id=revision.lesson.id,
+                            actor_id=revision.actor_id,
+                            happened_at=revision.happened_at,
+                            kind=revision.kind,
+                            snapshot=lesson_snapshot(revision.lesson),
+                        )
+                        for revision in batch
+                    ]
+                )
+            )
+
     async def save(self, lesson: Lesson) -> None:
         await self.db.execute(
             update(LessonRow)
@@ -214,24 +289,7 @@ class PostgresLessonsRepository:
         if not lesson.participants:
             return
 
-        values = [
-            dict(
-                lesson_id=lesson.id,
-                card_id=item.card_id,
-                name=item.name,
-                amount=item.price.amount,
-                profile_id=item.profile_id,
-                profile_subject=item.profile_subject,
-                state=item.state,
-                deadline=item.deadline,
-                response_by=item.response_by,
-                replied_at=item.replied_at,
-                cancelled=item.cancelled,
-                cancellation_reason=item.cancellation_reason,
-                attendance=item.attendance,
-            )
-            for item in lesson.participants
-        ]
+        values = participant_values(lesson)
         statement = insert(LessonParticipantRow).values(values)
         fields = (
             "name",

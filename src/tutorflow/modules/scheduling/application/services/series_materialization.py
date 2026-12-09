@@ -7,6 +7,7 @@ from hashlib import sha256
 from uuid import UUID, uuid4, uuid5
 
 from tutorflow.modules.scheduling.application.lesson_contracts import LessonRevision
+from tutorflow.modules.scheduling.application.series_contracts import PreparedOccurrence
 from tutorflow.modules.scheduling.application.series_ports import SeriesTransaction
 from tutorflow.modules.scheduling.domain.exceptions import LessonError
 from tutorflow.modules.scheduling.domain.lessons import Lesson, ReplyState
@@ -86,6 +87,7 @@ class SeriesMaterializer:
         preserved_dates = {item.local_date for item in existing if item.customized}
         conflicts: list[RecurrenceConflict] = []
         prepared = 0
+        pending: list[PreparedOccurrence] = []
 
         for segment in series.segments:
             duration = max(
@@ -141,6 +143,10 @@ class SeriesMaterializer:
                             old.lesson, deleted=paused, version=old.lesson.version + 1
                         )
 
+                        if pending:
+                            await unit.series.add_prepared(pending)
+                            pending.clear()
+
                         await self.save_change(unit, changed, actor_id, now)
                         await unit.series.set_suppressed(old.lesson.id, paused)
 
@@ -152,12 +158,19 @@ class SeriesMaterializer:
                 lesson = self.build_lesson(series, segment, occurrence)
                 fingerprint = sha256(str(lesson.id).encode()).hexdigest()
 
-                if await unit.lessons.add(lesson, None, fingerprint):
-                    await unit.series.link(
-                        SeriesOccurrence(series.id, segment.id, occurrence.local_date, lesson)
+                pending.append(
+                    PreparedOccurrence(
+                        SeriesOccurrence(series.id, segment.id, occurrence.local_date, lesson),
+                        fingerprint,
+                        LessonRevision(uuid4(), actor_id, now, RevisionKind.CREATED, lesson),
                     )
-                    await unit.lessons.append_revision(
-                        LessonRevision(uuid4(), actor_id, now, RevisionKind.CREATED, lesson)
-                    )
+                )
+
+                if len(pending) >= 100:
+                    await unit.series.add_prepared(pending)
+                    pending.clear()
+
+        if pending:
+            await unit.series.add_prepared(pending)
 
         return tuple(conflicts)

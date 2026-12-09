@@ -4,13 +4,13 @@ from dataclasses import dataclass
 from datetime import datetime
 from uuid import UUID
 
-from tutorflow.modules.scheduling.application.lesson_contracts import LessonDraft
+from tutorflow.modules.scheduling.application.lesson_contracts import LessonDraft, LessonRevision
 from tutorflow.modules.scheduling.domain.recurrence import (
     RecurrenceConflict,
     RecurrenceDraft,
     RecurrenceRule,
 )
-from tutorflow.modules.scheduling.domain.series import LessonSeries, SeriesImpact
+from tutorflow.modules.scheduling.domain.series import LessonSeries, SeriesImpact, SeriesOccurrence
 
 
 @dataclass(frozen=True)
@@ -62,3 +62,10 @@ class OwnSeriesResult:
     result: SeriesResult
     card_id: UUID
     can_reply: bool
+
+
+@dataclass(frozen=True)
+class PreparedOccurrence:
+    occurrence: SeriesOccurrence
+    fingerprint: str
+    revision: LessonRevision

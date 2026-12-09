@@ -8,6 +8,7 @@ from uuid import UUID
 
 from tutorflow.modules.scheduling.application.lesson_ports import LessonTransaction
 from tutorflow.modules.scheduling.application.series_contracts import (
+    PreparedOccurrence,
     SavedSeriesRequest,
     SeriesRevision,
 )
@@ -47,6 +48,8 @@ class SeriesRepository(Protocol):
     ) -> list[SeriesOccurrence]: ...
 
     async def link(self, occurrence: SeriesOccurrence) -> None: ...
+
+    async def add_prepared(self, items: list[PreparedOccurrence]) -> None: ...
 
     async def retire(self, lesson_id: UUID) -> None: ...
 
