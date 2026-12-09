@@ -1,7 +1,11 @@
 """Проверки общего HTTP-контракта и ссылок OpenAPI."""
 
+import json
+
+import pytest
+
 from tutorflow.main import create_app
-from tutorflow.shared.presentation.problems import Problem
+from tutorflow.shared.presentation.problems import PROBLEM_RESPONSES, Problem, problem_response
 
 
 def test_problem_schema_is_registered_once():
@@ -54,3 +58,17 @@ def test_all_openapi_references_resolve():
 
 
     walk(schema)
+
+
+@pytest.mark.parametrize(
+    ("status", "code", "title"),
+    [
+        (413, "request_too_large", "Request Entity Too Large"),
+        (422, "validation_error", "Unprocessable Entity"),
+    ],
+)
+def test_published_problem_titles_are_runtime_independent(status: int, code: str, title: str):
+    response = problem_response("test-request", status, code)
+
+    assert json.loads(bytes(response.body))["title"] == title
+    assert PROBLEM_RESPONSES[status]["description"] == title

@@ -134,7 +134,7 @@ class PreferencesView(BaseModel):
     @classmethod
     def from_preferences(
         cls, preferences: TeachingPreferences, default_duration: int
-    ) -> "PreferencesView":
+    ) -> PreferencesView:
         return cls(
             default_price=Price(amount=preferences.price.amount) if preferences.price else None,
             duration_minutes=preferences.duration_minutes
@@ -175,7 +175,7 @@ class ParticipantView(BaseModel):
     confirmation: TeacherConfirmationView
 
     @classmethod
-    def from_participant(cls, part: LessonParticipant, now: datetime) -> "ParticipantView":
+    def from_participant(cls, part: LessonParticipant, now: datetime) -> ParticipantView:
         return cls(
             card_id=part.card_id,
             cancelled=part.cancelled,
@@ -250,7 +250,7 @@ class LessonView(LessonDetails):
     completion_notes: str | None
 
     @classmethod
-    def from_lesson(cls, lesson: Lesson, now: datetime) -> "LessonView":
+    def from_lesson(cls, lesson: Lesson, now: datetime) -> LessonView:
         total = sum((part.price.amount for part in lesson.participants), Decimal("0.00"))
 
         return cls.model_validate(
@@ -278,7 +278,7 @@ class LessonOperationView(LessonView):
     more_warnings: bool
 
     @classmethod
-    def from_result(cls, result: LessonResult) -> "LessonOperationView":
+    def from_result(cls, result: LessonResult) -> LessonOperationView:
         base = LessonView.from_lesson(result.lesson, result.observed_at)
 
         return cls.model_validate(
@@ -304,7 +304,7 @@ class OwnLessonView(LessonDetails):
     participation_cancellation_reason: str | None
 
     @classmethod
-    def from_result(cls, result: OwnLesson) -> "OwnLessonView":
+    def from_result(cls, result: OwnLesson) -> OwnLessonView:
         part = next(item for item in result.lesson.participants if item.card_id == result.card_id)
 
         return cls.model_validate(

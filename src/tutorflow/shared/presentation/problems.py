@@ -13,6 +13,8 @@ from starlette.responses import JSONResponse
 
 
 MAX_VALIDATION_ERRORS = 20
+# Эти названия входят в опубликованный HTTP-контракт, независимо от версии CPython.
+PUBLISHED_STATUS_TITLES = {413: "Request Entity Too Large", 422: "Unprocessable Entity"}
 DESCRIPTIONS = {
     "work_not_found": "Работа недоступна.",
     "work_item_not_found": "Задание работы недоступно.",
@@ -220,6 +222,10 @@ class ProblemResponse(JSONResponse):
     media_type = "application/problem+json"
 
 
+def status_title(status: int) -> str:
+    return PUBLISHED_STATUS_TITLES.get(status, HTTPStatus(status).phrase)
+
+
 def problem_response(
     request_id: str,
     status: int,
@@ -230,7 +236,7 @@ def problem_response(
 ) -> ProblemResponse:
     body = Problem(
         type=f"urn:tutorflow:problem:{code}",
-        title=HTTPStatus(status).phrase,
+        title=status_title(status),
         status=status,
         detail=DESCRIPTIONS[code],
         instance=f"urn:uuid:{request_id}",
@@ -282,7 +288,7 @@ async def validation_problem(request: Request, error: Exception) -> ProblemRespo
 
 PROBLEM_RESPONSES: dict[int | str, dict[str, Any]] = {
     status: {
-        "description": HTTPStatus(status).phrase,
+        "description": status_title(status),
         "content": {
             "application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}
         },

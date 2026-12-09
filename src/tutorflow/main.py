@@ -143,7 +143,7 @@ def create_app(services: Services | None = None) -> FastAPI:
                 revisions = set(
                     await connection.scalars(text("SELECT version_num FROM alembic_version"))
                 )
-        except (HTTPException, SQLAlchemyError):
+        except HTTPException, SQLAlchemyError:
             raise HTTPException(503, "database_unavailable") from None
 
         if revisions != await to_thread(expected_revisions):

@@ -129,7 +129,7 @@ class RuleView(BaseModel):
     nonexistent_time: str | None
 
     @classmethod
-    def from_rule(cls, rule: RecurrenceRule) -> "RuleView":
+    def from_rule(cls, rule: RecurrenceRule) -> RuleView:
         return cls.model_validate(asdict(rule))
 
 
@@ -167,7 +167,7 @@ class SeriesView(BaseModel):
     segments: list[SegmentView]
 
     @classmethod
-    def from_result(cls, result: SeriesResult) -> "SeriesView":
+    def from_result(cls, result: SeriesResult) -> SeriesView:
         series = result.series
 
         return cls(
@@ -223,7 +223,7 @@ class SeriesOperationView(SeriesView):
     conflicts: list[RecurrenceConflictView]
 
     @classmethod
-    def from_operation(cls, result: SeriesResult) -> "SeriesOperationView":
+    def from_operation(cls, result: SeriesResult) -> SeriesOperationView:
         return cls.model_validate(
             SeriesView.from_result(result).model_dump()
             | dict(
@@ -257,7 +257,7 @@ class OwnSeriesView(BaseModel):
     segments: list[OwnSegmentView]
 
     @classmethod
-    def from_result(cls, own: OwnSeriesResult) -> "OwnSeriesView":
+    def from_result(cls, own: OwnSeriesResult) -> OwnSeriesView:
         series = own.result.series
         segments = []
 

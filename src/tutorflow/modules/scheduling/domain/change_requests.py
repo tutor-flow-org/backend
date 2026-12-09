@@ -49,7 +49,7 @@ class LessonChangeRequest:
         proposed_start: datetime | None,
         now: datetime,
         expected_version: int,
-    ) -> "LessonChangeRequest":
+    ) -> LessonChangeRequest:
         lesson.require_editable(now, expected_version)
 
         part = next((part for part in lesson.participants if part.card_id == card_id), None)
@@ -84,7 +84,7 @@ class LessonChangeRequest:
             now,
         )
 
-    def decide(self, state: ChangeState, actor_id: UUID, now: datetime) -> "LessonChangeRequest":
+    def decide(self, state: ChangeState, actor_id: UUID, now: datetime) -> LessonChangeRequest:
         if self.state is not ChangeState.PENDING:
             raise LessonError("lesson_change_request_conflict")
 

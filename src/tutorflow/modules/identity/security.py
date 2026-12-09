@@ -61,7 +61,7 @@ class ArgonPasswords:
     async def verify(self, digest: str, password: str) -> bool:
         try:
             return await self._run(partial(self.hasher.verify, digest, password))
-        except (InvalidHashError, VerificationError):
+        except InvalidHashError, VerificationError:
             return False
 
     async def _run[T](self, operation: Callable[[], T]) -> T:

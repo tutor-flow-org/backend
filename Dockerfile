@@ -1,5 +1,5 @@
 FROM ghcr.io/astral-sh/uv:0.12.7 AS uv
-FROM python:3.12.14-slim
+FROM python:3.15.3-slim
 COPY --from=uv /uv /usr/local/bin/uv
 WORKDIR /app
 COPY pyproject.toml uv.lock .python-version ./

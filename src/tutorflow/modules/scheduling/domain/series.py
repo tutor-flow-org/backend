@@ -87,7 +87,7 @@ class LessonSeries:
 
     def replace_future(
         self, segment: SeriesSegment, now: datetime, expected_version: int
-    ) -> "LessonSeries":
+    ) -> LessonSeries:
         self.require_version(expected_version)
 
         if segment.effective_at < now:
@@ -106,7 +106,7 @@ class LessonSeries:
 
         return replace(self, segments=previous + (segment,), version=self.version + 1)
 
-    def pause(self, pause: SeriesPause, now: datetime, expected_version: int) -> "LessonSeries":
+    def pause(self, pause: SeriesPause, now: datetime, expected_version: int) -> LessonSeries:
         self.require_version(expected_version)
 
         if pause.starts_at < now:
@@ -114,7 +114,7 @@ class LessonSeries:
 
         return replace(self, pauses=self.pauses + (pause,), version=self.version + 1)
 
-    def resume(self, pause_id: UUID, now: datetime, expected_version: int) -> "LessonSeries":
+    def resume(self, pause_id: UUID, now: datetime, expected_version: int) -> LessonSeries:
         self.require_version(expected_version)
 
         selected = next((pause for pause in self.pauses if pause.id == pause_id), None)
@@ -130,7 +130,7 @@ class LessonSeries:
 
         return replace(self, pauses=pauses, version=self.version + 1)
 
-    def remove(self, now: datetime, expected_version: int) -> "LessonSeries":
+    def remove(self, now: datetime, expected_version: int) -> LessonSeries:
         self.require_version(expected_version)
 
         segments = tuple(
@@ -153,7 +153,7 @@ class LessonSeries:
         account_id: UUID,
         now: datetime,
         expected_version: int,
-    ) -> "LessonSeries":
+    ) -> LessonSeries:
         self.require_version(expected_version)
 
         if answer not in {ReplyState.ACCEPTED, ReplyState.DECLINED}:

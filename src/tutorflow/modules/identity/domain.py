@@ -77,7 +77,7 @@ class ProfileChange:
 
             try:
                 ZoneInfo(timezone)
-            except (ZoneInfoNotFoundError, ValueError):
+            except ZoneInfoNotFoundError, ValueError:
                 raise ValueError("Неизвестный часовой пояс") from None
 
         object.__setattr__(self, "fields", MappingProxyType(values))
@@ -224,7 +224,7 @@ class Registration:
     def matches(self, digest: str) -> bool:
         return hmac.compare_digest(self.code_digest, digest)
 
-    def reject_code(self) -> "Registration":
+    def reject_code(self) -> Registration:
         return replace(self, remaining_attempts=self.remaining_attempts - 1)
 
 

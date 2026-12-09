@@ -73,14 +73,14 @@ class Group:
         object.__setattr__(self, "notes", normalized_text(self.notes, NOTES_MAX_LENGTH))
 
     @classmethod
-    def create(cls, teacher_id: UUID, name: str, notes: str | None) -> "Group":
+    def create(cls, teacher_id: UUID, name: str, notes: str | None) -> Group:
         return cls(uuid4(), teacher_id, name, notes)
 
     def require_active(self) -> None:
         if self.archived:
             raise GroupError("group_archived")
 
-    def change(self, fields: dict[str, str | None]) -> "Group":
+    def change(self, fields: dict[str, str | None]) -> Group:
         self.require_active()
 
         if not fields or fields.keys() - {"name", "notes"}:
@@ -88,7 +88,7 @@ class Group:
 
         return replace(self, **fields)
 
-    def set_archived(self, archived: bool) -> "Group":
+    def set_archived(self, archived: bool) -> Group:
         return replace(self, archived=archived)
 
 

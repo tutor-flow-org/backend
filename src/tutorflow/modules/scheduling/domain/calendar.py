@@ -50,7 +50,7 @@ class CalendarBlock:
         duration_minutes: int,
         *,
         block_id: UUID | None = None,
-    ) -> "CalendarBlock":
+    ) -> CalendarBlock:
         zone = timezone or "UTC"
 
         if not MIN_DURATION <= duration_minutes <= MAX_DURATION:
