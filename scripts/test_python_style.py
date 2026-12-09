@@ -45,7 +45,7 @@ class PythonStyleTest(unittest.TestCase):
         self.assertIn("return LIMIT\n\n\nclass", formatted)
         self.assertEqual(format_source(formatted), formatted)
 
-    def test_preserves_strings_and_removes_only_documentation(self):
+    def test_preserves_strings_and_documentation(self):
         source = (
             '"""Пример."""\n\n'
             "class Example:\n"
@@ -60,14 +60,16 @@ class PythonStyleTest(unittest.TestCase):
 
         self.assertIn('"# не комментарий"', formatted)
         self.assertIn('"""select\n\nvalue"""', formatted)
-        self.assertNotIn("Докстринг класса", formatted)
-        self.assertNotIn("# комментарий", formatted)
+        self.assertIn("Докстринг класса", formatted)
+        self.assertIn("Докстринг метода", formatted)
+        self.assertIn("# комментарий", formatted)
+        self.assertEqual(ast.dump(ast.parse(source)), ast.dump(ast.parse(formatted)))
         self.assertEqual(format_source(formatted), formatted)
 
     def test_docstring_only_class_keeps_valid_body(self):
         formatted = format_source('"""Пример."""\nclass Marker:\n    """Описание."""\n')
 
-        self.assertIn("    pass", formatted)
+        self.assertIn('    """Описание."""', formatted)
         ast.parse(formatted)
 
     def test_module_description_must_be_on_first_line(self):
@@ -183,3 +185,34 @@ class PythonStyleTest(unittest.TestCase):
 
         self.assertIn("None: ...\n\n    async def second", formatted)
         self.assertEqual(format_source(formatted), formatted)
+
+    def test_preserves_comment_attachment_and_directives(self):
+        source = (
+            '"""Пример."""\n'
+            "def run():\n"
+            "    value = 1  # type: ignore[assignment]\n"
+            "    # пояснение\n"
+            "    if value:  # noqa: SIM102\n"
+            "        return value\n"
+        )
+        formatted = format_source(source)
+
+        self.assertIn("# type: ignore[assignment]", formatted)
+        self.assertIn("\n\n    # пояснение\n    if value:  # noqa: SIM102", formatted)
+        self.assertEqual(format_source(formatted), formatted)
+
+    def test_respects_format_suppression(self):
+        source = (
+            '"""Пример."""\n'
+            "def run():\n"
+            "    # fmt: off\n"
+            "    x = 1\n"
+            "    if x:\n"
+            "        return x\n"
+            "    # fmt: on\n"
+        )
+
+        self.assertIn(
+            "    # fmt: off\n    x = 1\n    if x:\n        return x\n    # fmt: on",
+            format_source(source),
+        )
