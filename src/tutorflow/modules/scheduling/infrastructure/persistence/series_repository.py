@@ -4,11 +4,12 @@ from datetime import datetime
 from itertools import batched
 from uuid import UUID
 
-from sqlalchemy import delete, or_, select, text, update
+from sqlalchemy import Select, delete, or_, select, text, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from tutorflow.modules.scheduling.application.series_contracts import (
+    OccurrenceState,
     PreparedOccurrence,
     SavedSeriesRequest,
     SeriesRevision,
@@ -137,6 +138,26 @@ class PostgresSeriesRepository:
         end: datetime | None = None,
         limit: int = 1001,
     ) -> list[SeriesOccurrence]:
+        query = self.occurrence_query(series_id, start, end, limit)
+        rows = (await self.db.execute(query.execution_options(populate_existing=True))).all()
+        lessons = await self.lessons.hydrate([row[1] for row in rows])
+
+        return [
+            SeriesOccurrence(
+                series_id,
+                row[0].segment_id,
+                row[0].local_date,
+                lesson,
+                row[0].customized,
+                row[0].suppressed,
+            )
+            for row, lesson in zip(rows, lessons, strict=True)
+        ]
+
+    @staticmethod
+    def occurrence_query(
+        series_id: UUID, start: datetime | None, end: datetime | None, limit: int
+    ) -> Select[SeriesOccurrenceRow, LessonRow]:
         query = (
             select(SeriesOccurrenceRow, LessonRow)
             .join(LessonRow, LessonRow.id == SeriesOccurrenceRow.lesson_id)
@@ -159,26 +180,31 @@ class PostgresSeriesRepository:
                 or_(LessonRow.starts_at < end, SeriesOccurrenceRow.local_date <= end.date())
             )
 
-        rows = (
-            await self.db.execute(
-                query.order_by(SeriesOccurrenceRow.local_date, SeriesOccurrenceRow.lesson_id)
-                .limit(limit)
-                .execution_options(populate_existing=True)
-            )
-        ).all()
-        lessons = await self.lessons.hydrate([row[1] for row in rows])
+        return query.order_by(SeriesOccurrenceRow.local_date, SeriesOccurrenceRow.lesson_id).limit(
+            limit
+        )
 
-        return [
-            SeriesOccurrence(
-                series_id,
-                row[0].segment_id,
-                row[0].local_date,
-                lesson,
-                row[0].customized,
-                row[0].suppressed,
+    async def preparation_state(
+        self, series: LessonSeries, start: datetime, end: datetime, limit: int
+    ) -> list[OccurrenceState] | None:
+        query = self.occurrence_query(series.id, start, end, limit).with_only_columns(
+            SeriesOccurrenceRow.lesson_id,
+            SeriesOccurrenceRow.segment_id,
+            SeriesOccurrenceRow.local_date,
+            LessonRow.starts_at,
+            SeriesOccurrenceRow.customized,
+            SeriesOccurrenceRow.suppressed,
+        )
+        states = [OccurrenceState(*row) for row in await self.db.execute(query)]
+        # Версии монотонны: если версия после чтения совпала с исходной,
+        # снимок серии не менялся во время чтения состояний экземпляров.
+        version = await self.db.scalar(
+            select(SeriesRow.version).where(
+                SeriesRow.id == series.id, SeriesRow.teacher_id == series.teacher_id
             )
-            for row, lesson in zip(rows, lessons, strict=True)
-        ]
+        )
+
+        return states if version == series.version else None
 
     async def link(self, occurrence: SeriesOccurrence) -> None:
         await self.db.execute(

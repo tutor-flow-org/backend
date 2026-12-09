@@ -5,6 +5,7 @@ from datetime import UTC, datetime, timedelta
 from uuid import uuid4
 
 import pytest
+from sqlalchemy import event
 
 from tests.students_testkit import card, client_for, invitation, signup, teacher
 
@@ -74,6 +75,33 @@ async def test_series_materializes_stable_instances_and_replays_one_request(clie
             headers=headers,
         )
     ).status_code == 409
+
+
+async def test_warm_calendar_reads_do_not_serialize_on_calendar_write_lock(client, inbox, database):
+    headers = await teacher(client, inbox, "warm-calendar@example.com")
+    student = await card(client, headers)
+
+    await create_series(client, headers, series_body(student["id"]))
+
+    expected = await calendar(client)
+    calendar_locks: list[str] = []
+
+
+    def observe(conn, cursor, statement, parameters, context, executemany):
+        if "pg_advisory_xact_lock" in statement:
+            calendar_locks.append(statement)
+
+
+    event.listen(database.sync_engine, "before_cursor_execute", observe)
+
+    try:
+        pages = await gather(*(calendar(client) for _ in range(10)))
+    finally:
+        event.remove(database.sync_engine, "before_cursor_execute", observe)
+
+    assert len(expected) == 3
+    assert all([item["id"] for item in page] == [item["id"] for item in expected] for page in pages)
+    assert not calendar_locks
 
 
 @pytest.mark.br_037
@@ -354,9 +382,11 @@ async def test_unbounded_series_prepares_later_range_without_ending_at_horizon(c
         client, headers, series_body(student["id"], recurrence={"frequency": "weekly"})
     )
     start = datetime.now(UTC) + timedelta(days=400)
-    events = await calendar(client, start, start + timedelta(days=28))
+    pages = await gather(*(calendar(client, start, start + timedelta(days=28)) for _ in range(5)))
+    events = pages[0]
 
     assert len(events) == 4
+    assert all([item["id"] for item in page] == [item["id"] for item in events] for page in pages)
     assert {item["series_id"] for item in events} == {saved["id"]}
     assert saved["segments"][0]["recurrence"]["count"] is None
     assert saved["segments"][0]["recurrence"]["until"] is None

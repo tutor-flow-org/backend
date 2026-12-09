@@ -2,7 +2,7 @@
 
 from contextlib import AbstractAsyncContextManager
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import date, datetime
 from typing import Protocol
 from uuid import UUID
 
@@ -77,6 +77,16 @@ class PreparedOccurrence:
     revision: LessonRevision
 
 
+@dataclass(frozen=True)
+class OccurrenceState:
+    lesson_id: UUID
+    segment_id: UUID
+    local_date: date
+    starts_at: datetime
+    customized: bool
+    suppressed: bool
+
+
 class SeriesRepository(Protocol):
     async def find(
         self, series_id: UUID, teacher_id: UUID, *, lock: bool = False
@@ -108,6 +118,14 @@ class SeriesRepository(Protocol):
         end: datetime | None = None,
         limit: int = 1001,
     ) -> list[SeriesOccurrence]: ...
+
+    async def preparation_state(
+        self,
+        series: LessonSeries,
+        start: datetime,
+        end: datetime,
+        limit: int,
+    ) -> list[OccurrenceState] | None: ...
 
     async def link(self, occurrence: SeriesOccurrence) -> None: ...
 
