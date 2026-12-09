@@ -92,8 +92,165 @@ async def test_work_creation_batches_recipients_items_and_shared_file(client, in
 
         assert [item["material"]["text"] for item in saved["items"]] == ["first", "second"]
         assert [item["id"] for item in saved["items"]] == batch["item_ids"]
+        assert [item["material"]["file_ids"] for item in saved["items"]] == [[file_id], [file_id]]
+        assert [file["id"] for file in saved["files"]] == [file_id]
 
     assert large_count <= small_count + 3
+
+
+@pytest.mark.br_109
+@pytest.mark.br_125
+async def test_work_sources_reject_ambiguous_and_foreign_materials_atomically(
+    client, inbox, services
+):
+    headers = await teacher(client, inbox, "source-owner@example.com")
+    recipient = await card(client, headers)
+
+    async with client_for(services) as other:
+        other_headers = await teacher(other, inbox, "source-other@example.com")
+        other_card = await card(other, other_headers)
+        foreign_assignment = await other.post(
+            f"{BASE}/assignments", json={"text": "Foreign"}, headers=other_headers
+        )
+        foreign_file = await upload(other, other_headers, "foreign.txt", b"secret", "text/plain")
+        foreign_test = await create_test(
+            other,
+            other_headers,
+            items=[
+                {
+                    "question": {
+                        "text": "Choose",
+                        "answer_type": "single",
+                        "options": ["yes", "no"],
+                        "correct_indices": [0],
+                    }
+                }
+            ],
+        )
+        foreign_batch = await assign(
+            other,
+            other_headers,
+            card_ids=[other_card["id"]],
+            items=[{"material": {"text": "History"}}],
+        )
+
+        assert foreign_assignment.status_code == foreign_file.status_code == 201
+
+        assignment_id, file_id = foreign_assignment.json()["id"], foreign_file.json()["id"]
+        history = {
+            "history_work_id": foreign_batch["works"][0]["id"],
+            "history_item_id": foreign_batch["item_ids"][0],
+        }
+
+        for source in (
+            {},
+            {"assignment_id": assignment_id, "material": {"text": "Ambiguous"}},
+            {"history_work_id": history["history_work_id"]},
+            {"history_item_id": history["history_item_id"]},
+            {"test_id": foreign_test["id"], "save_to_bank": True},
+            {"assignment_id": assignment_id, "save_to_bank": True},
+        ):
+            response = await client.post(
+                f"{BASE}/works",
+                json={"card_ids": [recipient["id"]], "items": [source]},
+                headers=headers,
+            )
+
+            assert response.status_code == 422, response.text
+            assert response.json()["code"] == "invalid_work"
+
+        for source, code in (
+            ({"assignment_id": assignment_id}, "assignment_not_found"),
+            ({"test_id": foreign_test["id"]}, "assignment_test_not_found"),
+            (
+                {"material": {"text": "Foreign file", "file_ids": [file_id]}},
+                "assignment_file_not_found",
+            ),
+            (history, "work_item_not_found"),
+        ):
+            response = await client.post(
+                f"{BASE}/works",
+                json={
+                    "card_ids": [recipient["id"]],
+                    "items": [
+                        {"material": {"text": "Must not be saved"}, "save_to_bank": True},
+                        source,
+                    ],
+                },
+                headers=headers,
+            )
+
+            assert response.status_code == 404, response.text
+            assert response.json()["code"] == code
+
+    assert (await client.get(f"{BASE}/works")).json()["items"] == []
+    assert (await client.get(f"{BASE}/assignments")).json()["items"] == []
+
+
+@pytest.mark.br_125
+async def test_batch_and_bank_copy_roll_back_after_work_rows_are_written(
+    client, inbox, database, monkeypatch
+):
+    from sqlalchemy import func, select
+
+    from tutorflow.modules.assignments.infrastructure.persistence.models import AssignmentRow
+    from tutorflow.modules.assignments.infrastructure.persistence.work_models import (
+        WorkFileRow,
+        WorkRow,
+    )
+    from tutorflow.modules.assignments.infrastructure.persistence.work_repository import (
+        PostgresWorkRepository,
+    )
+
+
+    headers = await teacher(client, inbox, "work-rollback@example.com")
+    recipients = [await card(client, headers) for _ in range(2)]
+    uploaded = await upload(client, headers, "task.txt", b"work", "text/plain")
+
+    assert uploaded.status_code == 201
+
+    body = {
+        "card_ids": [row["id"] for row in recipients],
+        "items": [
+            {
+                "material": {"text": "Copy", "file_ids": [uploaded.json()["id"]]},
+                "save_to_bank": True,
+            }
+        ],
+    }
+    original = PostgresWorkRepository.add_works
+    reached = False
+
+
+    async def fail(self, works):
+        nonlocal reached
+        await original(self, works)
+
+        reached = True
+
+        raise RuntimeError("work storage failed")
+
+
+    with monkeypatch.context() as patch:
+        patch.setattr(PostgresWorkRepository, "add_works", fail)
+
+        response = await client.post(f"{BASE}/works", json=body, headers=headers)
+
+    assert reached
+    assert response.status_code == 500, response.text
+
+    async with AsyncSession(database) as db:
+        for model in (WorkRow, WorkItemRow, WorkFileRow, AssignmentRow):
+            assert await db.scalar(select(func.count()).select_from(model)) == 0
+
+    batch = await assign(client, headers, **body)
+
+    assert {row["card_id"] for row in batch["works"]} == set(body["card_ids"])
+
+    bank = (await client.get(f"{BASE}/assignments")).json()["items"]
+
+    assert len(bank) == 1
+    assert bank[0]["text"] == "Copy"
 
 
 @pytest.mark.br_122
@@ -167,6 +324,60 @@ async def test_group_recipients_are_individual_fixed_and_card_owned(client, inbo
     ).status_code == 204
     assert (await client.get(f"{BASE}/works/{works[a['id']]['id']}")).status_code == 404
     assert (await client.get(f"{BASE}/works/{works[b['id']]['id']}")).status_code == 200
+
+
+@pytest.mark.br_124
+async def test_group_recipients_are_rechecked_before_assignment(client, inbox, monkeypatch):
+    from asyncio import Event, create_task, wait_for
+
+    from tutorflow.integrations.scheduling import PostgresLessonGroups
+
+
+    headers = await teacher(client, inbox, "work-group-race@example.com")
+    first, second = await card(client, headers), await card(client, headers)
+    recipients = await group(client, headers, "Группа")
+
+    assert (await add_member(client, headers, recipients["id"], first["id"])).status_code == 201
+
+    entered, release = Event(), Event()
+    original = PostgresLessonGroups.recipient_groups
+
+
+    async def pause(self, group_ids, teacher_id, limit, *, lock):
+        result = await original(self, group_ids, teacher_id, limit, lock=lock)
+
+        if not lock and not entered.is_set():
+            entered.set()
+            await release.wait()
+
+        return result
+
+
+    body = {"group_ids": [recipients["id"]], "items": [{"material": {"text": "Task"}}]}
+
+    with monkeypatch.context() as patch:
+        patch.setattr(PostgresLessonGroups, "recipient_groups", pause)
+
+        pending = create_task(client.post(f"{BASE}/works", json=body, headers=headers))
+
+        try:
+            await wait_for(entered.wait(), 10)
+
+            added = await wait_for(add_member(client, headers, recipients["id"], second["id"]), 10)
+
+            assert added.status_code == 201, added.text
+        finally:
+            release.set()
+
+            response = await wait_for(pending, 10)
+
+    assert response.status_code == 409, response.text
+    assert response.json()["code"] == "work_conflict"
+    assert (await client.get(f"{BASE}/works")).json()["items"] == []
+
+    assigned = await assign(client, headers, **body)
+
+    assert {row["card_id"] for row in assigned["works"]} == {first["id"], second["id"]}
 
 
 @pytest.mark.br_104
@@ -381,7 +592,11 @@ async def test_batch_correction_deadlines_and_cancellation_preserve_started(
             headers=headers,
         )
     ).status_code == 200
-    assert not (await detail(client, a_id))["allow_late"]
+
+    changed = await detail(client, a_id)
+
+    assert not changed["allow_late"]
+    assert datetime.fromisoformat(changed["due_at"]) == deadline
     assert (await detail(client, b_id))["due_at"] is None and (await detail(client, b_id))[
         "allow_late"
     ]
