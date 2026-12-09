@@ -3,7 +3,8 @@
 import logging
 import sys
 import traceback
-from typing import Any, TextIO
+from types import TracebackType
+from typing import TextIO
 
 import structlog
 from structlog.typing import EventDict
@@ -43,7 +44,7 @@ FIELDS = {
 EXTERNAL_FIELDS = {"event", "level", "timestamp", "logger", "exception_type", "frames"}
 
 
-def safe_event(logger: Any, method: str, event: EventDict) -> EventDict:
+def safe_event(logger: object, method: str, event: EventDict) -> EventDict:
     record = event.get("_record")
     exception = event.get("exc_info") or getattr(record, "exc_info", None)
 
@@ -54,12 +55,17 @@ def safe_event(logger: Any, method: str, event: EventDict) -> EventDict:
         if isinstance(exception, BaseException):
             exception = (type(exception), exception, exception.__traceback__)
 
-        if isinstance(exception, tuple) and exception[0] is not None:
-            event["exception_type"] = exception[0].__name__
-            event["frames"] = [
-                {"file": frame.filename, "line": frame.lineno, "function": frame.name}
-                for frame in traceback.extract_tb(exception[2])
-            ]
+        match exception:
+            case (type() as kind, _, (TracebackType() | None) as stack) if issubclass(
+                kind, BaseException
+            ):
+                event["exception_type"] = kind.__name__
+                event["frames"] = [
+                    {"file": frame.filename, "line": frame.lineno, "function": frame.name}
+                    for frame in traceback.extract_tb(stack)
+                ]
+            case _:
+                pass
 
     known_event = event.get("_from_structlog") and event.get("event") in EVENTS
     allowed_fields = FIELDS if known_event else EXTERNAL_FIELDS

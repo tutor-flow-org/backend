@@ -1,6 +1,6 @@
 """Сборка сервиса групп с общей PostgreSQL-транзакцией карточек."""
 
-from collections.abc import AsyncIterator
+from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 
 from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker
@@ -15,7 +15,7 @@ def build_groups(engine: AsyncEngine) -> GroupService:
 
 
     @asynccontextmanager
-    async def transaction() -> AsyncIterator[GroupTransaction]:
+    async def transaction() -> AsyncGenerator[GroupTransaction]:
         async with sessions.begin() as db:
             yield GroupTransaction(GroupRepository(db), PostgresCardAccess(db))
 

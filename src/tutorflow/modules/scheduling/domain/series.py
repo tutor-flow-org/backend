@@ -159,7 +159,7 @@ class LessonSeries:
         if answer not in {ReplyState.ACCEPTED, ReplyState.DECLINED}:
             raise LessonError("invalid_lesson_reply")
 
-        segments = []
+        segments: list[SeriesSegment] = []
         changed = False
         found = False
 

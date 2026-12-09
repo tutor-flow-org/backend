@@ -136,7 +136,7 @@ class BusyIndex:
 
     def __init__(self, busy: tuple[BusyInterval, ...], break_minutes: int) -> None:
         self.origin = datetime(1970, 1, 1, tzinfo=UTC)
-        intervals = []
+        intervals: list[tuple[timedelta, timedelta]] = []
 
         for item in busy:
             gap = timedelta(minutes=max(item.break_minutes, break_minutes))
@@ -234,7 +234,7 @@ def free_intervals(
         raise LessonError("availability_limit")
 
     for block in busy:
-        updated = []
+        updated: list[tuple[datetime, datetime]] = []
 
         for left, right in free:
             if block.ends_at <= left or block.starts_at >= right:

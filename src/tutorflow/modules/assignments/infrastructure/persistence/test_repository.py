@@ -2,7 +2,6 @@
 
 from collections import defaultdict
 from collections.abc import Sequence
-from typing import Any
 from uuid import UUID
 
 from sqlalchemy import delete, insert, select
@@ -25,13 +24,15 @@ from tutorflow.modules.assignments.infrastructure.persistence.repository import 
 from tutorflow.modules.assignments.infrastructure.persistence.test_models import (
     InteractiveTestRow,
     QuestionCollectionRow,
+    QuestionData,
     QuestionFileRow,
     QuestionRow,
+    TestData,
     TestFileRow,
 )
 
 
-def encode_spec(spec: QuestionSpec) -> dict[str, Any]:
+def encode_spec(spec: QuestionSpec) -> QuestionData:
     content = spec.content
 
     return {
@@ -51,7 +52,7 @@ def encode_spec(spec: QuestionSpec) -> dict[str, Any]:
     }
 
 
-def decode_spec(data: dict[str, Any]) -> QuestionSpec:
+def decode_spec(data: QuestionData) -> QuestionSpec:
     content = data["content"]
 
     return QuestionSpec(
@@ -71,7 +72,7 @@ def decode_spec(data: dict[str, Any]) -> QuestionSpec:
     )
 
 
-def encode_test_snapshot(test: InteractiveTest) -> dict[str, Any]:
+def encode_test_snapshot(test: InteractiveTest) -> TestData:
     return {
         "id": str(test.id),
         "teacher_id": str(test.teacher_id),
@@ -82,7 +83,7 @@ def encode_test_snapshot(test: InteractiveTest) -> dict[str, Any]:
     }
 
 
-def decode_test_snapshot(data: dict[str, Any]) -> InteractiveTest:
+def decode_test_snapshot(data: TestData) -> InteractiveTest:
     return InteractiveTest(
         UUID(data["id"]),
         UUID(data["teacher_id"]),
@@ -271,10 +272,13 @@ class PostgresTestsRepository(PostgresAssignmentsRepository):
         ]
 
     async def save_test(self, test: InteractiveTest) -> None:
-        values = encode_test_snapshot(test)
-
-        values.pop("id")
-        values.pop("teacher_id")
+        snapshot = encode_test_snapshot(test)
+        values = dict(
+            title=snapshot["title"],
+            items=snapshot["items"],
+            time_limit_seconds=snapshot["time_limit_seconds"],
+            shuffle=snapshot["shuffle"],
+        )
 
         statement = upsert(InteractiveTestRow).values(
             id=test.id, teacher_id=test.teacher_id, **values

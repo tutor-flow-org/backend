@@ -1,6 +1,6 @@
 """Общая транзакция Assignments с публичными проекциями карточек, групп и занятий."""
 
-from collections.abc import AsyncIterator
+from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from uuid import UUID
 
@@ -12,10 +12,10 @@ from tutorflow.modules.assignments.application.work_contracts import WorkTransac
 from tutorflow.modules.assignments.infrastructure.persistence.work_repository import (
     PostgresWorkRepository,
 )
+from tutorflow.modules.scheduling import AssignmentLesson, AssignmentParticipant
 from tutorflow.modules.scheduling.infrastructure.persistence.lesson_repository import (
     PostgresLessonsRepository,
 )
-from tutorflow.modules.scheduling.public import AssignmentLesson, AssignmentParticipant
 
 
 class PostgresAssignmentLessons:
@@ -41,7 +41,7 @@ class PostgresWorkUnitOfWork:
         self.sessions = async_sessionmaker(engine, expire_on_commit=False)
 
     @asynccontextmanager
-    async def transaction(self) -> AsyncIterator[WorkTransaction]:
+    async def transaction(self) -> AsyncGenerator[WorkTransaction]:
         async with self.sessions.begin() as db:
             yield WorkTransaction(
                 PostgresWorkRepository(db),

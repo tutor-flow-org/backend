@@ -94,7 +94,9 @@ class RegistrationMetrics:
 
             count, since = (
                 await connection.execute(
-                    select(func.count(), func.min(RegistrationModel.sent_at)).where(
+                    select(
+                        func.count(), func.coalesce(func.min(RegistrationModel.sent_at), now)
+                    ).where(
                         RegistrationModel.expires_at > now,
                         RegistrationModel.remaining_attempts > 0,
                         RegistrationModel.delivery_due_at.is_not(None),
@@ -113,7 +115,7 @@ class RegistrationMetrics:
             )
 
         pending.set(count)
-        oldest.set(max(0, (now - since).total_seconds()) if since is not None else 0)
+        oldest.set(max(0, (now - since).total_seconds()))
         exhausted.set(failed or 0)
 
         return generate_latest(registry)

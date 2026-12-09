@@ -101,8 +101,8 @@ class PostgresAssignmentsRepository:
             return []
 
         ids = [row.id for row in rows]
-        files = defaultdict(list)
-        collections = defaultdict(list)
+        files: dict[UUID, list[MaterialFile]] = defaultdict(list)
+        collections: dict[UUID, list[UUID]] = defaultdict(list)
         file_rows = await self.db.execute(
             select(AssignmentFileRow.assignment_id, FileRow)
             .join(
@@ -126,7 +126,7 @@ class PostgresAssignmentsRepository:
         for assignment_id, collection_id in collection_rows:
             collections[assignment_id].append(collection_id)
 
-        result = []
+        result: list[AssignmentOverview] = []
 
         for row in rows:
             attachments = tuple(files[row.id])

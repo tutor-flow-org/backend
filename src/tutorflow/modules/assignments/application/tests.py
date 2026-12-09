@@ -177,7 +177,7 @@ class TestService:
             raise AssignmentError("invalid_assignment")
 
         snapshots = {item.id: item for item in existing}
-        items = []
+        items: list[TestItem] = []
         bank_ids = sorted(
             {item.question_id for item in draft.items if item.question_id is not None}
         )

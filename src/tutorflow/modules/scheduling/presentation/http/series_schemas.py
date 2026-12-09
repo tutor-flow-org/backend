@@ -259,7 +259,7 @@ class OwnSeriesView(BaseModel):
     @classmethod
     def from_result(cls, own: OwnSeriesResult) -> OwnSeriesView:
         series = own.result.series
-        segments = []
+        segments: list[OwnSegmentView] = []
 
         for segment in series.segments:
             participant = next(

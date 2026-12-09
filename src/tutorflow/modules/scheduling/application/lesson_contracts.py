@@ -44,7 +44,7 @@ class LessonPatch:
     timezone: str | None = None
     duration_minutes: int | None = None
     participants: tuple[ParticipantDraft, ...] | None = None
-    text_changes: dict[str, str | None] = field(default_factory=dict)
+    text_changes: dict[str, str | None] = field(default_factory=dict[str, str | None])
     confirmation: bool | None = None
     reset_confirmations: bool = False
 

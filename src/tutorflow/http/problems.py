@@ -2,7 +2,7 @@
 
 from collections.abc import Mapping
 from http import HTTPStatus
-from typing import Any
+from typing import Any, TypeGuard
 from uuid import uuid4
 
 from fastapi import Request
@@ -216,7 +216,7 @@ class Problem(BaseModel):
     instance: str
     code: str
     request_id: str
-    errors: list[InvalidField] = Field(default_factory=list)
+    errors: list[InvalidField] = Field(default_factory=list[InvalidField])
 
 
 class ProblemResponse(JSONResponse):
@@ -257,15 +257,18 @@ def request_id(request: Request) -> str:
     return getattr(request.state, "request_id", str(uuid4()))
 
 
+def _known_problem(detail: object) -> TypeGuard[str]:
+    return isinstance(detail, str) and detail in DESCRIPTIONS
+
+
 async def http_problem(request: Request, error: Exception) -> ProblemResponse:
     assert isinstance(error, HTTPException)
 
     default = {404: "not_found", 405: "method_not_allowed"}.get(
         error.status_code, "internal_error" if error.status_code >= 500 else "http_error"
     )
-    code = (
-        error.detail if isinstance(error.detail, str) and error.detail in DESCRIPTIONS else default
-    )
+    detail: object = error.detail
+    code = detail if _known_problem(detail) else default
 
     return problem_response(request_id(request), error.status_code, code, headers=error.headers)
 

@@ -199,7 +199,7 @@ class InvitationService:
 
         async with self.persistence.transaction() as unit:
             rows = await unit.students.list_connections(actor.account_id, after_id, limit + 1)
-            teachers = await unit.accounts.profiles([row.teacher_id for row, archived in rows])
+            teachers = await unit.accounts.profiles([row.teacher_id for row, _ in rows])
 
         return [
             TeacherConnection(

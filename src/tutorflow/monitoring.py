@@ -18,7 +18,7 @@ from tutorflow.observability.metrics import Metrics
 
 
 def maintenance_snapshots(directory: Path) -> bytes:
-    content = []
+    content: list[bytes] = []
 
     for name in ("maintenance-attempt.prom", "maintenance-success.prom"):
         try:

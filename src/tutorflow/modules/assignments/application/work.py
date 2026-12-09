@@ -32,7 +32,7 @@ from tutorflow.modules.assignments.domain.work import (
     WorkItem,
 )
 from tutorflow.modules.identity import Actor, Role
-from tutorflow.modules.scheduling.public import AssignmentLesson
+from tutorflow.modules.scheduling import AssignmentLesson
 from tutorflow.modules.students import CardReference
 
 
@@ -98,7 +98,7 @@ async def resolve_recipients(
     lesson = (
         await owned_lesson(unit, actor, draft.lesson_id) if draft.lesson_id is not None else None
     )
-    lesson_cards = {item.card_id for item in lesson.participants} if lesson else set()
+    lesson_cards: set[UUID] = {item.card_id for item in lesson.participants} if lesson else set()
     excluded = set(draft.exclude_card_ids)
 
     if excluded and (not draft.include_lesson_participants or not excluded <= lesson_cards):
@@ -130,7 +130,7 @@ async def lesson_recipients(
     unit: WorkTransaction, actor: Actor, lesson_id: UUID
 ) -> tuple[LessonRecipient, ...]:
     lesson = await owned_lesson(unit, actor, lesson_id)
-    result = []
+    result: list[LessonRecipient] = []
 
     for participant in lesson.participants:
         card = await unit.cards.find_owned(participant.card_id, actor.account_id, lock=False)
@@ -408,8 +408,8 @@ class WorkService:
     ) -> WorkChangeResult:
         async with self.persistence.transaction() as unit:
             works = await lock_batch(unit, actor, batch_id, card_ids)
-            changed = []
-            unchanged = []
+            changed: list[UUID] = []
+            unchanged: list[UUID] = []
 
             for work in works:
                 if work.cancelled_at is not None:
@@ -430,8 +430,8 @@ class WorkService:
     ) -> WorkChangeResult:
         async with self.persistence.transaction() as unit:
             works = await lock_batch(unit, actor, batch_id, card_ids)
-            eligible = []
-            unchanged = []
+            eligible: list[tuple[Work, WorkItem]] = []
+            unchanged: list[UUID] = []
 
             for work in works:
                 item = work.get_item(item_id)
@@ -461,9 +461,9 @@ class WorkService:
     ) -> WorkCancelResult:
         async with self.persistence.transaction() as unit:
             works = await lock_batch(unit, actor, batch_id, card_ids)
-            deleted = []
-            cancelled = []
-            unchanged = []
+            deleted: list[UUID] = []
+            cancelled: list[UUID] = []
+            unchanged: list[UUID] = []
             now = self.clock()
 
             for work in works:

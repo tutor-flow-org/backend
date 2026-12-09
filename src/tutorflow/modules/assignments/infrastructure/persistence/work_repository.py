@@ -2,7 +2,6 @@
 
 from collections import defaultdict
 from collections.abc import Sequence
-from typing import Any
 from uuid import UUID
 
 from sqlalchemy import delete, insert, select, update
@@ -20,32 +19,42 @@ from tutorflow.modules.assignments.infrastructure.persistence.test_repository im
     encode_test_snapshot,
 )
 from tutorflow.modules.assignments.infrastructure.persistence.work_models import (
+    MaterialData,
     WorkFileRow,
+    WorkItemData,
     WorkItemRow,
     WorkRow,
 )
 
 
-def encode_item(item: WorkItem) -> tuple[str, dict[str, Any]]:
+def encode_item(item: WorkItem) -> tuple[str, WorkItemData]:
     snapshot = item.snapshot
 
     if isinstance(snapshot, InteractiveTest):
         return "test", encode_test_snapshot(snapshot)
 
-    return "material", dict(
-        title=snapshot.title,
-        description=snapshot.description,
-        text=snapshot.content.text,
-        links=list(snapshot.content.links),
-        file_ids=[str(file_id) for file_id in snapshot.file_ids],
-    )
+    material: MaterialData = {
+        "title": snapshot.title,
+        "description": snapshot.description,
+        "text": snapshot.content.text,
+        "links": list(snapshot.content.links),
+        "file_ids": [str(file_id) for file_id in snapshot.file_ids],
+    }
+
+    return "material", material
 
 
 def decode_item(row: WorkItemRow) -> WorkItem:
     data = row.snapshot
 
-    if row.kind == "test":
+    if "items" in data:
+        if row.kind != "test":
+            raise ValueError("Неверный тип снимка работы")
+
         return WorkItem(row.item_id, decode_test_snapshot(data), row.started_at)
+
+    if row.kind != "material":
+        raise ValueError("Неверный тип снимка работы")
 
     return WorkItem(
         row.item_id,
@@ -110,8 +119,8 @@ class PostgresWorkRepository(PostgresTestsRepository):
             )
         )
 
-        items = []
-        files = []
+        items: list[dict[str, object]] = []
+        files: list[dict[str, object]] = []
 
         for position, item in enumerate(work.items):
             kind, snapshot = encode_item(item)

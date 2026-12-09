@@ -1,7 +1,7 @@
 """Фабрика приложения FastAPI и общие HTTP-обработчики."""
 
 from asyncio import Lock, to_thread
-from collections.abc import AsyncIterator, Awaitable, Callable
+from collections.abc import AsyncGenerator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from functools import cache
 from pathlib import Path
@@ -52,6 +52,8 @@ PUBLISHED_SCHEMA_NAMES = (
     "app__modules__students__presentation__http__responsibilities_router__AssignmentView",
 )
 
+type JsonValue = str | int | float | bool | None | list[JsonValue] | dict[str, JsonValue]
+
 
 def preserve_schema_names(schema: dict[str, Any]) -> None:
     components = schema.get("components", {}).get("schemas", {})
@@ -71,7 +73,7 @@ def preserve_schema_names(schema: dict[str, Any]) -> None:
             aliases[f"#/components/schemas/{current}"] = f"#/components/schemas/{published}"
 
 
-    def rewrite(value: Any) -> None:
+    def rewrite(value: JsonValue) -> None:
         if isinstance(value, dict):
             if isinstance(reference := value.get("$ref"), str) and reference in aliases:
                 value["$ref"] = aliases[reference]
@@ -111,7 +113,7 @@ def expected_revisions() -> set[str]:
 
 
 @asynccontextmanager
-async def application_lifespan(application: FastAPI) -> AsyncIterator[None]:
+async def application_lifespan(application: FastAPI) -> AsyncGenerator[None]:
     try:
         yield
     finally:
