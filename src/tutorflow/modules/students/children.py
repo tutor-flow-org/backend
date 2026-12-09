@@ -5,17 +5,11 @@ from datetime import datetime
 from uuid import UUID
 
 from tutorflow.modules.identity import Actor, ChildCredentials, ChildManagement
-from tutorflow.modules.students.application.contracts import ChildAccountStatus
-from tutorflow.modules.students.application.ports import StudentsTransaction, StudentsUnitOfWork
-from tutorflow.modules.students.application.services.access import (
-    connected_adult_card,
-    require_adult,
-)
-from tutorflow.modules.students.application.services.responsibilities import (
-    assign_initial_responsibility,
-)
-from tutorflow.modules.students.domain.entities import Connection
-from tutorflow.modules.students.domain.exceptions import StudentError
+
+from .access import connected_adult_card, require_adult
+from .contracts import ChildAccountStatus, StudentsTransaction, StudentsUnitOfWork
+from .domain import Connection, StudentError
+from .responsibilities import assign_initial_responsibility
 
 
 async def connected_child(unit: StudentsTransaction, actor: Actor, card_id: UUID) -> Connection:

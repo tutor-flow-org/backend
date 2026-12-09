@@ -1,25 +1,88 @@
-"""Порты хранилища, Identity и ограничений запросов Students."""
+"""Данные и порты общей транзакции карточек."""
 
 from contextlib import AbstractAsyncContextManager
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Protocol
 from uuid import UUID
 
 from tutorflow.modules.groups import GroupMemberships
-from tutorflow.modules.identity import InvitedAccounts, Role
-from tutorflow.modules.students.application.contracts import (
-    AdultLearningProfile,
-    CardDetails,
-    StudentCardSummary,
-)
-from tutorflow.modules.students.domain.entities import (
-    Connection,
-    Invitation,
-    LearningProfile,
-    StudentCard,
-)
-from tutorflow.modules.students.domain.responsibilities import Responsibility
+from tutorflow.modules.identity import ChildManagement, InvitedAccounts, PublicProfile, Role
+
+from .domain import Connection, Invitation, LearningProfile, Money, Responsibility, StudentCard
+
+
+INVITATION_TOKEN_LENGTH = 43
+PAGE_MAX_SIZE = 100
+DEFAULT_PAGE_SIZE = 50
+
+
+@dataclass(frozen=True)
+class CardDetails:
+    card: StudentCard
+    account_id: UUID | None
+
+
+@dataclass(frozen=True)
+class IssuedInvitation:
+    id: UUID
+    token: str = field(repr=False)
+    expires_at: datetime
+
+
+@dataclass(frozen=True)
+class InvitationPreview:
+    teacher_id: UUID
+    teacher_name: str | None
+    welcome: str | None
+    expires_at: datetime
+
+
+@dataclass(frozen=True)
+class AdultInvitationPreview:
+    teacher_id: UUID
+    teacher_name: str | None
+    student_name: str
+    welcome: str | None
+    expires_at: datetime
+
+
+@dataclass(frozen=True)
+class AdultStudent:
+    card_id: UUID
+    student_name: str
+    teacher_id: UUID
+    teacher_name: str | None
+    archived: bool
+
+
+@dataclass(frozen=True)
+class AdultLearningProfile:
+    id: UUID
+    subject: str | None
+    price: Money
+
+
+@dataclass(frozen=True)
+class StudentCardSummary:
+    id: UUID
+    teacher_id: UUID
+    name: str
+    archived: bool
+
+
+@dataclass(frozen=True)
+class ResponsibilityAssignment:
+    card_id: UUID
+    account_id: UUID | None
+    role: Role | None
+
+
+@dataclass(frozen=True)
+class ChildAccountStatus:
+    can_create: bool
+    management: ChildManagement | None
+    transfer_targets: list[PublicProfile]
 
 
 class StudentsRepository(Protocol):
@@ -146,7 +209,7 @@ class StudentRequests(Protocol):
     async def issue(self, teacher_id: UUID) -> None: ...
 
 
-class CardInvitationAccess(Protocol):
+class InvitedAccess(Protocol):
     @property
     def requests(self) -> StudentRequests: ...
 
@@ -154,8 +217,6 @@ class CardInvitationAccess(Protocol):
         self, unit: StudentsTransaction, token: str
     ) -> tuple[StudentCard, Invitation]: ...
 
-
-class ConnectionAcceptance(Protocol):
     async def connect(
         self, unit: StudentsTransaction, card: StudentCard, invitation: Invitation, account_id: UUID
     ) -> Connection: ...

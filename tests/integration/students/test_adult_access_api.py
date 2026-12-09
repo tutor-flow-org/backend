@@ -16,16 +16,10 @@ from tests.students_testkit import adult_start as begin
 from tests.students_testkit import card, client_for, invitation, register_adult, signup, teacher
 from tests.students_testkit import preview_adult_invitation as preview
 from tutorflow.modules.identity.models import AccountModel, AccountRoleModel, LoginSessionModel
-from tutorflow.modules.students.infrastructure.persistence.adult_models import (
-    AdultInvitation,
+from tutorflow.modules.students.adult_repository import (
+    AdultRepository,
 )
-from tutorflow.modules.students.infrastructure.persistence.adult_repository import (
-    PostgresAdultAccessRepository,
-)
-from tutorflow.modules.students.infrastructure.persistence.models import Connection
-from tutorflow.modules.students.infrastructure.persistence.models import (
-    Connection as AdultConnection,
-)
+from tutorflow.modules.students.models import AdultInvitationModel, ConnectionModel
 
 
 pytestmark = pytest.mark.anyio
@@ -161,10 +155,10 @@ async def test_independent_invites_reissue_revoke_and_capacity(client, inbox, se
         assert (await preview(client, remaining["token"])).status_code == 200
 
     async with AsyncSession(database) as db:
-        assert await db.scalar(select(func.count()).select_from(AdultConnection)) == 1
-        assert await db.scalar(select(func.count()).select_from(AdultInvitation)) == 1
+        assert await db.scalar(select(func.count()).select_from(ConnectionModel)) == 1
+        assert await db.scalar(select(func.count()).select_from(AdultInvitationModel)) == 1
 
-        stored = await db.scalar(select(AdultInvitation))
+        stored = await db.scalar(select(AdultInvitationModel))
 
         assert stored is not None and stored.token_digest != remaining["token"]
 
@@ -183,7 +177,7 @@ async def test_concurrent_invitation_generation_cannot_create_unbounded_rows(
     assert sorted(r.status_code for r in responses) == [201, 201, 409, 409]
 
     async with AsyncSession(database) as db:
-        assert await db.scalar(select(func.count()).select_from(AdultInvitation)) == 2
+        assert await db.scalar(select(func.count()).select_from(AdultInvitationModel)) == 2
 
 
 @pytest.mark.br_015
@@ -295,7 +289,7 @@ async def test_race_for_last_slot_rolls_back_losing_registration(client, inbox, 
             )
             == 2
         )
-        assert await db.scalar(select(func.count()).select_from(AdultConnection)) == 2
+        assert await db.scalar(select(func.count()).select_from(ConnectionModel)) == 2
         assert (
             await db.scalar(
                 select(func.count())
@@ -394,8 +388,8 @@ async def test_invalidation_during_hashing_creates_no_adult(
 
                 async with AsyncSession(database) as db, db.begin():
                     await db.execute(
-                        update(AdultInvitation)
-                        .where(AdultInvitation.id == UUID(link["id"]))
+                        update(AdultInvitationModel)
+                        .where(AdultInvitationModel.id == UUID(link["id"]))
                         .values(
                             created_at=now - timedelta(days=1),
                             expires_at=now - timedelta(seconds=1),
@@ -427,7 +421,7 @@ async def test_invalidation_during_hashing_creates_no_adult(
             )
             is None
         )
-        assert await db.scalar(select(func.count()).select_from(AdultConnection)) == 0
+        assert await db.scalar(select(func.count()).select_from(ConnectionModel)) == 0
 
 
 @pytest.mark.br_086
@@ -466,7 +460,7 @@ async def test_final_claim_failure_rolls_back_account_and_session(
         return False
 
 
-    monkeypatch.setattr(PostgresAdultAccessRepository, "consume_invitation", reject)
+    monkeypatch.setattr(AdultRepository, "consume_invitation", reject)
 
     async with client_for(services) as adult:
         challenge = await begin(adult, link["token"], "adult@example.com")
@@ -486,7 +480,7 @@ async def test_final_claim_failure_rolls_back_account_and_session(
             is None
         )
         assert await db.scalar(select(func.count()).select_from(LoginSessionModel)) == 1
-        assert await db.get(AdultInvitation, UUID(link["id"])) is not None
+        assert await db.get(AdultInvitationModel, UUID(link["id"])) is not None
 
 
 @pytest.mark.br_085
@@ -539,9 +533,9 @@ async def test_disconnect_archive_and_delete_preserve_independent_accounts_and_c
         assert (await child.get(f"{BASE}/me")).status_code == 200
 
     async with AsyncSession(database) as db:
-        assert await db.scalar(select(func.count()).select_from(AdultConnection)) == 0
-        assert await db.scalar(select(func.count()).select_from(AdultInvitation)) == 0
-        assert await db.scalar(select(func.count()).select_from(Connection)) == 0
+        assert await db.scalar(select(func.count()).select_from(ConnectionModel)) == 0
+        assert await db.scalar(select(func.count()).select_from(AdultInvitationModel)) == 0
+        assert await db.scalar(select(func.count()).select_from(ConnectionModel)) == 0
 
 
 @pytest.mark.br_083
@@ -555,8 +549,8 @@ async def test_expired_invitations_release_places_without_accumulating_rows(
 
     async with AsyncSession(database) as db, db.begin():
         await db.execute(
-            update(AdultInvitation)
-            .where(AdultInvitation.card_id == UUID(item["id"]))
+            update(AdultInvitationModel)
+            .where(AdultInvitationModel.card_id == UUID(item["id"]))
             .values(created_at=now - timedelta(days=1), expires_at=now - timedelta(seconds=1))
         )
 
@@ -568,7 +562,7 @@ async def test_expired_invitations_release_places_without_accumulating_rows(
         assert (await preview(client, link["token"])).status_code == 400
 
     async with AsyncSession(database) as db:
-        assert await db.scalar(select(func.count()).select_from(AdultInvitation)) == 1
+        assert await db.scalar(select(func.count()).select_from(AdultInvitationModel)) == 1
 
 
 @pytest.mark.br_082
@@ -578,7 +572,7 @@ async def test_configured_lower_limit_and_single_connection_pool(database, inbox
 
     from tests.identity_testkit import IDENTITY_SECRET
     from tutorflow.composition import build_services
-    from tutorflow.modules.students.domain.policies import AdultAccessPolicy
+    from tutorflow.modules.students.domain import AdultAccessPolicy
 
 
     engine = create_async_engine(database.url, pool_size=1, max_overflow=0, pool_timeout=1)

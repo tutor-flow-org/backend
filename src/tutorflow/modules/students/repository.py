@@ -9,33 +9,32 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from tutorflow.modules.identity import Role
-from tutorflow.modules.students.application.contracts import CardDetails
-from tutorflow.modules.students.domain.entities import (
+
+from .contracts import CardDetails
+from .domain import (
+    SCHEDULING_RESPONSIBILITY,
     Connection,
     Invitation,
     LearningProfile,
-    StudentCard,
-)
-from tutorflow.modules.students.domain.exceptions import StudentError
-from tutorflow.modules.students.domain.responsibilities import (
-    SCHEDULING_RESPONSIBILITY,
+    Money,
     Responsibility,
+    StudentCard,
+    StudentError,
 )
-from tutorflow.modules.students.domain.values import Money
-from tutorflow.modules.students.infrastructure.persistence.models import CardResponsibility
-from tutorflow.modules.students.infrastructure.persistence.models import Connection as ConnectionRow
-from tutorflow.modules.students.infrastructure.persistence.models import Invitation as InvitationRow
-from tutorflow.modules.students.infrastructure.persistence.models import (
-    LearningProfile as ProfileRow,
+from .models import (
+    CardResponsibilityModel,
+    ConnectionModel,
+    InvitationModel,
+    LearningProfileModel,
+    StudentCardModel,
 )
-from tutorflow.modules.students.infrastructure.persistence.models import StudentCard as CardRow
 
 
-def card_value(row: CardRow) -> StudentCard:
+def card_value(row: StudentCardModel) -> StudentCard:
     return StudentCard(row.id, row.teacher_id, row.name, row.notes, row.archived)
 
 
-def profile_value(row: ProfileRow) -> LearningProfile:
+def profile_value(row: LearningProfileModel) -> LearningProfile:
     return LearningProfile(
         row.id,
         row.card_id,
@@ -48,17 +47,17 @@ def profile_value(row: ProfileRow) -> LearningProfile:
     )
 
 
-def connection_value(row: ConnectionRow | None) -> Connection | None:
+def connection_value(row: ConnectionModel | None) -> Connection | None:
     return Connection(row.card_id, row.teacher_id, row.account_id) if row else None
 
 
-class PostgresStudentsRepository:
+class StudentRepository:
     def __init__(self, db: AsyncSession) -> None:
         self.db = db
 
     async def add_card(self, card: StudentCard) -> None:
         self.db.add(
-            CardRow(
+            StudentCardModel(
                 id=card.id,
                 teacher_id=card.teacher_id,
                 name=card.name,
@@ -72,10 +71,10 @@ class PostgresStudentsRepository:
     async def find_card(
         self, card_id: UUID, teacher_id: UUID | None = None, *, lock: bool = False
     ) -> StudentCard | None:
-        query = select(CardRow).where(CardRow.id == card_id)
+        query = select(StudentCardModel).where(StudentCardModel.id == card_id)
 
         if teacher_id is not None:
-            query = query.where(CardRow.teacher_id == teacher_id)
+            query = query.where(StudentCardModel.teacher_id == teacher_id)
 
         if lock:
             query = query.with_for_update().execution_options(populate_existing=True)
@@ -86,14 +85,14 @@ class PostgresStudentsRepository:
 
     async def find_student_card(self, card_id: UUID, account_id: UUID) -> StudentCard | None:
         query = (
-            select(CardRow)
-            .join(ConnectionRow, ConnectionRow.card_id == CardRow.id)
+            select(StudentCardModel)
+            .join(ConnectionModel, ConnectionModel.card_id == StudentCardModel.id)
             .where(
-                CardRow.id == card_id,
-                ConnectionRow.account_id == account_id,
-                ConnectionRow.role == "student",
+                StudentCardModel.id == card_id,
+                ConnectionModel.account_id == account_id,
+                ConnectionModel.role == "student",
             )
-            .with_for_update(of=CardRow)
+            .with_for_update(of=StudentCardModel)
         )
         row = await self.db.scalar(query)
 
@@ -101,33 +100,36 @@ class PostgresStudentsRepository:
 
     async def save_card(self, card: StudentCard) -> None:
         await self.db.execute(
-            update(CardRow)
-            .where(CardRow.id == card.id)
+            update(StudentCardModel)
+            .where(StudentCardModel.id == card.id)
             .values(name=card.name, notes=card.notes, archived=card.archived)
         )
 
     async def delete_card(self, card_id: UUID) -> None:
-        await self.db.execute(delete(CardRow).where(CardRow.id == card_id))
+        await self.db.execute(delete(StudentCardModel).where(StudentCardModel.id == card_id))
 
     async def list_cards(
         self, teacher_id: UUID, include_archived: bool, after_id: UUID | None, limit: int
     ) -> list[CardDetails]:
         query = (
-            select(CardRow, ConnectionRow.account_id)
+            select(StudentCardModel, ConnectionModel.account_id)
             .outerjoin(
-                ConnectionRow,
-                and_(ConnectionRow.card_id == CardRow.id, ConnectionRow.role == "student"),
+                ConnectionModel,
+                and_(
+                    ConnectionModel.card_id == StudentCardModel.id,
+                    ConnectionModel.role == "student",
+                ),
             )
-            .where(CardRow.teacher_id == teacher_id)
+            .where(StudentCardModel.teacher_id == teacher_id)
         )
 
         if not include_archived:
-            query = query.where(CardRow.archived.is_(False))
+            query = query.where(StudentCardModel.archived.is_(False))
 
         if after_id is not None:
-            query = query.where(CardRow.id > after_id)
+            query = query.where(StudentCardModel.id > after_id)
 
-        rows = await self.db.execute(query.order_by(CardRow.id).limit(limit))
+        rows = await self.db.execute(query.order_by(StudentCardModel.id).limit(limit))
 
         return [CardDetails(card_value(card), account_id) for card, account_id in rows]
 
@@ -139,14 +141,16 @@ class PostgresStudentsRepository:
 
         values.update(amount=profile.price.amount, currency=profile.price.currency)
 
-        statement = insert(ProfileRow).values(id=profile.id, card_id=profile.card_id, **values)
+        statement = insert(LearningProfileModel).values(
+            id=profile.id, card_id=profile.card_id, **values
+        )
 
         result = await self.db.scalar(
             statement.on_conflict_do_update(
-                index_elements=[ProfileRow.id],
+                index_elements=[LearningProfileModel.id],
                 set_=values,
-                where=ProfileRow.card_id == profile.card_id,
-            ).returning(ProfileRow.id)
+                where=LearningProfileModel.card_id == profile.card_id,
+            ).returning(LearningProfileModel.id)
         )
 
         if result is None:
@@ -154,7 +158,9 @@ class PostgresStudentsRepository:
 
     async def find_profile(self, card_id: UUID, profile_id: UUID) -> LearningProfile | None:
         row = await self.db.scalar(
-            select(ProfileRow).where(ProfileRow.id == profile_id, ProfileRow.card_id == card_id)
+            select(LearningProfileModel).where(
+                LearningProfileModel.id == profile_id, LearningProfileModel.card_id == card_id
+            )
         )
 
         return profile_value(row) if row else None
@@ -162,20 +168,20 @@ class PostgresStudentsRepository:
     async def list_profiles(
         self, card_id: UUID, after_id: UUID | None, limit: int
     ) -> list[LearningProfile]:
-        query = select(ProfileRow).where(ProfileRow.card_id == card_id)
+        query = select(LearningProfileModel).where(LearningProfileModel.card_id == card_id)
 
         if after_id is not None:
-            query = query.where(ProfileRow.id > after_id)
+            query = query.where(LearningProfileModel.id > after_id)
 
-        rows = await self.db.scalars(query.order_by(ProfileRow.id).limit(limit))
+        rows = await self.db.scalars(query.order_by(LearningProfileModel.id).limit(limit))
 
         return [profile_value(row) for row in rows]
 
     async def delete_profile(self, card_id: UUID, profile_id: UUID) -> bool:
         statement = (
-            delete(ProfileRow)
-            .where(ProfileRow.id == profile_id, ProfileRow.card_id == card_id)
-            .returning(ProfileRow.id)
+            delete(LearningProfileModel)
+            .where(LearningProfileModel.id == profile_id, LearningProfileModel.card_id == card_id)
+            .returning(LearningProfileModel.id)
         )
 
         return await self.db.scalar(statement) is not None
@@ -185,16 +191,16 @@ class PostgresStudentsRepository:
             name: getattr(invitation, name)
             for name in ("id", "token_digest", "created_at", "expires_at", "welcome", "consumed_at")
         }
-        statement = insert(InvitationRow).values(card_id=invitation.card_id, **values)
+        statement = insert(InvitationModel).values(card_id=invitation.card_id, **values)
 
         await self.db.execute(
-            statement.on_conflict_do_update(index_elements=[InvitationRow.card_id], set_=values)
+            statement.on_conflict_do_update(index_elements=[InvitationModel.card_id], set_=values)
         )
 
     async def find_invitation(self, digest: str) -> Invitation | None:
         row = await self.db.scalar(
-            select(InvitationRow)
-            .where(InvitationRow.token_digest == digest)
+            select(InvitationModel)
+            .where(InvitationModel.token_digest == digest)
             .execution_options(populate_existing=True)
         )
 
@@ -213,18 +219,18 @@ class PostgresStudentsRepository:
         )
 
     async def revoke_invitation(self, card_id: UUID) -> None:
-        await self.db.execute(delete(InvitationRow).where(InvitationRow.card_id == card_id))
+        await self.db.execute(delete(InvitationModel).where(InvitationModel.card_id == card_id))
 
     async def consume_invitation(self, invitation_id: UUID, now: datetime) -> bool:
         statement = (
-            update(InvitationRow)
+            update(InvitationModel)
             .where(
-                InvitationRow.id == invitation_id,
-                InvitationRow.consumed_at.is_(None),
-                InvitationRow.expires_at > func.clock_timestamp(),
+                InvitationModel.id == invitation_id,
+                InvitationModel.consumed_at.is_(None),
+                InvitationModel.expires_at > func.clock_timestamp(),
             )
             .values(consumed_at=now)
-            .returning(InvitationRow.id)
+            .returning(InvitationModel.id)
         )
 
         return await self.db.scalar(statement) is not None
@@ -232,8 +238,8 @@ class PostgresStudentsRepository:
     async def find_connection(self, card_id: UUID) -> Connection | None:
         return connection_value(
             await self.db.scalar(
-                select(ConnectionRow).where(
-                    ConnectionRow.card_id == card_id, ConnectionRow.role == "student"
+                select(ConnectionModel).where(
+                    ConnectionModel.card_id == card_id, ConnectionModel.role == "student"
                 )
             )
         )
@@ -243,17 +249,17 @@ class PostgresStudentsRepository:
     ) -> Connection | None:
         return connection_value(
             await self.db.scalar(
-                select(ConnectionRow).where(
-                    ConnectionRow.teacher_id == teacher_id,
-                    ConnectionRow.account_id == account_id,
-                    ConnectionRow.role == "student",
+                select(ConnectionModel).where(
+                    ConnectionModel.teacher_id == teacher_id,
+                    ConnectionModel.account_id == account_id,
+                    ConnectionModel.role == "student",
                 )
             )
         )
 
     async def add_connection(self, connection: Connection) -> None:
         self.db.add(
-            ConnectionRow(
+            ConnectionModel(
                 card_id=connection.card_id,
                 teacher_id=connection.teacher_id,
                 account_id=connection.account_id,
@@ -266,8 +272,8 @@ class PostgresStudentsRepository:
 
     async def delete_connection(self, card_id: UUID) -> None:
         await self.db.execute(
-            delete(ConnectionRow).where(
-                ConnectionRow.card_id == card_id, ConnectionRow.role == "student"
+            delete(ConnectionModel).where(
+                ConnectionModel.card_id == card_id, ConnectionModel.role == "student"
             )
         )
 
@@ -275,15 +281,15 @@ class PostgresStudentsRepository:
         self, account_id: UUID, after_id: UUID | None, limit: int
     ) -> list[tuple[Connection, bool]]:
         query = (
-            select(ConnectionRow, CardRow.archived)
-            .join(CardRow, CardRow.id == ConnectionRow.card_id)
-            .where(ConnectionRow.account_id == account_id, ConnectionRow.role == "student")
+            select(ConnectionModel, StudentCardModel.archived)
+            .join(StudentCardModel, StudentCardModel.id == ConnectionModel.card_id)
+            .where(ConnectionModel.account_id == account_id, ConnectionModel.role == "student")
         )
 
         if after_id is not None:
-            query = query.where(ConnectionRow.card_id > after_id)
+            query = query.where(ConnectionModel.card_id > after_id)
 
-        rows = await self.db.execute(query.order_by(ConnectionRow.card_id).limit(limit))
+        rows = await self.db.execute(query.order_by(ConnectionModel.card_id).limit(limit))
 
         return [
             (Connection(row.card_id, row.teacher_id, row.account_id), archived)
@@ -294,22 +300,22 @@ class PostgresStudentsRepository:
         return (
             await self.db.scalar(
                 select(func.count())
-                .select_from(ConnectionRow)
-                .where(ConnectionRow.card_id == card_id)
+                .select_from(ConnectionModel)
+                .where(ConnectionModel.card_id == card_id)
             )
         ) or 0
 
     async def find_participant_role(self, card_id: UUID, account_id: UUID) -> Role | None:
         role = await self.db.scalar(
-            select(ConnectionRow.role).where(
-                ConnectionRow.card_id == card_id, ConnectionRow.account_id == account_id
+            select(ConnectionModel.role).where(
+                ConnectionModel.card_id == card_id, ConnectionModel.account_id == account_id
             )
         )
 
         return Role(role) if role else None
 
     async def find_responsibility(self, card_id: UUID) -> Responsibility | None:
-        row = await self.db.get(CardResponsibility, (card_id, SCHEDULING_RESPONSIBILITY))
+        row = await self.db.get(CardResponsibilityModel, (card_id, SCHEDULING_RESPONSIBILITY))
 
         return (
             Responsibility(row.card_id, row.account_id, row.assigned_at, row.category)
@@ -319,19 +325,19 @@ class PostgresStudentsRepository:
 
     async def add_initial_responsibility(self, assignment: Responsibility) -> None:
         await self.db.execute(
-            insert(CardResponsibility)
+            insert(CardResponsibilityModel)
             .values(**asdict(assignment))
             .on_conflict_do_nothing(
-                index_elements=[CardResponsibility.card_id, CardResponsibility.category]
+                index_elements=[CardResponsibilityModel.card_id, CardResponsibilityModel.category]
             )
         )
 
     async def set_responsibility(self, assignment: Responsibility) -> None:
-        statement = insert(CardResponsibility).values(**asdict(assignment))
+        statement = insert(CardResponsibilityModel).values(**asdict(assignment))
 
         await self.db.execute(
             statement.on_conflict_do_update(
-                index_elements=[CardResponsibility.card_id, CardResponsibility.category],
+                index_elements=[CardResponsibilityModel.card_id, CardResponsibilityModel.category],
                 set_={"account_id": assignment.account_id, "assigned_at": assignment.assigned_at},
             )
         )

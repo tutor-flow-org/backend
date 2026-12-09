@@ -7,9 +7,10 @@ from uuid import UUID
 from fastapi import APIRouter, BackgroundTasks, Depends, Request, Response
 
 from tutorflow.modules.identity import Actor, InvitedSession, Principal
-from tutorflow.modules.students.application.contracts import DEFAULT_PAGE_SIZE
-from tutorflow.modules.students.application.services.collection import AdultServices
-from tutorflow.modules.students.presentation.http.schemas import (
+from tutorflow.shared.presentation.http import RequestAccess, request_ip, require_json
+
+from .contracts import DEFAULT_PAGE_SIZE
+from .schemas import (
     AdultPreviewView,
     AdultProfileView,
     AdultSessionView,
@@ -27,7 +28,7 @@ from tutorflow.modules.students.presentation.http.schemas import (
     Token,
     Welcome,
 )
-from tutorflow.shared.presentation.http import RequestAccess, request_ip, require_json
+from .service import AdultServices
 
 
 def adult_access_router(
@@ -51,7 +52,7 @@ def adult_access_router(
     ) -> InvitationView:
         require_json(request)
 
-        invitation = await services.invitations.issue(actor, card_id, command.welcome)
+        invitation = await services.access.issue(actor, card_id, command.welcome)
 
         return InvitationView(
             id=invitation.id, token=invitation.token, expires_at=invitation.expires_at
@@ -66,7 +67,7 @@ def adult_access_router(
     ) -> list[InvitationSummary]:
         return [
             InvitationSummary.model_validate(item)
-            for item in await services.invitations.list(actor, card_id)
+            for item in await services.access.list(actor, card_id)
         ]
 
 
@@ -77,7 +78,7 @@ def adult_access_router(
         actor: Annotated[Actor, Depends(teacher.write)],
         services: Annotated[AdultServices, Depends(get_services)],
     ) -> None:
-        await services.invitations.revoke(actor, card_id, invitation_id)
+        await services.access.revoke(actor, card_id, invitation_id)
 
 
     @router.post(
@@ -89,7 +90,7 @@ def adult_access_router(
         actor: Annotated[Actor, Depends(teacher.write)],
         services: Annotated[AdultServices, Depends(get_services)],
     ) -> InvitationView:
-        invitation = await services.invitations.reissue(actor, card_id, invitation_id)
+        invitation = await services.access.reissue(actor, card_id, invitation_id)
 
         return InvitationView(
             id=invitation.id, token=invitation.token, expires_at=invitation.expires_at
@@ -104,7 +105,7 @@ def adult_access_router(
     ) -> list[PublicProfileView]:
         return [
             PublicProfileView.model_validate(profile)
-            for profile in await services.connections.adults(actor, card_id)
+            for profile in await services.access.adults(actor, card_id)
         ]
 
 
@@ -115,7 +116,7 @@ def adult_access_router(
         actor: Annotated[Actor, Depends(teacher.write)],
         services: Annotated[AdultServices, Depends(get_services)],
     ) -> None:
-        await services.connections.disconnect_owned(actor, card_id, account_id)
+        await services.access.disconnect_owned(actor, card_id, account_id)
 
 
     @router.post("/adult-invitations/preview")
@@ -125,9 +126,7 @@ def adult_access_router(
         require_json(request)
 
         return AdultPreviewView.model_validate(
-            await services.invitations.preview(
-                command.token.get_secret_value(), request_ip(request)
-            )
+            await services.access.preview(command.token.get_secret_value(), request_ip(request))
         )
 
 
@@ -141,7 +140,7 @@ def adult_access_router(
         require_json(request)
 
         return ConnectionView.model_validate(
-            await services.connections.accept(
+            await services.access.accept(
                 actor, command.token.get_secret_value(), request_ip(request)
             )
         )
@@ -198,7 +197,7 @@ def adult_access_router(
         limit: PageSize = DEFAULT_PAGE_SIZE,
         after_id: UUID | None = None,
     ) -> Page[AdultStudentView]:
-        rows = await services.connections.students(actor, after_id, limit)
+        rows = await services.access.students(actor, after_id, limit)
 
         return Page(
             items=[AdultStudentView.model_validate(row) for row in rows[:limit]],
@@ -214,7 +213,7 @@ def adult_access_router(
         limit: PageSize = DEFAULT_PAGE_SIZE,
         after_id: UUID | None = None,
     ) -> Page[AdultProfileView]:
-        rows = await services.connections.profiles(actor, card_id, after_id, limit)
+        rows = await services.access.profiles(actor, card_id, after_id, limit)
 
         return Page(
             items=[
@@ -233,7 +232,7 @@ def adult_access_router(
         actor: Annotated[Actor, Depends(adult.write)],
         services: Annotated[AdultServices, Depends(get_services)],
     ) -> None:
-        await services.connections.disconnect(actor, card_id)
+        await services.access.disconnect(actor, card_id)
 
 
     return router

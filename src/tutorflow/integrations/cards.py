@@ -6,17 +6,17 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from tutorflow.modules.identity import Actor
-from tutorflow.modules.students.infrastructure.persistence.models import Connection, StudentCard
-from tutorflow.modules.students.infrastructure.persistence.repository import (
-    PostgresStudentsRepository,
+from tutorflow.modules.students import CardReference
+from tutorflow.modules.students.models import ConnectionModel, StudentCardModel
+from tutorflow.modules.students.repository import (
+    StudentRepository,
 )
-from tutorflow.modules.students.public import CardReference
 
 
 class PostgresCardAccess:
     def __init__(self, db: AsyncSession) -> None:
         self.db = db
-        self.students = PostgresStudentsRepository(db)
+        self.students = StudentRepository(db)
 
     async def find_owned(
         self, card_id: UUID, teacher_id: UUID, *, lock: bool
@@ -29,12 +29,12 @@ class PostgresCardAccess:
         self, card_id: UUID, actor: Actor, *, include_archived: bool = False
     ) -> CardReference | None:
         row = await self.db.scalar(
-            select(StudentCard)
-            .join(Connection, Connection.card_id == StudentCard.id)
+            select(StudentCardModel)
+            .join(ConnectionModel, ConnectionModel.card_id == StudentCardModel.id)
             .where(
-                StudentCard.id == card_id,
-                Connection.account_id == actor.account_id,
-                Connection.role == actor.role,
+                StudentCardModel.id == card_id,
+                ConnectionModel.account_id == actor.account_id,
+                ConnectionModel.role == actor.role,
             )
         )
 
@@ -48,7 +48,9 @@ class PostgresCardAccess:
             return {}
 
         rows = await self.db.execute(
-            select(StudentCard.id, StudentCard.name).where(StudentCard.id.in_(card_ids))
+            select(StudentCardModel.id, StudentCardModel.name).where(
+                StudentCardModel.id.in_(card_ids)
+            )
         )
 
         return {card_id: name for card_id, name in rows}

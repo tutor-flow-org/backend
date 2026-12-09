@@ -15,7 +15,7 @@ from tutorflow.modules.scheduling.infrastructure.persistence.lesson_models impor
     LessonParticipantRow,
     LessonRow,
 )
-from tutorflow.modules.students.infrastructure.persistence.models import StudentCard
+from tutorflow.modules.students.models import StudentCardModel
 
 
 pytestmark = [pytest.mark.anyio, pytest.mark.br_095, pytest.mark.br_097]
@@ -37,7 +37,7 @@ async def test_lesson_migration_preserves_cards_blocks_and_existing_connection_s
                 role="teacher",
             )
             await db.execute(
-                insert(StudentCard).values(id=card_id, teacher_id=owner, name="Ученик")
+                insert(StudentCardModel).values(id=card_id, teacher_id=owner, name="Ученик")
             )
             await db.execute(
                 insert(CalendarBlock).values(
@@ -49,7 +49,7 @@ async def test_lesson_migration_preserves_cards_blocks_and_existing_connection_s
         await check_schema(engine)
 
         async with AsyncSession(engine) as db, db.begin():
-            assert await db.get(StudentCard, card_id) is not None
+            assert await db.get(StudentCardModel, card_id) is not None
             assert await db.get(CalendarBlock, block_id) is not None
 
             await db.execute(

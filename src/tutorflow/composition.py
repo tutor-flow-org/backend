@@ -26,12 +26,12 @@ from tutorflow.modules.scheduling.application.services.series_collection import 
 from tutorflow.modules.scheduling.domain.availability_policy import AvailabilityPolicy
 from tutorflow.modules.scheduling.domain.policies import LessonPolicy, SeriesPolicy
 from tutorflow.modules.scheduling.infrastructure.repository import PostgresCalendarRepository
-from tutorflow.modules.students.application.services.child_accounts import ChildAccountService
-from tutorflow.modules.students.application.services.collection import (
+from tutorflow.modules.students.children import ChildAccountService
+from tutorflow.modules.students.domain import AdultAccessPolicy, StudentPolicy
+from tutorflow.modules.students.service import (
     AdultServices,
     StudentServices,
 )
-from tutorflow.modules.students.domain.policies import AdultAccessPolicy, StudentPolicy
 from tutorflow.shared.infrastructure.database import postgres_engine
 from tutorflow.shared.infrastructure.metrics import Metrics, process_metrics
 from tutorflow.wiring.assignments import build_assignments

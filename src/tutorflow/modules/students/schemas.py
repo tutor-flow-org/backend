@@ -14,12 +14,9 @@ from tutorflow.modules.identity import (
     PASSWORD_MIN_LENGTH,
     REGISTRATION_CODE_DIGITS,
 )
-from tutorflow.modules.students.application.contracts import INVITATION_TOKEN_LENGTH, PAGE_MAX_SIZE
-from tutorflow.modules.students.domain.values import (
-    NAME_MAX_LENGTH,
-    TEXT_MAX_LENGTH,
-    WELCOME_MAX_LENGTH,
-)
+
+from .contracts import INVITATION_TOKEN_LENGTH, PAGE_MAX_SIZE
+from .domain import NAME_MAX_LENGTH, TEXT_MAX_LENGTH, WELCOME_MAX_LENGTH
 
 
 PageSize = Annotated[int, Query(ge=1, le=PAGE_MAX_SIZE)]

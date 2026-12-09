@@ -16,7 +16,7 @@ from tutorflow.modules.scheduling.domain.availability import AvailabilityPublica
 from tutorflow.modules.scheduling.domain.availability_policy import AvailabilityPolicy
 from tutorflow.modules.scheduling.domain.exceptions import LessonError
 from tutorflow.modules.scheduling.domain.policies import LessonPolicy
-from tutorflow.modules.students.public import CardReference
+from tutorflow.modules.students import CardReference
 
 
 @dataclass(frozen=True)

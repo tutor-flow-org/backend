@@ -12,13 +12,13 @@ from tutorflow.modules.identity.domain import AttemptLimit
 from tutorflow.modules.identity.registration import RegistrationService
 from tutorflow.modules.identity.repository import IdentityRepository
 from tutorflow.modules.identity.service import RateLimitService
-from tutorflow.modules.students.application.ports import StudentsTransaction
-from tutorflow.modules.students.domain.policies import StudentPolicy
-from tutorflow.modules.students.infrastructure.persistence.adult_repository import (
-    PostgresAdultAccessRepository,
+from tutorflow.modules.students.adult_repository import (
+    AdultRepository,
 )
-from tutorflow.modules.students.infrastructure.persistence.repository import (
-    PostgresStudentsRepository,
+from tutorflow.modules.students.contracts import StudentsTransaction
+from tutorflow.modules.students.domain import StudentPolicy
+from tutorflow.modules.students.repository import (
+    StudentRepository,
 )
 
 
@@ -31,9 +31,9 @@ class PostgresStudentsUnitOfWork:
     async def transaction(self) -> AsyncIterator[StudentsTransaction]:
         async with self.sessions.begin() as db:
             yield StudentsTransaction(
-                PostgresStudentsRepository(db),
+                StudentRepository(db),
                 InvitedAccountService(IdentityRepository(db), self.registration),
-                PostgresAdultAccessRepository(db),
+                AdultRepository(db),
                 GroupRepository(db),
             )
 

@@ -10,10 +10,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from tests.identity_testkit import seed_account
 from tests.postgres_testkit import check_schema, migrate, migrated_schema
-from tutorflow.modules.students.infrastructure.persistence.models import (
-    CardResponsibility,
-    Connection,
-    StudentCard,
+from tutorflow.modules.students.models import (
+    CardResponsibilityModel,
+    ConnectionModel,
+    StudentCardModel,
 )
 
 
@@ -44,7 +44,7 @@ async def test_migration_assigns_only_unambiguous_existing_connection_and_fk_rev
 
             for card_id in (single, multiple):
                 await db.execute(
-                    insert(StudentCard).values(id=card_id, teacher_id=owner, name="Ученик")
+                    insert(StudentCardModel).values(id=card_id, teacher_id=owner, name="Ученик")
                 )
 
             for card_id, account_id, role, slot in [
@@ -53,7 +53,7 @@ async def test_migration_assigns_only_unambiguous_existing_connection_and_fk_rev
                 (multiple, observer, "adult", 1),
             ]:
                 await db.execute(
-                    insert(Connection).values(
+                    insert(ConnectionModel).values(
                         card_id=card_id,
                         teacher_id=owner,
                         account_id=account_id,
@@ -66,7 +66,7 @@ async def test_migration_assigns_only_unambiguous_existing_connection_and_fk_rev
         await check_schema(engine)
 
         async with AsyncSession(engine) as db:
-            assignments = (await db.scalars(select(CardResponsibility))).all()
+            assignments = (await db.scalars(select(CardResponsibilityModel))).all()
 
             assert len(assignments) == 1
             assert assignments[0].card_id == single and assignments[0].account_id == adult
@@ -79,7 +79,7 @@ async def test_migration_assigns_only_unambiguous_existing_connection_and_fk_rev
             with pytest.raises(IntegrityError):
                 async with AsyncSession(engine) as db, db.begin():
                     await db.execute(
-                        insert(CardResponsibility).values(
+                        insert(CardResponsibilityModel).values(
                             card_id=card_id,
                             account_id=account_id,
                             category=category,
@@ -88,7 +88,7 @@ async def test_migration_assigns_only_unambiguous_existing_connection_and_fk_rev
                     )
 
         async with AsyncSession(engine) as db, db.begin():
-            await db.execute(delete(Connection).where(Connection.card_id == single))
+            await db.execute(delete(ConnectionModel).where(ConnectionModel.card_id == single))
 
         async with AsyncSession(engine) as db:
-            assert not (await db.scalars(select(CardResponsibility))).all()
+            assert not (await db.scalars(select(CardResponsibilityModel))).all()

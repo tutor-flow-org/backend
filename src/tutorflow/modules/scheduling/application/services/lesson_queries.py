@@ -25,7 +25,7 @@ from tutorflow.modules.scheduling.application.services.lesson_access import (
 from tutorflow.modules.scheduling.domain.exceptions import LessonError
 from tutorflow.modules.scheduling.domain.lessons import Lesson
 from tutorflow.modules.scheduling.domain.policies import LessonPolicy
-from tutorflow.modules.students.public import CardReference, ConfirmationRecipient
+from tutorflow.modules.students import CardReference, ConfirmationRecipient
 
 
 class LessonQueryService:

@@ -6,7 +6,7 @@ from dataclasses import dataclass, replace
 from uuid import UUID
 
 from tutorflow.modules.identity import Actor, Role
-from tutorflow.modules.students.public import CardAccess
+from tutorflow.modules.students import CardAccess
 
 from .domain import (
     Group,

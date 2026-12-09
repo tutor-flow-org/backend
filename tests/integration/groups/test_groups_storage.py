@@ -12,7 +12,7 @@ from tests.identity_testkit import seed_account
 from tests.postgres_testkit import check_schema, migrate, migrated_schema
 from tutorflow.modules.groups.models import GroupModel, MembershipModel
 from tutorflow.modules.identity.models import AccountModel
-from tutorflow.modules.students.infrastructure.persistence.models import StudentCard
+from tutorflow.modules.students.models import StudentCardModel
 
 
 pytestmark = pytest.mark.anyio
@@ -37,9 +37,9 @@ async def test_database_rejects_cross_owner_duplicate_and_invalid_memberships(da
             )
 
         await db.execute(insert(GroupModel).values(id=group_id, teacher_id=owner, name="Группа"))
-        await db.execute(insert(StudentCard).values(id=card_id, teacher_id=owner, name="Свой"))
+        await db.execute(insert(StudentCardModel).values(id=card_id, teacher_id=owner, name="Свой"))
         await db.execute(
-            insert(StudentCard).values(id=foreign_card, teacher_id=other, name="Чужой")
+            insert(StudentCardModel).values(id=foreign_card, teacher_id=other, name="Чужой")
         )
         await db.execute(
             insert(MembershipModel).values(
@@ -90,14 +90,14 @@ async def test_upgrade_preserves_existing_cards_and_orm_matches_schema(cluster):
                 role="teacher",
             )
             await db.execute(
-                insert(StudentCard).values(id=card_id, teacher_id=owner, name="Ученик")
+                insert(StudentCardModel).values(id=card_id, teacher_id=owner, name="Ученик")
             )
 
         await migrate(engine, "head")
         await check_schema(engine)
 
         async with AsyncSession(engine) as db:
-            student = await db.get(StudentCard, card_id)
+            student = await db.get(StudentCardModel, card_id)
             account = await db.get(AccountModel, owner)
 
             assert student is not None and student.name == "Ученик"

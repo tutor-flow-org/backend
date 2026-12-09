@@ -36,12 +36,12 @@ from tutorflow.modules.scheduling.presentation.http.availability_router import a
 from tutorflow.modules.scheduling.presentation.http.lesson_router import lessons_router
 from tutorflow.modules.scheduling.presentation.http.series_router import series_router
 from tutorflow.modules.scheduling.presentation.router import calendar_router
-from tutorflow.modules.students.presentation.http.adult_router import adult_access_router
-from tutorflow.modules.students.presentation.http.child_accounts_router import child_accounts_router
-from tutorflow.modules.students.presentation.http.responsibilities_router import (
+from tutorflow.modules.students.adult_router import adult_access_router
+from tutorflow.modules.students.child_router import child_accounts_router
+from tutorflow.modules.students.responsibility_router import (
     responsibilities_router,
 )
-from tutorflow.modules.students.presentation.http.router import students_router
+from tutorflow.modules.students.router import students_router
 
 
 PREFIX = "/api/v1"

@@ -22,13 +22,9 @@ from tests.students_testkit import (
 from tutorflow.main import create_app
 from tutorflow.modules.identity.models import AccountModel, AccountRoleModel, LoginSessionModel
 from tutorflow.modules.identity.repository import IdentityRepository
-from tutorflow.modules.students.infrastructure.persistence.models import (
-    Connection,
-    Invitation,
-    StudentCard,
-)
-from tutorflow.modules.students.infrastructure.persistence.repository import (
-    PostgresStudentsRepository,
+from tutorflow.modules.students.models import ConnectionModel, InvitationModel, StudentCardModel
+from tutorflow.modules.students.repository import (
+    StudentRepository,
 )
 
 
@@ -195,7 +191,7 @@ async def test_student_registration_profile_archive_and_delete_keep_accounts(
 
         async with AsyncSession(database) as db:
             assert await db.get(AccountModel, UUID(identity["id"])) is not None
-            assert await db.get(StudentCard, UUID(item["id"])) is None
+            assert await db.get(StudentCardModel, UUID(item["id"])) is None
 
 
 @pytest.mark.br_008
@@ -229,7 +225,7 @@ async def test_one_invitation_registers_at_most_one_account_under_concurrency(
             )
             == 1
         )
-        assert await db.scalar(select(func.count()).select_from(Connection)) == 1
+        assert await db.scalar(select(func.count()).select_from(ConnectionModel)) == 1
         assert (
             await db.scalar(
                 select(func.count())
@@ -277,8 +273,8 @@ async def test_invitation_invalidated_during_hashing_creates_no_account(
 
                 async with AsyncSession(database) as db, db.begin():
                     await db.execute(
-                        update(Invitation)
-                        .where(Invitation.card_id == UUID(item["id"]))
+                        update(InvitationModel)
+                        .where(InvitationModel.card_id == UUID(item["id"]))
                         .values(
                             created_at=now - timedelta(days=1),
                             expires_at=now - timedelta(seconds=1),
@@ -312,7 +308,7 @@ async def test_invitation_invalidated_during_hashing_creates_no_account(
             )
             is None
         )
-        assert await db.scalar(select(func.count()).select_from(Connection)) == 0
+        assert await db.scalar(select(func.count()).select_from(ConnectionModel)) == 0
 
 
 @pytest.mark.br_009
@@ -356,7 +352,7 @@ async def test_existing_student_joins_teachers_and_concurrent_cards_do_not_dupli
                 )
                 == 1
             )
-            assert await db.scalar(select(func.count()).select_from(Connection)) == 2
+            assert await db.scalar(select(func.count()).select_from(ConnectionModel)) == 2
 
 
 @pytest.mark.br_008
@@ -521,7 +517,7 @@ async def test_failure_at_final_invitation_claim_rolls_back_account_and_session(
         return False
 
 
-    monkeypatch.setattr(PostgresStudentsRepository, "consume_invitation", reject_claim)
+    monkeypatch.setattr(StudentRepository, "consume_invitation", reject_claim)
 
     async with client_for(services) as student:
         challenge = await student_start(student, token, "student@example.com")
@@ -541,10 +537,10 @@ async def test_failure_at_final_invitation_claim_rolls_back_account_and_session(
             )
             is None
         )
-        assert await db.scalar(select(Connection.card_id)) is None
+        assert await db.scalar(select(ConnectionModel.card_id)) is None
         assert await db.scalar(select(func.count()).select_from(LoginSessionModel)) == 1
 
-        stored = await db.get(Invitation, UUID(item["id"]))
+        stored = await db.get(InvitationModel, UUID(item["id"]))
 
         assert stored is not None and stored.consumed_at is None
         assert stored.token_digest != token
@@ -610,7 +606,7 @@ async def test_code_expiring_after_account_insert_rolls_back_registration(
             )
             is None
         )
-        assert await db.scalar(select(Connection.card_id)) is None
+        assert await db.scalar(select(ConnectionModel.card_id)) is None
 
 
 @pytest.mark.br_008

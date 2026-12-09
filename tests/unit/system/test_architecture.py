@@ -18,7 +18,7 @@ class ArchitectureTest(unittest.TestCase):
             "from tutorflow.modules.identity.public import AccountId\n"
             "from .domain import Card\n"
         )
-        violations = list(architecture["violations"](source, Path("students/service.py")))
+        violations = list(architecture["violations"](source, Path("students/cards.py")))
 
         self.assertEqual(
             violations,
@@ -223,3 +223,24 @@ class ArchitectureTest(unittest.TestCase):
                 )
             )
         )
+
+    def test_student_subjects_cannot_reach_orm_from_service_or_http(self):
+        imports = (
+            "from .domain import StudentCard\n"
+            "from .contracts import StudentsTransaction\n"
+            "from .models import StudentCardModel\n"
+            "from .repository import StudentRepository\n"
+            "from .access import owned_card\n"
+            "from sqlalchemy import select\n"
+        )
+
+
+        def rejected(file):
+            return [
+                line for line, _ in architecture["violations"](imports, Path("students") / file)
+            ]
+
+
+        self.assertEqual(rejected("cards.py"), [3, 4, 6])
+        self.assertEqual(rejected("router.py"), [3, 4, 5, 6])
+        self.assertEqual(rejected("adult_repository.py"), [5])

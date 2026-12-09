@@ -4,8 +4,8 @@ import hashlib
 import hmac
 import secrets
 
-from tutorflow.modules.students.application.contracts import INVITATION_TOKEN_LENGTH
-from tutorflow.modules.students.domain.exceptions import StudentError
+from .contracts import INVITATION_TOKEN_LENGTH
+from .domain import StudentError
 
 
 INVITATION_MINIMUM_SECRET_BYTES = 32

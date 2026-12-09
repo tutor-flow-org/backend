@@ -22,8 +22,8 @@ from tutorflow.modules.scheduling.application.services.availability_collection i
 )
 from tutorflow.modules.scheduling.application.services.lesson_collection import LessonServices
 from tutorflow.modules.scheduling.application.services.series_collection import SeriesServices
-from tutorflow.modules.students.application.services.child_accounts import ChildAccountService
-from tutorflow.modules.students.application.services.collection import (
+from tutorflow.modules.students.children import ChildAccountService
+from tutorflow.modules.students.service import (
     AdultServices,
     StudentServices,
 )

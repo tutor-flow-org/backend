@@ -23,7 +23,7 @@ from tutorflow.modules.scheduling.domain.bookings import Booking, BookingState
 from tutorflow.modules.scheduling.domain.exceptions import LessonError
 from tutorflow.modules.scheduling.domain.lessons import Lesson, LessonConditions, LessonParticipant
 from tutorflow.modules.scheduling.domain.values import RevisionKind
-from tutorflow.modules.students.public import CardReference
+from tutorflow.modules.students import CardReference
 
 
 class BookingService:

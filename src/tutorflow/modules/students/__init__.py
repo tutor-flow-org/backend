@@ -47,3 +47,6 @@ class LessonCards(CardAccess, Protocol):
     async def find_profile(self, card_id: UUID, profile_id: UUID) -> TeachingProfile | None: ...
 
     async def recipient(self, card_id: UUID) -> ConfirmationRecipient: ...
+
+
+__all__ = ["CardReference", "CardAccess", "TeachingProfile", "ConfirmationRecipient", "LessonCards"]

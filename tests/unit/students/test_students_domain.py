@@ -7,9 +7,7 @@ from uuid import uuid4
 
 import pytest
 
-from tutorflow.modules.students.domain.entities import Invitation, StudentCard
-from tutorflow.modules.students.domain.exceptions import StudentError
-from tutorflow.modules.students.domain.values import Money
+from tutorflow.modules.students.domain import Invitation, Money, StudentCard, StudentError
 
 
 @pytest.mark.br_076
@@ -54,8 +52,8 @@ def test_invitation_rechecks_expiry_and_consumption():
 
 @pytest.mark.br_012
 def test_tokens_are_random_scoped_and_settings_are_validated(monkeypatch):
-    from tutorflow.modules.students.infrastructure.security.tokens import SecureInvitationTokens
-    from tutorflow.modules.students.infrastructure.settings import StudentSettings
+    from tutorflow.modules.students.security import SecureInvitationTokens
+    from tutorflow.modules.students.settings import StudentSettings
 
 
     tokens = SecureInvitationTokens(b"x" * 32)

@@ -2,7 +2,7 @@
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-from tutorflow.modules.students.domain.policies import AdultAccessPolicy, StudentPolicy
+from .domain import AdultAccessPolicy, StudentPolicy
 
 
 class StudentSettings(BaseSettings):

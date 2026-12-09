@@ -10,7 +10,7 @@ from tutorflow.modules.assignments.application.test_ports import TestsRepository
 from tutorflow.modules.assignments.domain.work import Work, WorkItem
 from tutorflow.modules.groups import LessonGroups
 from tutorflow.modules.scheduling.public import AssignmentLessons
-from tutorflow.modules.students.public import CardAccess
+from tutorflow.modules.students import CardAccess
 
 
 class WorkRepository(TestsRepository, Protocol):

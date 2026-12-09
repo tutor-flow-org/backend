@@ -36,6 +36,25 @@ FLAT_IMPORTS = {
 # Именованные подобласти не требуют лишних пакетов из одного файла.
 # Границы каждого дополнительного адаптера заданы явно.
 FLAT_SUBJECTS = {
+    "students": {
+        "contracts": {"domain", "contracts", "public"},
+        "access": {"domain", "contracts", "access"},
+        "cards": {"domain", "contracts", "access", "cards"},
+        "responsibilities": {"domain", "contracts", "access", "responsibilities"},
+        "invitations": {"domain", "contracts", "access", "responsibilities", "invitations"},
+        "adults": {"domain", "contracts", "access", "responsibilities", "invitations", "adults"},
+        "children": {"domain", "contracts", "access", "responsibilities", "children"},
+        "service": {"cards", "responsibilities", "invitations", "adults", "service"},
+        "repository": {"domain", "models", "contracts", "repository"},
+        "adult_repository": {"domain", "models", "contracts", "repository", "adult_repository"},
+        "security": {"domain", "contracts"},
+        "settings": {"domain"},
+        "schemas": {"domain", "contracts", "schemas"},
+        "router": {"domain", "contracts", "service", "schemas", "router"},
+        "adult_router": {"domain", "contracts", "service", "schemas"},
+        "child_router": {"children", "domain", "schemas"},
+        "responsibility_router": {"domain", "contracts", "service", "schemas"},
+    },
     "identity": {
         "accounts": {"domain", "public", "service", "registration"},
         "registration": {"domain", "public", "service"},
@@ -52,6 +71,7 @@ ADAPTER_IMPORTS = {
     "security": {"argon2", "email_validator", "pydantic", "pydantic_settings"},
     "delivery": {"aiosmtplib", "httpx", "structlog", "pydantic", "pydantic_settings"},
     "maintenance": {"sqlalchemy", "prometheus_client"},
+    "settings": {"pydantic", "pydantic_settings"},
 }
 
 
@@ -69,19 +89,27 @@ def flat_forbidden(parts, owner, layer, module_import, local_module):
     if module_import:
         return False
 
+    role = (
+        "router"
+        if layer.endswith("_router")
+        else "repository"
+        if layer.endswith("_repository")
+        else layer
+    )
+
     if parts[0] == "tutorflow":
-        if layer in {"models", "repository", "delivery", "maintenance"}:
+        if role in {"models", "repository", "delivery", "maintenance"}:
             return parts[:3] != ["tutorflow", "shared", "infrastructure"]
 
-        if layer in {"schemas", "router"}:
+        if role in {"schemas", "router"}:
             return parts[:3] != ["tutorflow", "shared", "presentation"]
 
         return True
 
-    if layer in ADAPTER_IMPORTS:
-        return parts[0] not in sys.stdlib_module_names and parts[0] not in ADAPTER_IMPORTS[layer]
+    if role in ADAPTER_IMPORTS:
+        return parts[0] not in sys.stdlib_module_names and parts[0] not in ADAPTER_IMPORTS[role]
 
-    if layer in {"schemas", "router"}:
+    if role in {"schemas", "router"}:
         return parts[0] not in sys.stdlib_module_names and parts[0] not in {
             "fastapi",
             "pydantic",

@@ -8,8 +8,9 @@ from fastapi import APIRouter, Depends, Request, Response
 from pydantic import BaseModel, ConfigDict, Field
 
 from tutorflow.modules.identity import Actor
-from tutorflow.modules.students.application.services.child_accounts import ChildAccountService
 from tutorflow.shared.presentation.http import RequestAccess, require_json
+
+from .children import ChildAccountService
 
 
 class ChildTransferInput(BaseModel):

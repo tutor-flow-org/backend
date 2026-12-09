@@ -30,8 +30,8 @@ from tutorflow.modules.identity.domain import IdentityError
 from tutorflow.modules.identity.router import identity_problem
 from tutorflow.modules.scheduling.domain.exceptions import LessonError
 from tutorflow.modules.scheduling.presentation.http.lesson_problems import lesson_problem
-from tutorflow.modules.students.domain.exceptions import StudentError
-from tutorflow.modules.students.presentation.http.problems import student_problem
+from tutorflow.modules.students.domain import StudentError
+from tutorflow.modules.students.router import student_problem
 from tutorflow.monitoring import monitoring_router
 from tutorflow.shared.infrastructure.logging import configure_logging
 from tutorflow.shared.infrastructure.metrics import process_metrics
@@ -59,6 +59,9 @@ def preserve_schema_names(schema: dict[str, Any]) -> None:
 
     for published in PUBLISHED_SCHEMA_NAMES:
         current = "tutorflow__" + published.removeprefix("app__")
+
+        if published.endswith("__responsibilities_router__AssignmentView"):
+            current = "tutorflow__modules__students__responsibility_router__AssignmentView"
 
         if current in components:
             if published in components:

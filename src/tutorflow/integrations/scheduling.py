@@ -28,12 +28,9 @@ from tutorflow.modules.scheduling.infrastructure.persistence.lesson_repository i
 from tutorflow.modules.scheduling.infrastructure.persistence.series_repository import (
     PostgresSeriesRepository,
 )
-from tutorflow.modules.students.domain.responsibilities import SCHEDULING_RESPONSIBILITY
-from tutorflow.modules.students.infrastructure.persistence.models import (
-    CardResponsibility,
-    Connection,
-)
-from tutorflow.modules.students.public import ConfirmationRecipient, TeachingProfile
+from tutorflow.modules.students import ConfirmationRecipient, TeachingProfile
+from tutorflow.modules.students.domain import SCHEDULING_RESPONSIBILITY
+from tutorflow.modules.students.models import CardResponsibilityModel, ConnectionModel
 
 
 class PostgresLessonCards(PostgresCardAccess):
@@ -49,14 +46,18 @@ class PostgresLessonCards(PostgresCardAccess):
     async def recipient(self, card_id: UUID) -> ConfirmationRecipient:
         rows = (
             await self.db.execute(
-                select(Connection.account_id, Connection.role, CardResponsibility.account_id)
-                .outerjoin(
-                    CardResponsibility,
-                    (CardResponsibility.card_id == Connection.card_id)
-                    & (CardResponsibility.account_id == Connection.account_id)
-                    & (CardResponsibility.category == SCHEDULING_RESPONSIBILITY),
+                select(
+                    ConnectionModel.account_id,
+                    ConnectionModel.role,
+                    CardResponsibilityModel.account_id,
                 )
-                .where(Connection.card_id == card_id)
+                .outerjoin(
+                    CardResponsibilityModel,
+                    (CardResponsibilityModel.card_id == ConnectionModel.card_id)
+                    & (CardResponsibilityModel.account_id == ConnectionModel.account_id)
+                    & (CardResponsibilityModel.category == SCHEDULING_RESPONSIBILITY),
+                )
+                .where(ConnectionModel.card_id == card_id)
             )
         ).all()
         responsible = next((row for row in rows if row[2] is not None), None)
