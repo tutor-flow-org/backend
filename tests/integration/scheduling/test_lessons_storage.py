@@ -64,13 +64,16 @@ async def test_lesson_migration_preserves_cards_blocks_and_existing_connection_s
                 )
             )
 
-        for values in [
-            dict(state="pending", amount=100),
-            dict(state="accepted", amount=100, deadline=now + timedelta(hours=1)),
-            dict(state="not_required", amount=-1),
-            dict(state="not_required", amount="NaN"),
+        for values, constraint in [
+            (dict(state="pending", amount=100), "ck_lesson_participant_response"),
+            (
+                dict(state="accepted", amount=100, deadline=now + timedelta(hours=1)),
+                "ck_lesson_participant_response",
+            ),
+            (dict(state="not_required", amount=-1), "ck_lesson_participant_price"),
+            (dict(state="not_required", amount="NaN"), "ck_lesson_participant_price"),
         ]:
-            with pytest.raises(IntegrityError):
+            with pytest.raises(IntegrityError, match=constraint):
                 async with AsyncSession(engine) as db, db.begin():
                     await db.execute(
                         insert(LessonParticipantRow).values(

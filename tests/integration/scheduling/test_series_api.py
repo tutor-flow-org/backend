@@ -104,6 +104,63 @@ async def test_warm_calendar_reads_do_not_serialize_on_calendar_write_lock(clien
     assert not calendar_locks
 
 
+@pytest.mark.br_040
+async def test_prepared_series_read_retries_when_version_changes(client, inbox, monkeypatch):
+    from asyncio import Event, create_task, wait_for
+
+    from tutorflow.modules.scheduling.infrastructure.persistence.series_repository import (
+        PostgresSeriesRepository,
+    )
+
+
+    headers = await teacher(client, inbox, "series-version@example.com")
+    student = await card(client, headers)
+    saved = await create_series(client, headers, series_body(student["id"]))
+    path = f"{BASE}/lesson-series/{saved['id']}"
+    existing = await calendar(client)
+    pause_start = datetime.fromisoformat(existing[-1]["starts_at"]) + timedelta(days=1)
+    entered, release = Event(), Event()
+    original = PostgresSeriesRepository.preparation_state
+
+
+    async def pause(self, series, start, end, limit):
+        if not entered.is_set():
+            assert series.version == 1
+            entered.set()
+            await release.wait()
+
+        return await original(self, series, start, end, limit)
+
+
+    with monkeypatch.context() as patch:
+        patch.setattr(PostgresSeriesRepository, "preparation_state", pause)
+
+        pending = create_task(client.get(path))
+
+        try:
+            await wait_for(entered.wait(), 10)
+
+            changed = await wait_for(
+                client.post(
+                    f"{path}/pauses",
+                    json={"expected_version": 1, "starts_at": pause_start.isoformat()},
+                    headers=headers,
+                ),
+                10,
+            )
+
+            assert changed.status_code == 200, changed.text
+        finally:
+            release.set()
+
+            observed = await wait_for(pending, 10)
+
+    assert observed.status_code == 200, observed.text
+    assert observed.json()["version"] == 2
+    assert observed.json()["pauses"] == changed.json()["pauses"]
+    assert [row["id"] for row in await calendar(client)] == [row["id"] for row in existing]
+
+
 @pytest.mark.br_037
 @pytest.mark.br_043
 async def test_existing_lesson_becomes_first_instance_without_duplicate(client, inbox):
@@ -322,7 +379,7 @@ async def test_series_consent_individual_decline_and_confirmed_pause_require_exp
         )
 
         assert paused.status_code == 200, paused.text
-        assert len(await calendar(client)) == 2
+        assert [row["id"] for row in await calendar(client)] == [events[0]["id"], events[2]["id"]]
 
         pause_id = paused.json()["pauses"][0]["id"]
         resumed = await client.post(
@@ -332,7 +389,7 @@ async def test_series_consent_individual_decline_and_confirmed_pause_require_exp
         )
 
         assert resumed.status_code == 200, resumed.text
-        assert len(await calendar(client)) == 3
+        assert [row["id"] for row in await calendar(client)] == [row["id"] for row in events]
 
 
 @pytest.mark.br_038
@@ -369,6 +426,11 @@ async def test_concurrent_creation_preparation_and_changes_are_serialized(client
     assert sorted(item.status_code for item in modifications) == [200, 409], [
         item.text for item in modifications
     ]
+
+    winner = next(item.json() for item in modifications if item.status_code == 200)
+
+    assert len(await calendar(client)) == winner["segments"][-1]["recurrence"]["count"]
+    assert (await client.get(f"{BASE}/lesson-series/{series_id}")).json()["version"] == 2
     assert len((await client.get(f"{BASE}/lesson-series/{series_id}/history")).json()["items"]) == 2
 
 
@@ -467,7 +529,13 @@ async def test_group_series_uses_snapshot_and_explicit_membership_refresh(client
             headers=headers,
         )
     ).status_code == 201
-    assert all(len(item["participants"]) == 1 for item in await calendar(client))
+
+    before = await calendar(client)
+
+    assert len(before) == 3
+    assert all(
+        [part["card_id"] for part in item["participants"]] == [first["id"]] for item in before
+    )
 
     refreshed = await client.patch(
         f"{BASE}/lesson-series/{saved['id']}",
@@ -476,14 +544,19 @@ async def test_group_series_uses_snapshot_and_explicit_membership_refresh(client
     )
 
     assert refreshed.status_code == 200, refreshed.text
-    assert all(
-        {part["name"] for part in item["participants"]} == {"Первый", "Второй"}
-        for item in await calendar(client)
-    )
-    assert all(
-        {part["price"]["amount"] for part in item["participants"]} == {"200.00", "300.00"}
-        for item in await calendar(client)
-    )
+
+    after = await calendar(client)
+
+    assert len(after) == 3
+
+    for item in after:
+        assert {
+            part["card_id"]: (part["name"], part["price"]["amount"])
+            for part in item["participants"]
+        } == {
+            first["id"]: ("Первый", "200.00"),
+            second["id"]: ("Второй", "300.00"),
+        }
 
 
 @pytest.mark.br_039

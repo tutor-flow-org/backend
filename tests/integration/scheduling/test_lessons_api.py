@@ -156,9 +156,11 @@ async def test_independent_group_replies_and_current_responsible_are_enforced(
 
         final = (await client.get(f"{BASE}/lessons/{saved['id']}")).json()
 
-        assert {part["confirmation"]["state"] for part in final["participants"]} == {
-            "accepted",
-            "declined",
+        assert {
+            part["card_id"]: part["confirmation"]["state"] for part in final["participants"]
+        } == {
+            first["id"]: "accepted",
+            second["id"]: "declined",
         }
         assert final["deleted"] is False and final["version"] == 1
 
@@ -347,7 +349,13 @@ async def test_concurrent_edits_and_logical_deletion_keep_ordered_history(client
 
     assert sorted(response.status_code for response in responses) == [200, 409]
 
+    winner = next(response.json() for response in responses if response.status_code == 200)
+
+    assert (await client.get(path)).json()["duration_minutes"] == winner["duration_minutes"]
+
     history = (await client.get(f"{path}/history")).json()
+
+    assert history["items"][-1]["lesson"]["duration_minutes"] == winner["duration_minutes"]
 
     assert [item["kind"] for item in history["items"]] == ["created", "updated"]
     assert [item["lesson"]["version"] for item in history["items"]] == [1, 2]
@@ -622,6 +630,12 @@ async def test_concurrent_overlaps_are_saved_but_second_writer_sees_warning(clie
     ]
     assert sorted(len(result.json()["warnings"]) for result in results) == [0, 1]
 
+    warned, unwarned = sorted(
+        (result.json() for result in results), key=lambda row: -len(row["warnings"])
+    )
+
+    assert warned["warnings"][0]["event_id"] == unwarned["id"]
+
 
 @pytest.mark.br_095
 @pytest.mark.br_097
@@ -668,15 +682,21 @@ async def test_group_change_during_snapshot_returns_conflict_without_consuming_r
 
         pending = create_task(client.post(f"{BASE}/lessons", json=body, headers=headers))
 
-        await wait_for(entered.wait(), 5)
+        try:
+            await wait_for(entered.wait(), 10)
 
-        added = await client.post(
-            path, json={"card_id": second["id"], "price": {"amount": "200"}}, headers=headers
-        )
+            added = await wait_for(
+                client.post(
+                    path,
+                    json={"card_id": second["id"], "price": {"amount": "200"}},
+                    headers=headers,
+                ),
+                10,
+            )
+        finally:
+            release.set()
 
-        release.set()
-
-        response = await wait_for(pending, 5)
+            response = await wait_for(pending, 10)
 
     assert added.status_code == 201
     assert response.status_code == 409, response.text
@@ -684,7 +704,10 @@ async def test_group_change_during_snapshot_returns_conflict_without_consuming_r
 
     saved = await create_lesson(client, headers, body)
 
-    assert len(saved["participants"]) == 2
+    assert {part["card_id"]: part["price"]["amount"] for part in saved["participants"]} == {
+        first["id"]: "100.00",
+        second["id"]: "200.00",
+    }
 
 
 @pytest.mark.br_030

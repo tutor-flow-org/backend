@@ -42,18 +42,18 @@ def test_cancelled_upload_keeps_worker_slot_until_validation_finishes(monkeypatc
     def slow_validation(*args):
         entered.set()
 
-        if not release.wait(5):
+        if not release.wait(15):
             raise RuntimeError("Тест не освободил поток")
 
         return "text/plain"
 
 
     async def run():
-        validator = validation.SafeFileValidator(max_concurrent=1, wait_timeout=0.01)
+        validator = validation.SafeFileValidator(max_concurrent=1, wait_timeout=0.5)
         first = asyncio.create_task(validator.validate("a.txt", "text/plain", b"a"))
 
         try:
-            assert await asyncio.to_thread(entered.wait, 2)
+            assert await asyncio.to_thread(entered.wait, 5)
 
             first.cancel()
 
@@ -64,11 +64,13 @@ def test_cancelled_upload_keeps_worker_slot_until_validation_finishes(monkeypatc
                 await validator.validate("b.txt", "text/plain", b"b")
 
             assert error.value.code == "assignment_busy"
-        finally:
             release.set()
 
-        assert await validator.validate("c.txt", "text/plain", b"c") == "text/plain"
-        await validator.aclose()
+            assert await validator.validate("c.txt", "text/plain", b"c") == "text/plain"
+        finally:
+            release.set()
+            await asyncio.gather(first, return_exceptions=True)
+            await validator.aclose()
 
 
     monkeypatch.setattr(validation, "validate_file", slow_validation)

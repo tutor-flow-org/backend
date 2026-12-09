@@ -260,13 +260,16 @@ async def test_bank_owner_role_and_csrf(client, inbox, services):
             ).status_code == 404
             assert (await stranger.delete(url, headers=stranger_headers)).status_code == 404
 
+        own_collection = await create_collection(stranger, stranger_headers, "Своя")
         rejected = await stranger.post(
             f"{BASE}/assignments",
-            json={"text": "own", "collection_ids": [collection_id]},
+            json={"text": "own", "collection_ids": [own_collection, collection_id]},
             headers=stranger_headers,
         )
 
         assert rejected.status_code == 404
+        assert rejected.json()["code"] == "assignment_collection_not_found"
+        assert (await stranger.get(f"{BASE}/assignments")).json()["items"] == []
         assert (
             await stranger.get(f"{BASE}/assignments", params={"collection_id": collection_id})
         ).status_code == 404
@@ -435,6 +438,10 @@ async def test_file_attachment_and_deletion_race(database):
 
     if isinstance(created, AssignmentError):
         assert created.code == "assignment_file_not_found" and deleted is None
+
+        async with AsyncSession(database) as db:
+            assert await db.get(FileRow, file.id) is None
+            assert (await db.scalars(select(AssignmentRow.id))).all() == []
     else:
         assert isinstance(created, AssignmentOverview)
         assert isinstance(deleted, AssignmentError) and deleted.code == "assignment_file_in_use"
@@ -478,7 +485,7 @@ async def test_migration_and_storage_owner_constraints(cluster):
             Actor(stranger, Role.TEACHER, None), "a.txt", "text/plain", b"file"
         )
 
-        with pytest.raises(IntegrityError):
+        with pytest.raises(IntegrityError, match="assignments_bank_files_file_id_teacher_id_fkey"):
             async with AsyncSession(database) as db, db.begin():
                 await db.execute(
                     insert(AssignmentFileRow).values(

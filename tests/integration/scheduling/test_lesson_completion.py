@@ -168,4 +168,14 @@ async def test_completion_failure_rolls_back_and_rejects_foreign_attendance(
         assert unchanged["outcome"] == "unrecorded" and unchanged["version"] == 1
         assert len((await owner.get(f"{path}/history")).json()["items"]) == 1
 
+        retry = await owner.post(f"{path}/completion", json=body, headers=headers)
+
+        assert retry.status_code == 200, retry.text
+        assert retry.json()["version"] == 2
+        assert retry.json()["outcome"] == "held"
+        assert [row["kind"] for row in (await owner.get(f"{path}/history")).json()["items"]] == [
+            "created",
+            "completed",
+        ]
+
     await check_schema(database)

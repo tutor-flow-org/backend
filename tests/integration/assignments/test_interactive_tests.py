@@ -386,6 +386,10 @@ async def test_test_attachment_and_file_delete_race(client, inbox):
         result = await client.get(f"{TESTS}/{created.json()['id']}/files/{file_id}")
 
         assert result.status_code == 200 and result.content == b"condition"
+        assert (await client.get(TESTS)).json()["items"] == [created.json()]
+    else:
+        assert (await client.get(TESTS)).json()["items"] == []
+        assert created.json()["code"] == "assignment_file_not_found"
 
 
 @pytest.mark.br_115

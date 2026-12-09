@@ -52,8 +52,10 @@ def test_cells_preserve_free_remainder_and_respect_breaks_without_doubling():
     busy = (BusyInterval(start, start + timedelta(hours=1), 10),)
     slots = available_slots(publication, start, start + timedelta(hours=4), now, busy, 100)
 
-    assert slots[0].starts_at == start + timedelta(minutes=70)
-    assert slots[-1].ends_at == start + timedelta(hours=4)
+    assert [(slot.starts_at, slot.ends_at) for slot in slots] == [
+        (start + timedelta(minutes=offset), start + timedelta(minutes=offset + 60))
+        for offset in range(70, 181, 10)
+    ]
 
     with pytest.raises(LessonError, match="availability_limit"):
         available_slots(publication, start, start + timedelta(hours=4), now, (), 1)
