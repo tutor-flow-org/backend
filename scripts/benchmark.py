@@ -282,9 +282,79 @@ async def postgres_benchmarks(repeats: int) -> list[dict[str, object]]:
                         await measure("calendar_same_teacher_10", concurrent)
 
 
+            async def assignments_case(iteration: int, count: int) -> None:
+                async with client_for(services) as client:
+                    headers = await teacher(
+                        client, inbox, f"benchmark-work-{iteration}-{count}@example.com"
+                    )
+                    cards = [await card(client, headers) for _ in range(count)]
+                    upload = await client.post(
+                        "/api/v1/assignment-files",
+                        headers={**headers, "content-type": "text/plain"},
+                        params={"filename": "task.txt"},
+                        content=b"work",
+                    )
+
+                    upload.raise_for_status()
+
+                    file_id = upload.json()["id"]
+                    collection_ids = []
+
+                    for index in range(min(count, 30)):
+                        response = await client.post(
+                            "/api/v1/assignment-collections",
+                            headers=headers,
+                            json={"title": f"Collection {index}"},
+                        )
+
+                        response.raise_for_status()
+                        collection_ids.append(response.json()["id"])
+
+
+                    async def bank() -> None:
+                        response = await client.post(
+                            "/api/v1/assignments",
+                            headers=headers,
+                            json={
+                                "text": "Материал",
+                                "file_ids": [file_id],
+                                "collection_ids": collection_ids,
+                            },
+                        )
+
+                        response.raise_for_status()
+
+                        if set(response.json()["collection_ids"]) != set(collection_ids):
+                            raise RuntimeError("assignment collection count")
+
+
+                    async def assign() -> None:
+                        response = await client.post(
+                            "/api/v1/works",
+                            headers=headers,
+                            json={
+                                "card_ids": [item["id"] for item in cards],
+                                "items": [
+                                    {"material": {"text": f"Task {index}", "file_ids": [file_id]}}
+                                    for index in range(5)
+                                ],
+                            },
+                        )
+
+                        response.raise_for_status()
+
+                        if len(response.json()["works"]) != count:
+                            raise RuntimeError("work recipient count")
+
+
+                    await measure(f"assignment_collections_{len(collection_ids)}", bank)
+                    await measure(f"assignment_recipients_{count}_items_5", assign)
+
+
             for iteration in range(repeats):
                 for count in (3, 30, 80):
                     await series_case(iteration, count)
+                    await assignments_case(iteration, count)
 
     return rows
 
