@@ -31,7 +31,7 @@ from tutorflow.modules.assignments.presentation.http.router import assignments_r
 from tutorflow.modules.assignments.presentation.http.test_router import tests_router
 from tutorflow.modules.assignments.presentation.http.work_router import work_router
 from tutorflow.modules.groups.router import groups_router
-from tutorflow.modules.identity.presentation.http.router import identity_router
+from tutorflow.modules.identity.router import identity_router
 from tutorflow.modules.scheduling.presentation.http.availability_router import availability_router
 from tutorflow.modules.scheduling.presentation.http.lesson_router import lessons_router
 from tutorflow.modules.scheduling.presentation.http.series_router import series_router

@@ -7,13 +7,11 @@ from uuid import UUID
 from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker
 
 from tutorflow.modules.groups.repository import GroupRepository
-from tutorflow.modules.identity.application.services.invited_accounts import InvitedAccountService
-from tutorflow.modules.identity.application.services.rate_limits import RateLimitService
-from tutorflow.modules.identity.application.services.registration import RegistrationService
-from tutorflow.modules.identity.domain.policies import AttemptLimit
-from tutorflow.modules.identity.infrastructure.persistence.repository import (
-    PostgresIdentityRepository,
-)
+from tutorflow.modules.identity.accounts import InvitedAccountService
+from tutorflow.modules.identity.domain import AttemptLimit
+from tutorflow.modules.identity.registration import RegistrationService
+from tutorflow.modules.identity.repository import IdentityRepository
+from tutorflow.modules.identity.service import RateLimitService
 from tutorflow.modules.students.application.ports import StudentsTransaction
 from tutorflow.modules.students.domain.policies import StudentPolicy
 from tutorflow.modules.students.infrastructure.persistence.adult_repository import (
@@ -34,7 +32,7 @@ class PostgresStudentsUnitOfWork:
         async with self.sessions.begin() as db:
             yield StudentsTransaction(
                 PostgresStudentsRepository(db),
-                InvitedAccountService(PostgresIdentityRepository(db), self.registration),
+                InvitedAccountService(IdentityRepository(db), self.registration),
                 PostgresAdultAccessRepository(db),
                 GroupRepository(db),
             )

@@ -8,8 +8,8 @@ from httpx import AsyncClient
 from sqlalchemy import insert, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from tutorflow.modules.identity.domain.values import Contact, ContactKind
-from tutorflow.modules.identity.infrastructure.persistence.models import Account, AccountRole
+from tutorflow.modules.identity.domain import Contact, ContactKind
+from tutorflow.modules.identity.models import AccountModel, AccountRoleModel
 
 
 PASSWORD = "a long teacher password"
@@ -80,7 +80,9 @@ async def seed_account(
             values | {"role": role},
         )
     else:
-        await db.execute(insert(Account).values(**values))
+        await db.execute(insert(AccountModel).values(**values))
         await db.execute(
-            insert(AccountRole).values(account_id=account_id, role=role, created_at=verified_at)
+            insert(AccountRoleModel).values(
+                account_id=account_id, role=role, created_at=verified_at
+            )
         )

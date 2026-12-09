@@ -15,14 +15,14 @@ from tests.identity_testkit import seed_account
 from tests.postgres_testkit import check_schema, migrate, migrated_schema, postgres_cluster
 from tutorflow.composition import build_services
 from tutorflow.main import create_app
-from tutorflow.modules.identity.domain.values import Contact
-from tutorflow.modules.identity.infrastructure.persistence.models import (
-    Account,
-    LoginSession,
-    RateWindow,
-    Registration,
+from tutorflow.modules.identity.domain import Contact
+from tutorflow.modules.identity.maintenance import IdentityRetention
+from tutorflow.modules.identity.models import (
+    AccountModel,
+    LoginSessionModel,
+    RateWindowModel,
+    RegistrationModel,
 )
-from tutorflow.modules.identity.infrastructure.persistence.retention import IdentityRetention
 from tutorflow.modules.scheduling.infrastructure.models import BlockRequest, CalendarBlock
 from tutorflow.modules.scheduling.infrastructure.repository import PostgresCalendarRepository
 from tutorflow.shared.infrastructure.metrics import MaintenanceMetrics
@@ -64,7 +64,7 @@ async def test_upgrade_preserves_data_and_enforces_workspace_ownership():
                     )
                     await db.execute(insert(CalendarBlock).values(**values))
                     await db.execute(
-                        insert(LoginSession).values(
+                        insert(LoginSessionModel).values(
                             token_digest="old-session",
                             account_id=owner_id,
                             expires_at=now + timedelta(days=1),
@@ -85,9 +85,9 @@ async def test_upgrade_preserves_data_and_enforces_workspace_ownership():
                 assert (await client.get("/ready")).status_code == 200
 
             async with Session(engine) as db:
-                account = await db.get(Account, owner_id)
+                account = await db.get(AccountModel, owner_id)
                 block = await db.get(CalendarBlock, block_id)
-                session = await db.get(LoginSession, "old-session")
+                session = await db.get(LoginSessionModel, "old-session")
 
                 assert account is not None and account.contact == "teacher@example.com"
                 assert block is not None and block.duration_minutes == 45
@@ -108,12 +108,12 @@ async def test_upgrade_preserves_data_and_enforces_workspace_ownership():
                             id=block_id, owner_id=owner_id, fingerprint="old"
                         )
                     )
-                    await db.execute(delete(Account).where(Account.id == owner_id))
+                    await db.execute(delete(AccountModel).where(AccountModel.id == owner_id))
 
             async with Session(engine) as db:
                 assert await db.get(CalendarBlock, block_id) is None
                 assert await db.get(BlockRequest, block_id) is None
-                assert await db.get(LoginSession, "old-session") is None
+                assert await db.get(LoginSessionModel, "old-session") is None
 
 
 async def test_purge_batches_expired_rows_and_preserves_live_records():
@@ -140,7 +140,7 @@ async def test_purge_batches_expired_rows_and_preserves_live_records():
                         ("live", now + timedelta(minutes=2)),
                     ):
                         await db.execute(
-                            insert(Registration).values(
+                            insert(RegistrationModel).values(
                                 id=uuid4(),
                                 contact_kind="email",
                                 contact=f"{name}@example.com",
@@ -151,12 +151,12 @@ async def test_purge_batches_expired_rows_and_preserves_live_records():
                             )
                         )
                         await db.execute(
-                            insert(LoginSession).values(
+                            insert(LoginSessionModel).values(
                                 token_digest=name, account_id=owner_id, expires_at=expiry
                             )
                         )
                         await db.execute(
-                            insert(RateWindow).values(key=name, reset_at=expiry, attempts=1)
+                            insert(RateWindowModel).values(key=name, reset_at=expiry, attempts=1)
                         )
                         await db.execute(
                             insert(BlockRequest).values(
@@ -179,11 +179,11 @@ async def test_purge_batches_expired_rows_and_preserves_live_records():
             assert await calendar.purge_expired_requests(now, limit=1) == 0
 
             async with Session(engine) as db:
-                assert (await db.scalars(select(Registration.contact))).all() == [
+                assert (await db.scalars(select(RegistrationModel.contact))).all() == [
                     "live@example.com"
                 ]
-                assert (await db.scalars(select(LoginSession.token_digest))).all() == ["live"]
-                assert (await db.scalars(select(RateWindow.key))).all() == ["live"]
+                assert (await db.scalars(select(LoginSessionModel.token_digest))).all() == ["live"]
+                assert (await db.scalars(select(RateWindowModel.key))).all() == ["live"]
                 assert (await db.scalars(select(BlockRequest.fingerprint))).all() == ["live"]
 
 
@@ -222,7 +222,7 @@ async def test_identity_constraints_upgrade_preserves_existing_records():
     async with postgres_cluster() as cluster, migrated_schema(cluster, "0003") as engine:
         async with Session(engine) as db, db.begin():
             await db.execute(
-                insert(Registration).values(
+                insert(RegistrationModel).values(
                     id=identifier,
                     contact_kind="email",
                     contact="existing@example.com",
@@ -237,7 +237,7 @@ async def test_identity_constraints_upgrade_preserves_existing_records():
         await check_schema(engine)
 
         async with Session(engine) as db:
-            registration = await db.get(Registration, ("email", "existing@example.com"))
+            registration = await db.get(RegistrationModel, ("email", "existing@example.com"))
 
             assert registration is not None
             assert registration.id == identifier
@@ -254,7 +254,7 @@ async def test_identity_constraints_upgrade_rejects_invalid_data_without_deletin
     async with postgres_cluster() as cluster, migrated_schema(cluster, "0003") as engine:
         async with Session(engine) as db, db.begin():
             await db.execute(
-                insert(Registration).values(
+                insert(RegistrationModel).values(
                     id=identifier,
                     contact_kind="email",
                     contact="invalid@example.com",
@@ -269,5 +269,5 @@ async def test_identity_constraints_upgrade_rejects_invalid_data_without_deletin
             await migrate(engine, "head")
 
         async with Session(engine) as db:
-            assert await db.scalar(select(Registration.id)) == identifier
+            assert await db.scalar(select(RegistrationModel.id)) == identifier
             assert await db.scalar(text("SELECT version_num FROM alembic_version")) == "0003"

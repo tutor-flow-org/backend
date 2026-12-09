@@ -1,28 +1,36 @@
-"""PostgreSQL-репозиторий и транзакции Identity."""
+"""PostgreSQL-запросы и фабрика транзакций Identity."""
 
+from collections.abc import AsyncIterator, Callable
+from contextlib import AbstractAsyncContextManager, asynccontextmanager
 from datetime import datetime, timedelta
 from uuid import UUID
 
 from sqlalchemy import case, delete, or_, select, update
 from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker
 from sqlalchemy.ext.asyncio import AsyncSession as DatabaseSession
 
-from tutorflow.modules.identity.application.ports import RegistrationDelivery
-from tutorflow.modules.identity.domain.entities import Account, Registration, Session
-from tutorflow.modules.identity.domain.values import Contact, ContactKind, Profile, Role
-from tutorflow.modules.identity.infrastructure.persistence.models import Account as AccountRow
-from tutorflow.modules.identity.infrastructure.persistence.models import (
-    AccountRole,
-    LoginSession,
-    RateWindow,
+from tutorflow.modules.identity.domain import (
+    Account,
+    Contact,
+    ContactKind,
+    Profile,
+    Registration,
+    RegistrationDelivery,
+    Role,
+    Session,
 )
-from tutorflow.modules.identity.infrastructure.persistence.models import (
-    Registration as RegistrationRow,
+from tutorflow.modules.identity.models import (
+    AccountModel,
+    AccountRoleModel,
+    LoginSessionModel,
+    RateWindowModel,
+    RegistrationModel,
 )
 from tutorflow.modules.identity.public import ChildManagement, PublicProfile
 
 
-def to_account(row: AccountRow | None) -> Account | None:
+def to_account(row: AccountModel | None) -> Account | None:
     if row is None:
         return None
 
@@ -38,7 +46,7 @@ def to_account(row: AccountRow | None) -> Account | None:
     )
 
 
-class PostgresIdentityRepository:
+class IdentityRepository:
     def __init__(self, db: DatabaseSession) -> None:
         self.db = db
 
@@ -52,8 +60,8 @@ class PostgresIdentityRepository:
             return []
 
         rows = await self.db.execute(
-            select(AccountRow.id, AccountRow.display_name, AccountRow.timezone).where(
-                AccountRow.id.in_(account_ids)
+            select(AccountModel.id, AccountModel.display_name, AccountModel.timezone).where(
+                AccountModel.id.in_(account_ids)
             )
         )
 
@@ -62,12 +70,12 @@ class PostgresIdentityRepository:
     async def find_public_profile_for_update(
         self, account_id: UUID, role: Role | None = None
     ) -> PublicProfile | None:
-        query = select(AccountRow.id, AccountRow.display_name, AccountRow.timezone).where(
-            AccountRow.id == account_id
+        query = select(AccountModel.id, AccountModel.display_name, AccountModel.timezone).where(
+            AccountModel.id == account_id
         )
 
         if role is not None:
-            query = query.where(AccountRow.role_assignments.any(AccountRole.role == role))
+            query = query.where(AccountModel.role_assignments.any(AccountRoleModel.role == role))
 
         row = (await self.db.execute(query.with_for_update())).one_or_none()
 
@@ -75,7 +83,7 @@ class PostgresIdentityRepository:
 
     async def find_account_for_update(self, account_id: UUID) -> Account | None:
         row = await self.db.scalar(
-            select(AccountRow).where(AccountRow.id == account_id).with_for_update()
+            select(AccountModel).where(AccountModel.id == account_id).with_for_update()
         )
 
         return to_account(row)
@@ -83,15 +91,15 @@ class PostgresIdentityRepository:
     async def find_account_by_contact(self, contact: Contact) -> Account | None:
         return to_account(
             await self.db.scalar(
-                select(AccountRow).where(
-                    AccountRow.contact_kind == contact.kind, AccountRow.contact == contact.value
+                select(AccountModel).where(
+                    AccountModel.contact_kind == contact.kind, AccountModel.contact == contact.value
                 )
             )
         )
 
     async def add_account(self, account: Account) -> bool:
         statement = (
-            insert(AccountRow)
+            insert(AccountModel)
             .values(
                 id=account.id,
                 contact_kind=account.contact.kind,
@@ -101,8 +109,10 @@ class PostgresIdentityRepository:
                 manager_id=account.manager_id,
                 pending_manager_id=account.pending_manager_id,
             )
-            .on_conflict_do_nothing(index_elements=[AccountRow.contact_kind, AccountRow.contact])
-            .returning(AccountRow.id)
+            .on_conflict_do_nothing(
+                index_elements=[AccountModel.contact_kind, AccountModel.contact]
+            )
+            .returning(AccountModel.id)
         )
 
         created = await self.db.scalar(statement) is not None
@@ -115,22 +125,24 @@ class PostgresIdentityRepository:
 
     async def add_role(self, account_id: UUID, role: Role, now: datetime) -> None:
         await self.db.execute(
-            insert(AccountRole)
+            insert(AccountRoleModel)
             .values(account_id=account_id, role=role, created_at=now)
-            .on_conflict_do_nothing(index_elements=[AccountRole.account_id, AccountRole.role])
+            .on_conflict_do_nothing(
+                index_elements=[AccountRoleModel.account_id, AccountRoleModel.role]
+            )
         )
 
     async def update_password_hash(self, account_id: UUID, digest: str) -> None:
         await self.db.execute(
-            update(AccountRow).where(AccountRow.id == account_id).values(password_hash=digest)
+            update(AccountModel).where(AccountModel.id == account_id).values(password_hash=digest)
         )
 
     async def find_child_management(self, child_id: UUID) -> ChildManagement | None:
         row = (
             await self.db.execute(
-                select(AccountRow.id, AccountRow.manager_id, AccountRow.pending_manager_id).where(
-                    AccountRow.id == child_id, AccountRow.contact_kind == ContactKind.CHILD
-                )
+                select(
+                    AccountModel.id, AccountModel.manager_id, AccountModel.pending_manager_id
+                ).where(AccountModel.id == child_id, AccountModel.contact_kind == ContactKind.CHILD)
             )
         ).one_or_none()
 
@@ -143,9 +155,9 @@ class PostgresIdentityRepository:
 
     async def list_managed_children(self, manager_id: UUID) -> list[ChildManagement]:
         rows = await self.db.execute(
-            select(AccountRow.id, AccountRow.pending_manager_id)
-            .where(AccountRow.manager_id == manager_id)
-            .order_by(AccountRow.id)
+            select(AccountModel.id, AccountModel.pending_manager_id)
+            .where(AccountModel.manager_id == manager_id)
+            .order_by(AccountModel.id)
         )
 
         return [ChildManagement(row.id, manager_id, row.pending_manager_id) for row in rows]
@@ -154,13 +166,15 @@ class PostgresIdentityRepository:
         self, child_id: UUID, manager_id: UUID | None, pending_manager_id: UUID | None
     ) -> None:
         await self.db.execute(
-            update(AccountRow)
-            .where(AccountRow.id == child_id)
+            update(AccountModel)
+            .where(AccountModel.id == child_id)
             .values(manager_id=manager_id, pending_manager_id=pending_manager_id)
         )
 
     async def remove_account_sessions(self, account_id: UUID) -> None:
-        await self.db.execute(delete(LoginSession).where(LoginSession.account_id == account_id))
+        await self.db.execute(
+            delete(LoginSessionModel).where(LoginSessionModel.account_id == account_id)
+        )
 
     async def save_registration(
         self,
@@ -180,21 +194,21 @@ class PostgresIdentityRepository:
             "delivery_due_at": registration.sent_at if delivery_enabled else None,
             "delivery_attempts": 0,
         }
-        may_replace = RegistrationRow.sent_at <= cooldown_before
+        may_replace = RegistrationModel.sent_at <= cooldown_before
         updates = {
-            name: case((may_replace, value), else_=getattr(RegistrationRow, name))
+            name: case((may_replace, value), else_=getattr(RegistrationModel, name))
             for name, value in values.items()
         }
         statement = (
-            insert(RegistrationRow)
+            insert(RegistrationModel)
             .values(
                 contact_kind=registration.contact.kind, contact=registration.contact.value, **values
             )
             .on_conflict_do_update(
-                index_elements=[RegistrationRow.contact_kind, RegistrationRow.contact],
+                index_elements=[RegistrationModel.contact_kind, RegistrationModel.contact],
                 set_=updates,
             )
-            .returning(RegistrationRow.id)
+            .returning(RegistrationModel.id)
         )
 
         return (await self.db.execute(statement)).scalar_one()
@@ -203,20 +217,20 @@ class PostgresIdentityRepository:
         self, challenge_id: UUID | None, now: datetime, retry_delay: timedelta, max_attempts: int
     ) -> RegistrationDelivery | None:
         query = (
-            select(RegistrationRow)
+            select(RegistrationModel)
             .where(
-                RegistrationRow.expires_at > now,
-                RegistrationRow.delivery_due_at <= now,
-                RegistrationRow.delivery_attempts < max_attempts,
-                RegistrationRow.remaining_attempts > 0,
+                RegistrationModel.expires_at > now,
+                RegistrationModel.delivery_due_at <= now,
+                RegistrationModel.delivery_attempts < max_attempts,
+                RegistrationModel.remaining_attempts > 0,
             )
-            .order_by(RegistrationRow.delivery_due_at, RegistrationRow.id)
+            .order_by(RegistrationModel.delivery_due_at, RegistrationModel.id)
             .limit(1)
             .with_for_update(skip_locked=True)
         )
 
         if challenge_id is not None:
-            query = query.where(RegistrationRow.id == challenge_id)
+            query = query.where(RegistrationModel.id == challenge_id)
 
         row = await self.db.scalar(query)
 
@@ -232,17 +246,19 @@ class PostgresIdentityRepository:
 
     async def mark_registration_delivered(self, delivery: RegistrationDelivery) -> None:
         await self.db.execute(
-            update(RegistrationRow)
+            update(RegistrationModel)
             .where(
-                RegistrationRow.id == delivery.challenge_id,
-                RegistrationRow.delivery_attempts == delivery.attempt,
+                RegistrationModel.id == delivery.challenge_id,
+                RegistrationModel.delivery_attempts == delivery.attempt,
             )
             .values(delivery_due_at=None)
         )
 
     async def find_registration_for_update(self, registration_id: UUID) -> Registration | None:
         row = await self.db.scalar(
-            select(RegistrationRow).where(RegistrationRow.id == registration_id).with_for_update()
+            select(RegistrationModel)
+            .where(RegistrationModel.id == registration_id)
+            .with_for_update()
         )
 
         if row is None:
@@ -261,37 +277,39 @@ class PostgresIdentityRepository:
 
     async def save_attempts(self, registration: Registration) -> None:
         await self.db.execute(
-            update(RegistrationRow)
-            .where(RegistrationRow.id == registration.id)
+            update(RegistrationModel)
+            .where(RegistrationModel.id == registration.id)
             .values(remaining_attempts=registration.remaining_attempts)
         )
 
     async def remove_registration(self, registration_id: UUID) -> None:
-        await self.db.execute(delete(RegistrationRow).where(RegistrationRow.id == registration_id))
+        await self.db.execute(
+            delete(RegistrationModel).where(RegistrationModel.id == registration_id)
+        )
 
     async def consume_rate_window(
         self, key: str, limit: int, now: datetime, reset_at: datetime
     ) -> bool:
-        expired = RateWindow.reset_at <= now
+        expired = RateWindowModel.reset_at <= now
         statement = (
-            insert(RateWindow)
+            insert(RateWindowModel)
             .values(key=key, attempts=1, reset_at=reset_at)
             .on_conflict_do_update(
-                index_elements=[RateWindow.key],
+                index_elements=[RateWindowModel.key],
                 set_={
-                    "attempts": case((expired, 1), else_=RateWindow.attempts + 1),
-                    "reset_at": case((expired, reset_at), else_=RateWindow.reset_at),
+                    "attempts": case((expired, 1), else_=RateWindowModel.attempts + 1),
+                    "reset_at": case((expired, reset_at), else_=RateWindowModel.reset_at),
                 },
-                where=or_(expired, RateWindow.attempts < limit),
+                where=or_(expired, RateWindowModel.attempts < limit),
             )
-            .returning(RateWindow.key)
+            .returning(RateWindowModel.key)
         )
 
         return await self.db.scalar(statement) is not None
 
     async def add_session(self, session: Session) -> None:
         self.db.add(
-            LoginSession(
+            LoginSessionModel(
                 token_digest=session.token_digest,
                 account_id=session.account_id,
                 expires_at=session.expires_at,
@@ -299,14 +317,16 @@ class PostgresIdentityRepository:
         )
 
     async def remove_session(self, digest: str) -> None:
-        await self.db.execute(delete(LoginSession).where(LoginSession.token_digest == digest))
+        await self.db.execute(
+            delete(LoginSessionModel).where(LoginSessionModel.token_digest == digest)
+        )
 
     async def find_account_by_session(self, digest: str, now: datetime) -> Account | None:
         return to_account(
             await self.db.scalar(
-                select(AccountRow)
-                .join(LoginSession, AccountRow.id == LoginSession.account_id)
-                .where(LoginSession.token_digest == digest, LoginSession.expires_at > now)
+                select(AccountModel)
+                .join(LoginSessionModel, AccountModel.id == LoginSessionModel.account_id)
+                .where(LoginSessionModel.token_digest == digest, LoginSessionModel.expires_at > now)
             )
         )
 
@@ -314,10 +334,25 @@ class PostgresIdentityRepository:
         self, account_id: UUID, changes: dict[str, str | None]
     ) -> Account | None:
         statement = (
-            update(AccountRow)
-            .where(AccountRow.id == account_id)
+            update(AccountModel)
+            .where(AccountModel.id == account_id)
             .values(**changes)
-            .returning(AccountRow)
+            .returning(AccountModel)
         )
 
         return to_account(await self.db.scalar(statement))
+
+
+def identity_transactions(
+    engine: AsyncEngine,
+) -> Callable[[], AbstractAsyncContextManager[IdentityRepository]]:
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+
+
+    @asynccontextmanager
+    async def transaction() -> AsyncIterator[IdentityRepository]:
+        async with sessions.begin() as db:
+            yield IdentityRepository(db)
+
+
+    return transaction

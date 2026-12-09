@@ -10,11 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from tests.identity_testkit import seed_account
 from tests.postgres_testkit import check_schema, migrate, migrated_schema
-from tutorflow.modules.identity.infrastructure.persistence.models import (
-    Account,
-    AccountRole,
-    LoginSession,
-)
+from tutorflow.modules.identity.models import AccountModel, AccountRoleModel, LoginSessionModel
 from tutorflow.modules.students.infrastructure.persistence.models import Connection, StudentCard
 
 
@@ -60,7 +56,7 @@ async def test_upgrade_preserves_accounts_profiles_sessions_and_both_connection_
                 dict(card=card_id, owner=owner, account=adult),
             )
             await db.execute(
-                insert(LoginSession).values(
+                insert(LoginSessionModel).values(
                     token_digest="preserved-session",
                     account_id=adult,
                     expires_at=now + timedelta(days=1),
@@ -71,7 +67,7 @@ async def test_upgrade_preserves_accounts_profiles_sessions_and_both_connection_
         await check_schema(engine)
 
         async with AsyncSession(engine) as db:
-            accounts = (await db.scalars(select(Account))).all()
+            accounts = (await db.scalars(select(AccountModel))).all()
             connections = (await db.scalars(select(Connection).order_by(Connection.slot))).all()
 
             assert {account.id for account in accounts} == {owner, child, adult}
@@ -92,7 +88,7 @@ async def test_upgrade_preserves_accounts_profiles_sessions_and_both_connection_
                 (adult, "adult", 1),
             ]
 
-            session = await db.get(LoginSession, "preserved-session")
+            session = await db.get(LoginSessionModel, "preserved-session")
 
             assert session is not None
             assert session.account_id == adult
@@ -103,7 +99,7 @@ async def test_upgrade_preserves_accounts_profiles_sessions_and_both_connection_
 
         async with AsyncSession(engine) as db, db.begin():
             await db.execute(
-                insert(AccountRole).values(account_id=adult, role="teacher", created_at=now)
+                insert(AccountRoleModel).values(account_id=adult, role="teacher", created_at=now)
             )
 
         with pytest.raises(ValueError, match="потеряет"):
@@ -113,7 +109,9 @@ async def test_upgrade_preserves_accounts_profiles_sessions_and_both_connection_
 
         async with AsyncSession(engine) as db:
             assert set(
-                await db.scalars(select(AccountRole.role).where(AccountRole.account_id == adult))
+                await db.scalars(
+                    select(AccountRoleModel.role).where(AccountRoleModel.account_id == adult)
+                )
             ) == {"adult", "teacher"}
             assert len((await db.scalars(select(Connection))).all()) == 2
 
@@ -137,7 +135,9 @@ async def test_database_rejects_self_student_and_two_participation_types(databas
 
             for role in ("student", "adult"):
                 await db.execute(
-                    insert(AccountRole).values(account_id=account_id, role=role, created_at=now)
+                    insert(AccountRoleModel).values(
+                        account_id=account_id, role=role, created_at=now
+                    )
                 )
 
         await db.execute(insert(StudentCard).values(id=card_id, teacher_id=owner, name="Ребёнок"))

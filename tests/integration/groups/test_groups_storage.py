@@ -11,7 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from tests.identity_testkit import seed_account
 from tests.postgres_testkit import check_schema, migrate, migrated_schema
 from tutorflow.modules.groups.models import GroupModel, MembershipModel
-from tutorflow.modules.identity.infrastructure.persistence.models import Account
+from tutorflow.modules.identity.models import AccountModel
 from tutorflow.modules.students.infrastructure.persistence.models import StudentCard
 
 
@@ -98,7 +98,7 @@ async def test_upgrade_preserves_existing_cards_and_orm_matches_schema(cluster):
 
         async with AsyncSession(engine) as db:
             student = await db.get(StudentCard, card_id)
-            account = await db.get(Account, owner)
+            account = await db.get(AccountModel, owner)
 
             assert student is not None and student.name == "Ученик"
             assert account is not None and account.password_hash == "hash"

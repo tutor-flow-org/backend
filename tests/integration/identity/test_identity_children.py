@@ -10,11 +10,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from tests.identity_testkit import seed_account
 from tests.postgres_testkit import check_schema, migrate, migrated_schema
-from tutorflow.modules.identity.application.contracts import ContactInput
-from tutorflow.modules.identity.application.services.invited_accounts import InvitedAccountService
-from tutorflow.modules.identity.domain.exceptions import IdentityError
-from tutorflow.modules.identity.domain.values import ContactKind, Role
-from tutorflow.modules.identity.infrastructure.persistence.models import Account
+from tutorflow.modules.identity.accounts import InvitedAccountService
+from tutorflow.modules.identity.domain import ContactInput, ContactKind, IdentityError, Role
+from tutorflow.modules.identity.models import AccountModel
 from tutorflow.modules.identity.public import ChildCredentials
 
 
@@ -43,7 +41,7 @@ async def test_child_credentials_and_manager_lifecycle(services, database):
         await seed_adult(db, first)
         await seed_adult(db, second)
 
-    async with registration.persistence.transaction() as repository:
+    async with registration.transaction() as repository:
         invited = InvitedAccountService(repository, registration)
         credentials = await invited.create_child(first)
 
@@ -70,7 +68,7 @@ async def test_child_credentials_and_manager_lifecycle(services, database):
     with pytest.raises(IdentityError, match="child_account_managed"):
         await services.identity.roles.activate_teacher(child_id)
 
-    async with registration.persistence.transaction() as repository:
+    async with registration.transaction() as repository:
         invited = InvitedAccountService(repository, registration)
 
         with pytest.raises(IdentityError, match="child_account_managed"):
@@ -93,7 +91,7 @@ async def test_child_credentials_and_manager_lifecycle(services, database):
 
     before_transfer = await auth.login(contact, reset.password, "test", None)
 
-    async with registration.persistence.transaction() as repository:
+    async with registration.transaction() as repository:
         invited = InvitedAccountService(repository, registration)
         children = await invited.list_managed_children(first)
 
@@ -119,7 +117,7 @@ async def test_child_credentials_and_manager_lifecycle(services, database):
 
     before_release = await auth.login(contact, transferred.password, "test", None)
 
-    async with registration.persistence.transaction() as repository:
+    async with registration.transaction() as repository:
         invited = InvitedAccountService(repository, registration)
 
         await invited.release_child(child_id, second)
@@ -164,7 +162,7 @@ async def test_only_one_concurrent_transfer_accept_succeeds(services, database):
         await seed_adult(db, first)
         await seed_adult(db, second)
 
-    async with registration.persistence.transaction() as repository:
+    async with registration.transaction() as repository:
         invited = InvitedAccountService(repository, registration)
         child = await invited.create_child(first)
 
@@ -172,7 +170,7 @@ async def test_only_one_concurrent_transfer_accept_succeeds(services, database):
 
 
     async def accept() -> ChildCredentials:
-        async with registration.persistence.transaction() as repository:
+        async with registration.transaction() as repository:
             invited = InvitedAccountService(repository, registration)
 
             return await invited.accept_child_transfer(child.account_id, second)
@@ -199,16 +197,16 @@ async def test_deleted_manager_leaves_child_independent(services, database):
         await seed_adult(db, manager)
         await seed_adult(db, target)
 
-    async with registration.persistence.transaction() as repository:
+    async with registration.transaction() as repository:
         invited = InvitedAccountService(repository, registration)
         child = await invited.create_child(manager)
 
         await invited.request_child_transfer(child.account_id, manager, target)
 
     async with AsyncSession(database) as db, db.begin():
-        await db.execute(delete(Account).where(Account.id == manager))
+        await db.execute(delete(AccountModel).where(AccountModel.id == manager))
 
-    async with registration.persistence.transaction() as repository:
+    async with registration.transaction() as repository:
         invited = InvitedAccountService(repository, registration)
         management = await invited.get_child_management(child.account_id)
 
@@ -236,7 +234,7 @@ async def test_child_login_migration_preserves_existing_account_and_refuses_loss
         await check_schema(database)
 
         async with AsyncSession(database) as db, db.begin():
-            account = await db.get(Account, manager)
+            account = await db.get(AccountModel, manager)
 
             assert account is not None and account.password_hash == "hash"
             assert account.manager_id is None and account.pending_manager_id is None
@@ -256,4 +254,4 @@ async def test_child_login_migration_preserves_existing_account_and_refuses_loss
         await check_schema(database)
 
         async with AsyncSession(database) as db:
-            assert len((await db.scalars(select(Account.id))).all()) == 2
+            assert len((await db.scalars(select(AccountModel.id))).all()) == 2

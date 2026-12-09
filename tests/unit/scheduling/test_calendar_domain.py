@@ -4,7 +4,7 @@ from datetime import datetime
 
 import pytest
 
-from tutorflow.modules.identity.domain.values import ProfileChange
+from tutorflow.modules.identity.domain import ProfileChange
 from tutorflow.modules.scheduling.domain.calendar import CalendarError, resolve_start
 
 

@@ -20,14 +20,8 @@ from tests.students_testkit import (
     teacher,
 )
 from tutorflow.main import create_app
-from tutorflow.modules.identity.infrastructure.persistence.models import (
-    Account,
-    AccountRole,
-    LoginSession,
-)
-from tutorflow.modules.identity.infrastructure.persistence.repository import (
-    PostgresIdentityRepository,
-)
+from tutorflow.modules.identity.models import AccountModel, AccountRoleModel, LoginSessionModel
+from tutorflow.modules.identity.repository import IdentityRepository
 from tutorflow.modules.students.infrastructure.persistence.models import (
     Connection,
     Invitation,
@@ -200,7 +194,7 @@ async def test_student_registration_profile_archive_and_delete_keep_accounts(
         assert (await student.get(f"{BASE}/me")).status_code == 200
 
         async with AsyncSession(database) as db:
-            assert await db.get(Account, UUID(identity["id"])) is not None
+            assert await db.get(AccountModel, UUID(identity["id"])) is not None
             assert await db.get(StudentCard, UUID(item["id"])) is None
 
 
@@ -230,8 +224,8 @@ async def test_one_invitation_registers_at_most_one_account_under_concurrency(
         assert (
             await db.scalar(
                 select(func.count())
-                .select_from(Account)
-                .where(Account.role_assignments.any(AccountRole.role == "student"))
+                .select_from(AccountModel)
+                .where(AccountModel.role_assignments.any(AccountRoleModel.role == "student"))
             )
             == 1
         )
@@ -239,9 +233,9 @@ async def test_one_invitation_registers_at_most_one_account_under_concurrency(
         assert (
             await db.scalar(
                 select(func.count())
-                .select_from(LoginSession)
-                .join(Account, LoginSession.account_id == Account.id)
-                .where(Account.role_assignments.any(AccountRole.role == "student"))
+                .select_from(LoginSessionModel)
+                .join(AccountModel, LoginSessionModel.account_id == AccountModel.id)
+                .where(AccountModel.role_assignments.any(AccountRoleModel.role == "student"))
             )
             == 1
         )
@@ -313,7 +307,9 @@ async def test_invitation_invalidated_during_hashing_creates_no_account(
 
     async with AsyncSession(database) as db:
         assert (
-            await db.scalar(select(Account.id).where(Account.contact == "student@example.com"))
+            await db.scalar(
+                select(AccountModel.id).where(AccountModel.contact == "student@example.com")
+            )
             is None
         )
         assert await db.scalar(select(func.count()).select_from(Connection)) == 0
@@ -355,8 +351,8 @@ async def test_existing_student_joins_teachers_and_concurrent_cards_do_not_dupli
             assert (
                 await db.scalar(
                     select(func.count())
-                    .select_from(Account)
-                    .where(Account.role_assignments.any(AccountRole.role == "student"))
+                    .select_from(AccountModel)
+                    .where(AccountModel.role_assignments.any(AccountRoleModel.role == "student"))
                 )
                 == 1
             )
@@ -411,8 +407,8 @@ async def test_student_challenge_cannot_create_teacher_or_allow_self_connection(
         assert (
             await db.scalar(
                 select(func.count())
-                .select_from(Account)
-                .where(Account.role_assignments.any(AccountRole.role == "teacher"))
+                .select_from(AccountModel)
+                .where(AccountModel.role_assignments.any(AccountRoleModel.role == "teacher"))
             )
             == 1
         )
@@ -507,17 +503,17 @@ async def test_failure_at_final_invitation_claim_rolls_back_account_and_session(
         assert (
             await repository.db.scalar(
                 select(func.count())
-                .select_from(Account)
-                .where(Account.role_assignments.any(AccountRole.role == "student"))
+                .select_from(AccountModel)
+                .where(AccountModel.role_assignments.any(AccountRoleModel.role == "student"))
             )
             == 1
         )
         assert (
             await repository.db.scalar(
                 select(func.count())
-                .select_from(LoginSession)
-                .join(Account, Account.id == LoginSession.account_id)
-                .where(Account.role_assignments.any(AccountRole.role == "student"))
+                .select_from(LoginSessionModel)
+                .join(AccountModel, AccountModel.id == LoginSessionModel.account_id)
+                .where(AccountModel.role_assignments.any(AccountRoleModel.role == "student"))
             )
             == 1
         )
@@ -539,14 +535,14 @@ async def test_failure_at_final_invitation_claim_rolls_back_account_and_session(
     async with AsyncSession(database) as db:
         assert (
             await db.scalar(
-                select(Account.id).where(
-                    Account.role_assignments.any(AccountRole.role == "student")
+                select(AccountModel.id).where(
+                    AccountModel.role_assignments.any(AccountRoleModel.role == "student")
                 )
             )
             is None
         )
         assert await db.scalar(select(Connection.card_id)) is None
-        assert await db.scalar(select(func.count()).select_from(LoginSession)) == 1
+        assert await db.scalar(select(func.count()).select_from(LoginSessionModel)) == 1
 
         stored = await db.get(Invitation, UUID(item["id"]))
 
@@ -582,7 +578,7 @@ async def test_code_expiring_after_account_insert_rolls_back_registration(
 
         code = inbox.messages[-1][2]
         registration = services.identity.registration
-        original = PostgresIdentityRepository.add_account
+        original = IdentityRepository.add_account
         future = datetime.now(UTC) + registration.policy.code_lifetime + timedelta(seconds=1)
 
 
@@ -594,7 +590,7 @@ async def test_code_expiring_after_account_insert_rolls_back_registration(
             return result
 
 
-        monkeypatch.setattr(PostgresIdentityRepository, "add_account", delayed)
+        monkeypatch.setattr(IdentityRepository, "add_account", delayed)
 
         if token is not None:
             response = await student_finish(registrant, token, challenge, code)
@@ -609,7 +605,10 @@ async def test_code_expiring_after_account_insert_rolls_back_registration(
 
     async with AsyncSession(database) as db:
         assert (
-            await db.scalar(select(Account.id).where(Account.contact == "new@example.com")) is None
+            await db.scalar(
+                select(AccountModel.id).where(AccountModel.contact == "new@example.com")
+            )
+            is None
         )
         assert await db.scalar(select(Connection.card_id)) is None
 

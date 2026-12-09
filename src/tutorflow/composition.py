@@ -12,16 +12,11 @@ from tutorflow.modules.assignments.application.services.assignments import Assig
 from tutorflow.modules.assignments.application.services.tests import TestService
 from tutorflow.modules.assignments.application.services.work import WorkService
 from tutorflow.modules.groups.service import GroupService
-from tutorflow.modules.identity.application.ports import CodeDelivery
-from tutorflow.modules.identity.domain.policies import IdentityPolicy
-from tutorflow.modules.identity.infrastructure.delivery.sender import (
-    ConfiguredDelivery,
-)
-from tutorflow.modules.identity.infrastructure.security.settings import PasswordHashingSettings
-from tutorflow.modules.identity.presentation.http.session import (
-    LOCAL_SESSION_COOKIE,
-    SECURE_SESSION_COOKIE,
-)
+from tutorflow.modules.identity.delivery import ConfiguredDelivery
+from tutorflow.modules.identity.domain import IdentityPolicy
+from tutorflow.modules.identity.router import LOCAL_SESSION_COOKIE, SECURE_SESSION_COOKIE
+from tutorflow.modules.identity.security import PasswordHashingSettings
+from tutorflow.modules.identity.service import CodeDelivery
 from tutorflow.modules.scheduling.application.calendar import Calendar
 from tutorflow.modules.scheduling.application.services.availability_collection import (
     AvailabilityServices,

@@ -153,3 +153,27 @@ class ArchitectureTest(unittest.TestCase):
             list(architecture["violations"](source, Path("groups/__init__.py"))),
             [(1, "tutorflow.modules.groups.repository.GroupRepository")],
         )
+
+    def test_identity_subjects_keep_io_outside_services(self):
+        imports = (
+            "from .domain import IdentityError\n"
+            "from .service import SessionService\n"
+            "from .models import AccountModel\n"
+            "from .security import ArgonPasswords\n"
+            "from .registration import RegistrationService\n"
+            "from sqlalchemy import select\n"
+            "import httpx\n"
+        )
+
+
+        def rejected(file):
+            return [
+                line for line, _ in architecture["violations"](imports, Path("identity") / file)
+            ]
+
+
+        self.assertEqual(rejected("registration.py"), [3, 4, 5, 6, 7])
+        self.assertEqual(rejected("accounts.py"), [3, 4, 6, 7])
+        self.assertEqual(rejected("delivery.py"), [3, 4, 5, 6])
+        self.assertEqual(rejected("maintenance.py"), [2, 4, 5, 7])
+        self.assertEqual(rejected("security.py"), [2, 3, 4, 5, 6, 7])

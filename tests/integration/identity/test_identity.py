@@ -20,15 +20,11 @@ from tests.identity_testkit import (
 )
 from tutorflow.composition import build_services
 from tutorflow.main import app, create_app
-from tutorflow.modules.identity.application.ports import DeliveryUnavailable
-from tutorflow.modules.identity.domain.entities import Account as DomainAccount
-from tutorflow.modules.identity.domain.values import Contact, ContactKind, Role
-from tutorflow.modules.identity.infrastructure.monitoring import RegistrationMetrics
-from tutorflow.modules.identity.infrastructure.persistence.models import (
-    Account,
-    LoginSession,
-    Registration,
-)
+from tutorflow.modules.identity.domain import Account as DomainAccount
+from tutorflow.modules.identity.domain import Contact, ContactKind, Role
+from tutorflow.modules.identity.maintenance import RegistrationMetrics
+from tutorflow.modules.identity.models import AccountModel, LoginSessionModel, RegistrationModel
+from tutorflow.modules.identity.service import DeliveryUnavailable
 
 
 pytestmark = pytest.mark.anyio
@@ -65,8 +61,8 @@ async def test_registration_and_login_keep_the_same_account(
     submitted_cookie = client.cookies[services.cookie_name]
 
     async with Session(database) as db:
-        account = await db.scalar(select(Account))
-        session = await db.scalar(select(LoginSession))
+        account = await db.scalar(select(AccountModel))
+        session = await db.scalar(select(LoginSessionModel))
 
         assert account and account.password_hash.startswith("$argon2id$")
         assert session and session.token_digest != submitted_cookie
@@ -96,7 +92,7 @@ async def test_registration_and_login_keep_the_same_account(
     assert len(inbox.messages) == 1
 
     async with Session(database) as db:
-        suppressed = await db.scalar(select(Registration))
+        suppressed = await db.scalar(select(RegistrationModel))
 
         assert suppressed and suppressed.delivery_due_at is None
         assert suppressed.remaining_attempts == services.identity.registration.policy.code_attempts
@@ -136,7 +132,7 @@ async def test_wrong_attempts_and_expired_codes_do_not_create_accounts(client, i
     async with Session(database) as db:
         async with db.begin():
             await db.execute(
-                update(Registration).values(
+                update(RegistrationModel).values(
                     sent_at=datetime.now(UTC) - timedelta(minutes=10),
                     expires_at=datetime.now(UTC) - timedelta(seconds=1),
                 )
@@ -145,7 +141,7 @@ async def test_wrong_attempts_and_expired_codes_do_not_create_accounts(client, i
     assert (await finish(client, second, inbox.messages[-1][2])).status_code == 400
 
     async with Session(database) as db:
-        assert await db.scalar(select(Account)) is None
+        assert await db.scalar(select(AccountModel)) is None
 
 
 @pytest.mark.br_001
@@ -278,9 +274,9 @@ async def test_registration_is_single_use_under_concurrency(client, inbox, datab
     )
 
     async with Session(database) as db:
-        assert len((await db.scalars(select(Account))).all()) == 1
-        assert len((await db.scalars(select(LoginSession))).all()) == 1
-        assert await db.scalar(select(Registration)) is None
+        assert len((await db.scalars(select(AccountModel))).all()) == 1
+        assert len((await db.scalars(select(LoginSessionModel))).all()) == 1
+        assert await db.scalar(select(RegistrationModel)) is None
 
 
 @pytest.mark.br_001
@@ -307,7 +303,7 @@ async def test_failed_delivery_can_be_retried(client, inbox, database, services,
     async with Session(database) as db:
         async with db.begin():
             await db.execute(
-                update(Registration).values(
+                update(RegistrationModel).values(
                     delivery_due_at=datetime.now(UTC) - timedelta(seconds=1)
                 )
             )
@@ -408,7 +404,7 @@ async def test_delivery_metrics_distinguish_final_success_from_exhaustion(
         async with Session(database) as db:
             async with db.begin():
                 await db.execute(
-                    update(Registration).values(
+                    update(RegistrationModel).values(
                         delivery_due_at=datetime.now(UTC) - timedelta(seconds=1)
                     )
                 )
@@ -475,7 +471,7 @@ async def test_cancelling_transaction_rolls_back_and_releases_connection(service
 
 
     async def write():
-        async with services.identity.registration.persistence.transaction() as repository:
+        async with services.identity.registration.transaction() as repository:
             assert await repository.add_account(account)
             entered.set()
             await hold.wait()
@@ -490,13 +486,13 @@ async def test_cancelling_transaction_rolls_back_and_releases_connection(service
         await task
 
     async with Session(database) as session:
-        assert await session.get(Account, identifier) is None
+        assert await session.get(AccountModel, identifier) is None
 
-    async with services.identity.registration.persistence.transaction() as repository:
+    async with services.identity.registration.transaction() as repository:
         assert await repository.add_account(account)
 
     async with Session(database) as session:
-        assert await session.get(Account, identifier) is not None
+        assert await session.get(AccountModel, identifier) is not None
 
 
 @pytest.mark.br_001
@@ -504,7 +500,7 @@ async def test_identity_storage_rejects_invalid_counters_and_contact_kinds(datab
     from sqlalchemy import insert
     from sqlalchemy.exc import IntegrityError
 
-    from tutorflow.modules.identity.infrastructure.persistence.models import RateWindow
+    from tutorflow.modules.identity.models import RateWindowModel
 
 
     now = datetime.now(UTC)
@@ -527,18 +523,20 @@ async def test_identity_storage_rejects_invalid_counters_and_contact_kinds(datab
     ):
         with pytest.raises(IntegrityError):
             async with Session(database) as db, db.begin():
-                await db.execute(insert(Registration).values(**(registration | changes)))
+                await db.execute(insert(RegistrationModel).values(**(registration | changes)))
 
     with pytest.raises(IntegrityError):
         async with Session(database) as db, db.begin():
-            await db.execute(insert(RateWindow).values(key="invalid", attempts=0, reset_at=now))
+            await db.execute(
+                insert(RateWindowModel).values(key="invalid", attempts=0, reset_at=now)
+            )
 
 
 @pytest.mark.br_001
 async def test_contact_variants_share_registration_and_login_account(
     client, services, inbox, database
 ):
-    from tutorflow.modules.identity.application.contracts import ContactInput
+    from tutorflow.modules.identity.domain import ContactInput
 
 
     registration = services.identity.registration
@@ -562,7 +560,7 @@ async def test_contact_variants_share_registration_and_login_account(
     assert str(signed_in.account.id) == created.json()["account"]["id"]
 
     async with Session(database) as db:
-        assert len((await db.scalars(select(Account))).all()) == 1
+        assert len((await db.scalars(select(AccountModel))).all()) == 1
 
     invalid = await client.post(
         "/api/v1/auth/registrations", json={"login_contact": {"type": "email", "value": "invalid"}}
@@ -578,7 +576,7 @@ async def test_login_upgrades_old_password_hash_parameters(client, inbox, databa
 
     from argon2 import PasswordHasher
 
-    from tutorflow.modules.identity.infrastructure.security.passwords import ArgonPasswords
+    from tutorflow.modules.identity.security import ArgonPasswords
 
 
     await register(client, EMAIL, inbox)
@@ -587,7 +585,7 @@ async def test_login_upgrades_old_password_hash_parameters(client, inbox, databa
     previous = await to_thread(old_hasher.hash, PASSWORD)
 
     async with Session(database) as db, db.begin():
-        await db.execute(update(Account).values(password_hash=previous))
+        await db.execute(update(AccountModel).values(password_hash=previous))
 
     responses = await gather(
         *(
@@ -599,7 +597,7 @@ async def test_login_upgrades_old_password_hash_parameters(client, inbox, databa
     assert [response.status_code for response in responses] == [200, 200]
 
     async with Session(database) as db:
-        current = await db.scalar(select(Account.password_hash))
+        current = await db.scalar(select(AccountModel.password_hash))
 
     assert current is not None and current != previous
     assert not ArgonPasswords().needs_rehash(current)
@@ -607,7 +605,7 @@ async def test_login_upgrades_old_password_hash_parameters(client, inbox, databa
 
 @pytest.mark.br_001
 async def test_registration_upsert_returns_the_stored_challenge_during_cooldown(services):
-    from tutorflow.modules.identity.domain.entities import Registration as DomainRegistration
+    from tutorflow.modules.identity.domain import Registration as DomainRegistration
 
 
     now = datetime.now(UTC)
@@ -615,12 +613,12 @@ async def test_registration_upsert_returns_the_stored_challenge_during_cooldown(
     first = DomainRegistration(uuid4(), contact, "first", now, now + timedelta(minutes=10), 5)
     second = DomainRegistration(uuid4(), contact, "second", now, now + timedelta(minutes=10), 5)
 
-    async with services.identity.registration.persistence.transaction() as repository:
+    async with services.identity.registration.transaction() as repository:
         actual = await repository.save_registration(first, now - timedelta(seconds=45))
 
     assert actual == first.id
 
-    async with services.identity.registration.persistence.transaction() as repository:
+    async with services.identity.registration.transaction() as repository:
         actual = await repository.save_registration(second, now - timedelta(seconds=45))
 
     assert actual == first.id
@@ -643,7 +641,7 @@ async def test_existing_accounts_consume_confirmation_attempts_without_sending_a
     assert len(inbox.messages) == 1
 
     async with Session(database) as db:
-        suppressed = await db.scalar(select(Registration))
+        suppressed = await db.scalar(select(RegistrationModel))
 
         assert suppressed is not None
         assert (

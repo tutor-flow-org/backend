@@ -8,12 +8,10 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from tests.identity_testkit import PASSWORD, finish, start
-from tutorflow.modules.identity.domain.exceptions import IdentityError
-from tutorflow.modules.identity.infrastructure.persistence.models import Account, LoginSession
-from tutorflow.modules.identity.infrastructure.persistence.repository import (
-    PostgresIdentityRepository,
-)
+from tutorflow.modules.identity.domain import IdentityError
+from tutorflow.modules.identity.models import AccountModel, LoginSessionModel
 from tutorflow.modules.identity.public import Role
+from tutorflow.modules.identity.repository import IdentityRepository
 
 
 pytestmark = pytest.mark.anyio
@@ -53,7 +51,7 @@ async def test_expiry_after_account_insert_rolls_back_teacher_and_session(
 ):
     challenge = await start(client, {"type": "email", "value": "new@example.com"})
     registration = services.identity.registration
-    original = PostgresIdentityRepository.add_account
+    original = IdentityRepository.add_account
     expired = datetime.now(UTC) + registration.policy.code_lifetime + timedelta(seconds=1)
 
 
@@ -65,15 +63,15 @@ async def test_expiry_after_account_insert_rolls_back_teacher_and_session(
         return created
 
 
-    monkeypatch.setattr(PostgresIdentityRepository, "add_account", delayed)
+    monkeypatch.setattr(IdentityRepository, "add_account", delayed)
 
     response = await finish(client, challenge, inbox.messages[-1][2])
 
     assert response.status_code == 400 and not client.cookies
 
     async with AsyncSession(database) as db:
-        assert await db.scalar(select(Account.id)) is None
-        assert await db.scalar(select(LoginSession.token_digest)) is None
+        assert await db.scalar(select(AccountModel.id)) is None
+        assert await db.scalar(select(LoginSessionModel.token_digest)) is None
 
 
 @pytest.mark.br_079

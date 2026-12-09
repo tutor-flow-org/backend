@@ -30,7 +30,7 @@ from tutorflow.modules.assignments.infrastructure.persistence.unit_of_work impor
 )
 from tutorflow.modules.assignments.infrastructure.settings import AssignmentSettings
 from tutorflow.modules.assignments.infrastructure.validation import SafeFileValidator, validate_file
-from tutorflow.modules.identity.infrastructure.persistence.models import Account
+from tutorflow.modules.identity.models import AccountModel
 from tutorflow.modules.identity.public import Actor, Role
 
 
@@ -463,7 +463,7 @@ async def test_migration_and_storage_owner_constraints(cluster):
         await check_schema(database)
 
         async with AsyncSession(database) as db:
-            account = await db.get(Account, owner)
+            account = await db.get(AccountModel, owner)
 
             assert account is not None and account.password_hash == "preserved"
 

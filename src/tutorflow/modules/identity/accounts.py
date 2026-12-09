@@ -1,13 +1,9 @@
-"""Участник общей транзакции регистрации и безопасное чтение профилей."""
+"""Детские аккаунты и участие в транзакции приглашения."""
 
 from secrets import token_urlsafe
 from uuid import UUID, uuid4
 
-from tutorflow.modules.identity.application.ports import IdentityRepository
-from tutorflow.modules.identity.application.services.registration import RegistrationService
-from tutorflow.modules.identity.domain.entities import Account
-from tutorflow.modules.identity.domain.exceptions import IdentityError
-from tutorflow.modules.identity.domain.values import Contact, ContactKind, Role
+from tutorflow.modules.identity.domain import Account, Contact, ContactKind, IdentityError, Role
 from tutorflow.modules.identity.public import (
     ChildCredentials,
     ChildManagement,
@@ -15,13 +11,15 @@ from tutorflow.modules.identity.public import (
     InvitedSession,
     PublicProfile,
 )
+from tutorflow.modules.identity.registration import RegistrationService
+from tutorflow.modules.identity.service import IdentityStore
 
 
 CHILD_PASSWORD_BYTES = 24
 
 
 class InvitedAccountService:
-    def __init__(self, repository: IdentityRepository, registration: RegistrationService) -> None:
+    def __init__(self, repository: IdentityStore, registration: RegistrationService) -> None:
         self.repository = repository
         self.registration = registration
 

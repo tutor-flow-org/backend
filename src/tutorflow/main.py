@@ -26,8 +26,8 @@ from tutorflow.modules.assignments.infrastructure.settings import AssignmentSett
 from tutorflow.modules.assignments.presentation.http.problems import assignment_problem
 from tutorflow.modules.groups.domain import GroupError
 from tutorflow.modules.groups.router import group_problem
-from tutorflow.modules.identity.domain.exceptions import IdentityError
-from tutorflow.modules.identity.presentation.http.session import identity_problem
+from tutorflow.modules.identity.domain import IdentityError
+from tutorflow.modules.identity.router import identity_problem
 from tutorflow.modules.scheduling.domain.exceptions import LessonError
 from tutorflow.modules.scheduling.presentation.http.lesson_problems import lesson_problem
 from tutorflow.modules.students.domain.exceptions import StudentError

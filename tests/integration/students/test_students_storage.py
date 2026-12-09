@@ -11,7 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from tests.identity_testkit import seed_account
 from tests.postgres_testkit import check_schema, migrate, migrated_schema
-from tutorflow.modules.identity.infrastructure.persistence.models import Registration
+from tutorflow.modules.identity.models import RegistrationModel
 from tutorflow.modules.students.infrastructure.persistence.models import (
     Connection,
     LearningProfile,
@@ -30,7 +30,7 @@ async def test_upgrade_keeps_existing_teacher_confirmation_scope(cluster):
     async with migrated_schema(cluster, "0004") as engine:
         async with AsyncSession(engine) as db, db.begin():
             await db.execute(
-                insert(Registration).values(
+                insert(RegistrationModel).values(
                     id=identifier,
                     contact_kind="email",
                     contact="pending@example.com",
@@ -45,7 +45,9 @@ async def test_upgrade_keeps_existing_teacher_confirmation_scope(cluster):
         await check_schema(engine)
 
         async with AsyncSession(engine) as db:
-            row = await db.scalar(select(Registration).where(Registration.id == identifier))
+            row = await db.scalar(
+                select(RegistrationModel).where(RegistrationModel.id == identifier)
+            )
 
             assert row is not None and row.role == "teacher" and row.invitation_id is None
             assert row.code_digest == "stored" and row.remaining_attempts == 5
@@ -104,7 +106,7 @@ async def test_database_protects_price_card_owner_and_connection_uniqueness(data
     with pytest.raises(IntegrityError):
         async with AsyncSession(database) as db, db.begin():
             await db.execute(
-                insert(Registration).values(
+                insert(RegistrationModel).values(
                     id=uuid4(),
                     contact_kind="email",
                     contact="invalid@example.com",

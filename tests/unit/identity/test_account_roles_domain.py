@@ -5,9 +5,7 @@ from uuid import uuid4
 
 import pytest
 
-from tutorflow.modules.identity.domain.entities import Account
-from tutorflow.modules.identity.domain.exceptions import IdentityError
-from tutorflow.modules.identity.domain.values import Contact, ContactKind, Role
+from tutorflow.modules.identity.domain import Account, Contact, ContactKind, IdentityError, Role
 
 
 @pytest.mark.br_075
