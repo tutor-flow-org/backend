@@ -17,12 +17,12 @@ from tutorflow.modules.identity.router import (
     IdentityHttpSession,
 )
 from tutorflow.modules.identity.service import AuthenticationService, ProfileService, RoleService
-from tutorflow.modules.scheduling.application.calendar import Calendar
-from tutorflow.modules.scheduling.application.services.availability_collection import (
+from tutorflow.modules.scheduling.application.availability_service import (
     AvailabilityServices,
 )
-from tutorflow.modules.scheduling.application.services.lesson_collection import LessonServices
-from tutorflow.modules.scheduling.application.services.series_collection import SeriesServices
+from tutorflow.modules.scheduling.application.calendar import Calendar
+from tutorflow.modules.scheduling.application.lesson_service import LessonServices
+from tutorflow.modules.scheduling.application.series_service import SeriesServices
 from tutorflow.modules.students.children import ChildAccountService
 from tutorflow.modules.students.service import (
     AdultServices,
