@@ -304,7 +304,7 @@ async def test_restored_series_occurrence_stays_exception(client, inbox):
 
 
 async def test_request_acceptance_audit_failure_rolls_back(client, inbox, services, monkeypatch):
-    from app.modules.scheduling.infrastructure.persistence.lesson_repository import (
+    from tutorflow.modules.scheduling.infrastructure.persistence.lesson_repository import (
         PostgresLessonsRepository,
     )
 

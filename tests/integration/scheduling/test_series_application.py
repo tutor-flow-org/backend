@@ -6,13 +6,13 @@ from uuid import UUID, uuid4
 
 import pytest
 
-from app.modules.identity.public import Actor, Role
-from app.modules.scheduling.application.lesson_contracts import LessonDraft, ParticipantDraft
-from app.modules.scheduling.application.series_contracts import SeriesCreate
-from app.modules.scheduling.domain.recurrence import Frequency, RecurrenceDraft
-from app.modules.scheduling.domain.series import SeriesPause
-from app.modules.scheduling.domain.values import LessonPrice
 from tests.students_testkit import card, teacher
+from tutorflow.modules.identity.public import Actor, Role
+from tutorflow.modules.scheduling.application.lesson_contracts import LessonDraft, ParticipantDraft
+from tutorflow.modules.scheduling.application.series_contracts import SeriesCreate
+from tutorflow.modules.scheduling.domain.recurrence import Frequency, RecurrenceDraft
+from tutorflow.modules.scheduling.domain.series import SeriesPause
+from tutorflow.modules.scheduling.domain.values import LessonPrice
 
 
 pytestmark = [

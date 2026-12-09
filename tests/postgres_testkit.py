@@ -14,7 +14,7 @@ from sqlalchemy.exc import OperationalError
 from sqlalchemy.ext.asyncio import AsyncEngine
 from sqlalchemy.schema import CreateSchema, DropSchema
 
-from app.shared.infrastructure.database import postgres_engine
+from tutorflow.shared.infrastructure.database import postgres_engine
 
 
 STARTUP_ATTEMPTS = 80

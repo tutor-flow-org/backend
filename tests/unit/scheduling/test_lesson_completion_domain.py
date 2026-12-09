@@ -7,10 +7,10 @@ from uuid import uuid4
 
 import pytest
 
-from app.modules.scheduling.domain.completion import Attendance, LessonOutcome
-from app.modules.scheduling.domain.exceptions import LessonError
-from app.modules.scheduling.domain.lessons import Lesson, LessonConditions, LessonParticipant
-from app.modules.scheduling.domain.values import LessonPrice
+from tutorflow.modules.scheduling.domain.completion import Attendance, LessonOutcome
+from tutorflow.modules.scheduling.domain.exceptions import LessonError
+from tutorflow.modules.scheduling.domain.lessons import Lesson, LessonConditions, LessonParticipant
+from tutorflow.modules.scheduling.domain.values import LessonPrice
 
 
 pytestmark = [pytest.mark.br_053, pytest.mark.br_054, pytest.mark.br_055, pytest.mark.br_061]

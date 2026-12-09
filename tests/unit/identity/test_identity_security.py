@@ -4,7 +4,7 @@ from uuid import uuid4
 
 import pytest
 
-from app.modules.identity.infrastructure.security.tokens import IdentitySecurity
+from tutorflow.modules.identity.infrastructure.security.tokens import IdentitySecurity
 
 
 pytestmark = pytest.mark.br_001
@@ -42,9 +42,9 @@ def test_cancelled_password_request_keeps_its_slot_until_worker_finishes(monkeyp
     from threading import Event
     from types import SimpleNamespace
 
-    from app.modules.identity.domain.exceptions import IdentityError
-    from app.modules.identity.infrastructure.security.passwords import ArgonPasswords
-    from app.modules.identity.infrastructure.security.settings import PasswordHashingSettings
+    from tutorflow.modules.identity.domain.exceptions import IdentityError
+    from tutorflow.modules.identity.infrastructure.security.passwords import ArgonPasswords
+    from tutorflow.modules.identity.infrastructure.security.settings import PasswordHashingSettings
 
 
     started = Event()

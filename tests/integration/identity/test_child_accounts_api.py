@@ -7,7 +7,6 @@ from httpx import AsyncClient
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.modules.identity.infrastructure.persistence.models import Account, LoginSession
 from tests.students_testkit import (
     adult_invitation,
     card,
@@ -19,6 +18,7 @@ from tests.students_testkit import (
     student_start,
     teacher,
 )
+from tutorflow.modules.identity.infrastructure.persistence.models import Account, LoginSession
 
 
 pytestmark = pytest.mark.anyio

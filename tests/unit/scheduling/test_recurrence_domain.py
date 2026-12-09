@@ -4,7 +4,7 @@ from datetime import UTC, date, datetime, time
 
 import pytest
 
-from app.modules.scheduling.domain.recurrence import Frequency, RecurrenceRule, WeeklySlot
+from tutorflow.modules.scheduling.domain.recurrence import Frequency, RecurrenceRule, WeeklySlot
 
 
 @pytest.mark.br_037
@@ -80,7 +80,7 @@ def test_dst_requires_resolution_and_never_silently_shifts_time():
 
 @pytest.mark.br_038
 def test_until_is_inclusive_and_expansion_budget_rejects_partial_results():
-    from app.modules.scheduling.domain.exceptions import LessonError
+    from tutorflow.modules.scheduling.domain.exceptions import LessonError
 
 
     rule = RecurrenceRule(

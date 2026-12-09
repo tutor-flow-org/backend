@@ -4,7 +4,7 @@ import asyncio
 
 from httpx import ASGITransport, AsyncClient
 
-from app.main import app
+from tutorflow.main import app
 
 
 def test_health_returns_service_status():

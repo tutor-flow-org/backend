@@ -7,8 +7,6 @@ import pytest
 from sqlalchemy import update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.composition import build_services
-from app.modules.assignments.infrastructure.persistence.work_models import WorkItemRow
 from tests.identity_testkit import IDENTITY_SECRET
 from tests.integration.assignments.test_assignments import upload
 from tests.integration.assignments.test_interactive_tests import create_test
@@ -24,6 +22,8 @@ from tests.students_testkit import (
     signup,
     teacher,
 )
+from tutorflow.composition import build_services
+from tutorflow.modules.assignments.infrastructure.persistence.work_models import WorkItemRow
 
 
 pytestmark = pytest.mark.anyio

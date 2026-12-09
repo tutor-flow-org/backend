@@ -6,10 +6,10 @@ import pytest
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy.ext.asyncio import AsyncEngine
 
-from app.composition import Services, build_services
-from app.main import create_app
 from tests.identity_testkit import IDENTITY_SECRET, Inbox
 from tests.postgres_testkit import migrated_schema, postgres_cluster
+from tutorflow.composition import Services, build_services
+from tutorflow.main import create_app
 
 
 @pytest.fixture(scope="session")

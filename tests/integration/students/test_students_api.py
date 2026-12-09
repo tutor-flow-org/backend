@@ -9,19 +9,6 @@ from httpx import ASGITransport, AsyncClient
 from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.main import create_app
-from app.modules.identity.infrastructure.persistence.models import (
-    Account,
-    AccountRole,
-    LoginSession,
-)
-from app.modules.identity.infrastructure.persistence.repository import PostgresIdentityRepository
-from app.modules.students.infrastructure.persistence.models import (
-    Connection,
-    Invitation,
-    StudentCard,
-)
-from app.modules.students.infrastructure.persistence.repository import PostgresStudentsRepository
 from tests.identity_testkit import PASSWORD
 from tests.students_testkit import (
     card,
@@ -31,6 +18,23 @@ from tests.students_testkit import (
     student_finish,
     student_start,
     teacher,
+)
+from tutorflow.main import create_app
+from tutorflow.modules.identity.infrastructure.persistence.models import (
+    Account,
+    AccountRole,
+    LoginSession,
+)
+from tutorflow.modules.identity.infrastructure.persistence.repository import (
+    PostgresIdentityRepository,
+)
+from tutorflow.modules.students.infrastructure.persistence.models import (
+    Connection,
+    Invitation,
+    StudentCard,
+)
+from tutorflow.modules.students.infrastructure.persistence.repository import (
+    PostgresStudentsRepository,
 )
 
 
@@ -653,8 +657,8 @@ async def test_student_login_reuses_account_and_scoped_code_cannot_move_to_anoth
 async def test_invitation_flow_works_with_one_database_connection(database, inbox):
     from sqlalchemy.ext.asyncio import create_async_engine
 
-    from app.composition import build_services
     from tests.identity_testkit import IDENTITY_SECRET
+    from tutorflow.composition import build_services
 
 
     engine = create_async_engine(database.url, pool_size=1, max_overflow=0, pool_timeout=1)

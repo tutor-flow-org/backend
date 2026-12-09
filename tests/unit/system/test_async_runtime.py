@@ -7,8 +7,8 @@ from types import SimpleNamespace
 
 from fastapi.routing import APIRoute
 
-from app.main import create_app
-from app.modules.identity.infrastructure.security.passwords import ArgonPasswords
+from tutorflow.main import create_app
+from tutorflow.modules.identity.infrastructure.security.passwords import ArgonPasswords
 
 
 def api_routes(router):

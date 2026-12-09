@@ -1,7 +1,7 @@
 """Проверки общего HTTP-контракта и ссылок OpenAPI."""
 
-from app.main import create_app
-from app.shared.presentation.problems import Problem
+from tutorflow.main import create_app
+from tutorflow.shared.presentation.problems import Problem
 
 
 def test_problem_schema_is_registered_once():

@@ -4,7 +4,7 @@ import argparse
 import json
 from pathlib import Path
 
-from app.main import app
+from tutorflow.main import app
 
 
 SNAPSHOT = Path(__file__).resolve().parents[1] / "openapi.json"

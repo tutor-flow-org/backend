@@ -464,7 +464,7 @@ async def test_series_creation_audit_failure_rolls_back_series_lessons_and_reque
 ):
     from sqlalchemy import text
 
-    from app.modules.scheduling.infrastructure.persistence.lesson_repository import (
+    from tutorflow.modules.scheduling.infrastructure.persistence.lesson_repository import (
         PostgresLessonsRepository,
     )
 
@@ -504,9 +504,9 @@ async def test_series_creation_audit_failure_rolls_back_series_lessons_and_reque
 
 @pytest.mark.br_038
 async def test_configured_budget_returns_error_instead_of_partial_calendar(database, inbox):
-    from app.composition import build_services
-    from app.modules.scheduling.domain.policies import LessonPolicy, SeriesPolicy
     from tests.identity_testkit import IDENTITY_SECRET
+    from tutorflow.composition import build_services
+    from tutorflow.modules.scheduling.domain.policies import LessonPolicy, SeriesPolicy
 
 
     controlled = await build_services(
@@ -554,8 +554,8 @@ async def test_configured_budget_returns_error_instead_of_partial_calendar(datab
 @pytest.mark.br_040
 @pytest.mark.br_041
 async def test_future_edits_and_series_deletion_preserve_started_lessons(database, inbox):
-    from app.composition import build_services
     from tests.identity_testkit import IDENTITY_SECRET
+    from tutorflow.composition import build_services
 
 
     clock = [datetime(2030, 1, 1, tzinfo=UTC)]
@@ -628,9 +628,9 @@ async def test_calendar_materializes_lesson_that_starts_before_requested_interva
 @pytest.mark.br_040
 @pytest.mark.br_043
 async def test_retired_revisions_do_not_consume_active_preparation_budget(database, inbox):
-    from app.composition import build_services
-    from app.modules.scheduling.domain.policies import SeriesPolicy
     from tests.identity_testkit import IDENTITY_SECRET
+    from tutorflow.composition import build_services
+    from tutorflow.modules.scheduling.domain.policies import SeriesPolicy
 
 
     controlled = await build_services(

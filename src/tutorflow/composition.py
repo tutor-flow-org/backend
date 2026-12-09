@@ -1,0 +1,140 @@
+"""Сборка сценариев из PostgreSQL-репозиториев и внешних адаптеров."""
+
+from collections.abc import Callable
+from dataclasses import dataclass
+from datetime import UTC, datetime
+
+from sqlalchemy.ext.asyncio import AsyncEngine
+
+from tutorflow.config import Settings
+from tutorflow.modules.assignments.application.services.assignments import AssignmentService
+from tutorflow.modules.assignments.application.services.tests import TestService
+from tutorflow.modules.assignments.application.services.work import WorkService
+from tutorflow.modules.groups.application.services.collection import GroupServices
+from tutorflow.modules.identity.application.ports import CodeDelivery
+from tutorflow.modules.identity.domain.policies import IdentityPolicy
+from tutorflow.modules.identity.infrastructure.delivery.sender import (
+    ConfiguredDelivery,
+)
+from tutorflow.modules.identity.infrastructure.security.settings import PasswordHashingSettings
+from tutorflow.modules.identity.presentation.http.session import (
+    LOCAL_SESSION_COOKIE,
+    SECURE_SESSION_COOKIE,
+)
+from tutorflow.modules.scheduling.application.calendar import Calendar
+from tutorflow.modules.scheduling.application.services.availability_collection import (
+    AvailabilityServices,
+)
+from tutorflow.modules.scheduling.application.services.lesson_collection import LessonServices
+from tutorflow.modules.scheduling.application.services.series_collection import SeriesServices
+from tutorflow.modules.scheduling.domain.availability_policy import AvailabilityPolicy
+from tutorflow.modules.scheduling.domain.policies import LessonPolicy, SeriesPolicy
+from tutorflow.modules.scheduling.infrastructure.repository import PostgresCalendarRepository
+from tutorflow.modules.students.application.services.child_accounts import ChildAccountService
+from tutorflow.modules.students.application.services.collection import (
+    AdultServices,
+    StudentServices,
+)
+from tutorflow.modules.students.domain.policies import AdultAccessPolicy, StudentPolicy
+from tutorflow.shared.infrastructure.database import postgres_engine
+from tutorflow.shared.infrastructure.metrics import Metrics, process_metrics
+from tutorflow.wiring.assignments import build_assignments
+from tutorflow.wiring.groups import build_groups
+from tutorflow.wiring.identity import IdentityServices, build_identity
+from tutorflow.wiring.scheduling import build_scheduling
+from tutorflow.wiring.students import build_students
+
+
+@dataclass(frozen=True)
+class Services:
+    identity: IdentityServices
+    calendar: Calendar
+    secure_cookie: bool
+    engine: AsyncEngine
+    metrics: Metrics
+    students: StudentServices
+    adults: AdultServices
+    children: ChildAccountService
+    groups: GroupServices
+    lessons: LessonServices
+    series: SeriesServices
+    availability: AvailabilityServices
+    assignments: AssignmentService
+    tests: TestService
+    works: WorkService
+
+    @property
+    def cookie_name(self) -> str:
+        return SECURE_SESSION_COOKIE if self.secure_cookie else LOCAL_SESSION_COOKIE
+
+
+def now_utc() -> datetime:
+    return datetime.now(UTC)
+
+
+async def build_services(
+    engine: AsyncEngine,
+    secret: bytes,
+    delivery: CodeDelivery,
+    *,
+    secure_cookie: bool,
+    metrics: Metrics | None = None,
+    identity_policy: IdentityPolicy | None = None,
+    password_hashing: PasswordHashingSettings | None = None,
+    student_policy: StudentPolicy | None = None,
+    adult_policy: AdultAccessPolicy | None = None,
+    lesson_policy: LessonPolicy | None = None,
+    series_policy: SeriesPolicy | None = None,
+    availability_policy: AvailabilityPolicy | None = None,
+    lesson_clock: Callable[[], datetime] | None = None,
+) -> Services:
+    metrics = metrics or Metrics()
+    identity, rate_limits = await build_identity(
+        engine, secret, delivery, metrics, identity_policy, password_hashing, now_utc
+    )
+    students, adults, children = build_students(
+        engine, secret, identity.registration, rate_limits, student_policy, adult_policy, now_utc
+    )
+    lessons, series, availability = build_scheduling(
+        engine, lesson_policy, series_policy, availability_policy, lesson_clock or now_utc
+    )
+    assignments, tests, works = build_assignments(engine, now_utc)
+
+    return Services(
+        identity=identity,
+        calendar=Calendar(PostgresCalendarRepository(engine)),
+        secure_cookie=secure_cookie,
+        engine=engine,
+        metrics=metrics,
+        students=students,
+        adults=adults,
+        children=children,
+        groups=build_groups(engine),
+        lessons=lessons,
+        series=series,
+        availability=availability,
+        assignments=assignments,
+        tests=tests,
+        works=works,
+    )
+
+
+async def services_from_environment() -> Services:
+    settings = Settings.model_validate({})
+
+    engine = postgres_engine(settings.database_url.get_secret_value())
+
+    try:
+        return await build_services(
+            engine,
+            settings.identity_secret.get_secret_value(),
+            ConfiguredDelivery(settings.delivery),
+            secure_cookie=settings.secure_cookie,
+            metrics=process_metrics(),
+            identity_policy=settings.policy,
+            password_hashing=settings.password_hashing,
+        )
+    except BaseException:
+        await engine.dispose()
+
+        raise

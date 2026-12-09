@@ -7,7 +7,7 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[1]
-APP = ROOT / "app"
+APP = ROOT / "src" / "tutorflow"
 MODULES = APP / "modules"
 SHARED = APP / "shared"
 BLOCKING_IMPORTS = {
@@ -40,7 +40,7 @@ def is_forbidden(name, owner, layer):
         return True
 
     parts = name.split(".")
-    module_import = parts[:2] == ["app", "modules"] and len(parts) >= 3
+    module_import = parts[:2] == ["tutorflow", "modules"] and len(parts) >= 3
     local_module = module_import and parts[2] == owner
     target = parts[3:4]
 
@@ -53,7 +53,7 @@ def is_forbidden(name, owner, layer):
         )
 
     if layer in ("application", "public"):
-        if parts[0] not in sys.stdlib_module_names and parts[0] != "app":
+        if parts[0] not in sys.stdlib_module_names and parts[0] != "tutorflow":
             return True
 
         allowed_layers = (["domain"], ["public"])
@@ -64,11 +64,15 @@ def is_forbidden(name, owner, layer):
         if local_module and target not in allowed_layers:
             return True
 
-        if parts[0] == "app" and not module_import:
+        if parts[0] == "tutorflow" and not module_import:
             return True
 
-    if layer in ("presentation", "infrastructure") and parts[0] == "app" and not module_import:
-        return parts[:3] != ["app", "shared", layer]
+    if (
+        layer in ("presentation", "infrastructure")
+        and parts[0] == "tutorflow"
+        and not module_import
+    ):
+        return parts[:3] != ["tutorflow", "shared", layer]
 
     if layer == "infrastructure" and local_module and target == ["presentation"]:
         return True
@@ -79,14 +83,14 @@ def is_forbidden(name, owner, layer):
 def violations(source, path, *, area="modules"):
     owner = path.parts[0]
     layer = path.parts[1].removesuffix(".py") if len(path.parts) > 1 else ""
-    package = ".".join(("app", area, *path.parts[:-1]))
+    package = ".".join(("tutorflow", area, *path.parts[:-1]))
 
     for node in ast.walk(ast.parse(source, filename=str(path))):
         for name in imports(node, package):
             if area == "shared":
                 parts = name.split(".")
 
-                if parts[0] == "app" and parts[:3] != ["app", "shared", owner]:
+                if parts[0] == "tutorflow" and parts[:3] != ["tutorflow", "shared", owner]:
                     yield node.lineno, name
             elif is_forbidden(name, owner, layer):
                 yield node.lineno, name

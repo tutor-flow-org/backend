@@ -8,14 +8,14 @@ import pytest
 from sqlalchemy import delete, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.modules.identity.application.contracts import ContactInput
-from app.modules.identity.application.services.invited_accounts import InvitedAccountService
-from app.modules.identity.domain.exceptions import IdentityError
-from app.modules.identity.domain.values import ContactKind, Role
-from app.modules.identity.infrastructure.persistence.models import Account
-from app.modules.identity.public import ChildCredentials
 from tests.identity_testkit import seed_account
 from tests.postgres_testkit import check_schema, migrate, migrated_schema
+from tutorflow.modules.identity.application.contracts import ContactInput
+from tutorflow.modules.identity.application.services.invited_accounts import InvitedAccountService
+from tutorflow.modules.identity.domain.exceptions import IdentityError
+from tutorflow.modules.identity.domain.values import ContactKind, Role
+from tutorflow.modules.identity.infrastructure.persistence.models import Account
+from tutorflow.modules.identity.public import ChildCredentials
 
 
 pytestmark = [pytest.mark.anyio, pytest.mark.br_019, pytest.mark.br_020]

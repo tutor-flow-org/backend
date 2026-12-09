@@ -6,10 +6,10 @@ from unittest.mock import AsyncMock, patch
 import pytest
 from pydantic import SecretStr
 
-from app.modules.identity.application.ports import DeliveryUnavailable
-from app.modules.identity.domain.values import Contact, ContactKind
-from app.modules.identity.infrastructure.delivery.sender import ConfiguredDelivery
-from app.modules.identity.infrastructure.delivery.settings import DeliverySettings
+from tutorflow.modules.identity.application.ports import DeliveryUnavailable
+from tutorflow.modules.identity.domain.values import Contact, ContactKind
+from tutorflow.modules.identity.infrastructure.delivery.sender import ConfiguredDelivery
+from tutorflow.modules.identity.infrastructure.delivery.settings import DeliverySettings
 
 
 @pytest.mark.anyio
@@ -20,7 +20,7 @@ async def test_smtp_requires_a_trusted_certificate():
     contact = Contact(ContactKind.EMAIL, "teacher@example.com")
 
     with patch(
-        "app.modules.identity.infrastructure.delivery.sender.aiosmtplib.send",
+        "tutorflow.modules.identity.infrastructure.delivery.sender.aiosmtplib.send",
         new_callable=AsyncMock,
     ) as smtp:
         smtp.side_effect = ssl.SSLCertVerificationError("certificate verify failed")
@@ -63,7 +63,7 @@ async def test_sms_provider_result_is_checked_asynchronously(monkeypatch, result
 
 
     monkeypatch.setattr(
-        "app.modules.identity.infrastructure.delivery.sender.httpx.AsyncClient", client
+        "tutorflow.modules.identity.infrastructure.delivery.sender.httpx.AsyncClient", client
     )
 
     delivery = ConfiguredDelivery(settings)
@@ -97,7 +97,7 @@ async def test_sms_timeout_becomes_a_retryable_delivery_failure(monkeypatch):
 
 
     monkeypatch.setattr(
-        "app.modules.identity.infrastructure.delivery.sender.httpx.AsyncClient", client
+        "tutorflow.modules.identity.infrastructure.delivery.sender.httpx.AsyncClient", client
     )
 
     settings = DeliverySettings(smsc_key=SecretStr("test-key"))
@@ -115,7 +115,7 @@ async def test_local_mailpit_can_use_the_isolated_compose_service():
     )
 
     with patch(
-        "app.modules.identity.infrastructure.delivery.sender.aiosmtplib.send",
+        "tutorflow.modules.identity.infrastructure.delivery.sender.aiosmtplib.send",
         new_callable=AsyncMock,
         return_value=({}, ""),
     ) as smtp:

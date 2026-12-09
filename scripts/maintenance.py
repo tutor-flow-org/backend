@@ -10,12 +10,12 @@ from uuid import uuid4
 
 import structlog
 
-from app.composition import Services, services_from_environment
-from app.config import MonitoringSettings
-from app.modules.identity.infrastructure.persistence.retention import IdentityRetention
-from app.modules.scheduling.infrastructure.repository import PostgresCalendarRepository
-from app.shared.infrastructure.logging import configure_logging
-from app.shared.infrastructure.metrics import MaintenanceMetrics
+from tutorflow.composition import Services, services_from_environment
+from tutorflow.config import MonitoringSettings
+from tutorflow.modules.identity.infrastructure.persistence.retention import IdentityRetention
+from tutorflow.modules.scheduling.infrastructure.repository import PostgresCalendarRepository
+from tutorflow.shared.infrastructure.logging import configure_logging
+from tutorflow.shared.infrastructure.metrics import MaintenanceMetrics
 
 
 class Maintenance:
