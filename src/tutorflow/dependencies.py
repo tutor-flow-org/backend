@@ -4,9 +4,9 @@ from fastapi import HTTPException, Request, Response
 from sqlalchemy.exc import ArgumentError
 
 from tutorflow.composition import Services, services_from_environment
-from tutorflow.modules.assignments.application.services.assignments import AssignmentService
-from tutorflow.modules.assignments.application.services.tests import TestService
-from tutorflow.modules.assignments.application.services.work import WorkService
+from tutorflow.modules.assignments.application.bank import AssignmentService
+from tutorflow.modules.assignments.application.tests import TestService
+from tutorflow.modules.assignments.application.work import WorkService
 from tutorflow.modules.groups.service import GroupService
 from tutorflow.modules.identity import Actor, InvitedSession, Principal, Role
 from tutorflow.modules.identity.registration import RegistrationService
@@ -16,12 +16,12 @@ from tutorflow.modules.identity.router import (
     IdentityHttpSession,
 )
 from tutorflow.modules.identity.service import AuthenticationService, ProfileService, RoleService
-from tutorflow.modules.scheduling.application.calendar import Calendar
-from tutorflow.modules.scheduling.application.services.availability_collection import (
+from tutorflow.modules.scheduling.application.availability_service import (
     AvailabilityServices,
 )
-from tutorflow.modules.scheduling.application.services.lesson_collection import LessonServices
-from tutorflow.modules.scheduling.application.services.series_collection import SeriesServices
+from tutorflow.modules.scheduling.application.calendar import Calendar
+from tutorflow.modules.scheduling.application.lesson_service import LessonServices
+from tutorflow.modules.scheduling.application.series_service import SeriesServices
 from tutorflow.modules.students.children import ChildAccountService
 from tutorflow.modules.students.service import (
     AdultServices,

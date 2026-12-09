@@ -3,14 +3,18 @@
 from dataclasses import replace
 from uuid import UUID, uuid4
 
-from tutorflow.modules.assignments.application.contracts import Download
-from tutorflow.modules.assignments.application.services.assignments import (
+from tutorflow.modules.assignments.application.bank import (
     owned_collection,
     require_page_size,
     require_teacher,
 )
-from tutorflow.modules.assignments.application.test_contracts import QuestionDraft, TestDraft
-from tutorflow.modules.assignments.application.test_ports import TestsRepository, TestsUnitOfWork
+from tutorflow.modules.assignments.application.contracts import Download
+from tutorflow.modules.assignments.application.test_contracts import (
+    QuestionDraft,
+    TestDraft,
+    TestsRepository,
+    TestsUnitOfWork,
+)
 from tutorflow.modules.assignments.domain.entities import Assignment
 from tutorflow.modules.assignments.domain.exceptions import AssignmentError
 from tutorflow.modules.assignments.domain.tests import (

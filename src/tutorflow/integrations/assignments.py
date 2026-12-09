@@ -8,7 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
 from tutorflow.integrations.cards import PostgresCardAccess
 from tutorflow.integrations.scheduling import PostgresLessonGroups
-from tutorflow.modules.assignments.application.work_ports import WorkTransaction
+from tutorflow.modules.assignments.application.work_contracts import WorkTransaction
 from tutorflow.modules.assignments.infrastructure.persistence.work_repository import (
     PostgresWorkRepository,
 )

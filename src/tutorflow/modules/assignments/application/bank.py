@@ -6,11 +6,9 @@ from uuid import UUID, uuid4
 from tutorflow.modules.assignments.application.contracts import (
     AssignmentDraft,
     AssignmentOverview,
-    Download,
-)
-from tutorflow.modules.assignments.application.ports import (
     AssignmentsRepository,
     AssignmentsUnitOfWork,
+    Download,
     FileValidator,
 )
 from tutorflow.modules.assignments.domain.entities import (

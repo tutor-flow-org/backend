@@ -13,9 +13,9 @@ from tutorflow.modules.groups import LessonGroup, LessonGroupMember
 from tutorflow.modules.groups.models import MembershipModel
 from tutorflow.modules.groups.repository import GroupRepository
 from tutorflow.modules.identity import Role
-from tutorflow.modules.scheduling.application.availability_ports import AvailabilityTransaction
-from tutorflow.modules.scheduling.application.lesson_ports import LessonTransaction
-from tutorflow.modules.scheduling.application.series_ports import SeriesTransaction
+from tutorflow.modules.scheduling.application.availability_contracts import AvailabilityTransaction
+from tutorflow.modules.scheduling.application.lesson_contracts import LessonTransaction
+from tutorflow.modules.scheduling.application.series_contracts import SeriesTransaction
 from tutorflow.modules.scheduling.infrastructure.persistence.availability_repository import (
     PostgresAvailabilityRepository,
 )

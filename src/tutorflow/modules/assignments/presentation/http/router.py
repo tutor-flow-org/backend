@@ -7,7 +7,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query, Request, Response
 
-from tutorflow.modules.assignments.application.services.assignments import AssignmentService
+from tutorflow.modules.assignments.application.bank import AssignmentService
 from tutorflow.modules.assignments.domain.exceptions import AssignmentError
 from tutorflow.modules.assignments.domain.values import (
     DEFAULT_PAGE_SIZE,

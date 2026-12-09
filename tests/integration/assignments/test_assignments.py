@@ -15,8 +15,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from tests.identity_testkit import seed_account
 from tests.postgres_testkit import check_schema, migrate, migrated_schema
 from tests.students_testkit import card, client_for, invitation, signup, teacher
+from tutorflow.modules.assignments.application.bank import AssignmentService
 from tutorflow.modules.assignments.application.contracts import AssignmentDraft, AssignmentOverview
-from tutorflow.modules.assignments.application.services.assignments import AssignmentService
 from tutorflow.modules.assignments.domain.exceptions import AssignmentError
 from tutorflow.modules.assignments.domain.policies import AssignmentPolicy
 from tutorflow.modules.assignments.domain.values import MaterialContent
