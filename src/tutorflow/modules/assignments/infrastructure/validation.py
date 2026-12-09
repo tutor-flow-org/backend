@@ -85,7 +85,12 @@ def matches_file_type(data: bytes, suffix: str) -> bool:
         except UnicodeDecodeError:
             return False
 
-        return all(char.isprintable() or char in "\r\n\t" for char in text)
+        if text.isprintable():
+            return True
+
+        stripped = text.replace("\r", "").replace("\n", "").replace("\t", "")
+
+        return not stripped or stripped.isprintable()
 
     return False
 

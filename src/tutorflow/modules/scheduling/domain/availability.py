@@ -1,7 +1,8 @@
 """Свободные интервалы, публикации записи и вычисление допустимых ячеек времени."""
 
+from bisect import bisect_left
 from dataclasses import dataclass, replace
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from enum import StrEnum
 from uuid import UUID
 
@@ -130,6 +131,31 @@ class AvailableSlot:
     price: LessonPrice
 
 
+class BusyIndex:
+    """Индекс пересечений с индивидуальными перерывами, без сдвига datetime."""
+
+    def __init__(self, busy: tuple[BusyInterval, ...], break_minutes: int) -> None:
+        self.origin = datetime(1970, 1, 1, tzinfo=UTC)
+        intervals = []
+
+        for item in busy:
+            gap = timedelta(minutes=max(item.break_minutes, break_minutes))
+
+            intervals.append((item.starts_at - self.origin - gap, item.ends_at - self.origin + gap))
+
+        self.starts: list[timedelta] = []
+        self.max_ends: list[timedelta] = []
+
+        for left, right in sorted(intervals):
+            self.starts.append(left)
+            self.max_ends.append(max(right, self.max_ends[-1]) if self.max_ends else right)
+
+    def conflicts(self, start: datetime, end: datetime) -> bool:
+        index = bisect_left(self.starts, end - self.origin) - 1
+
+        return index >= 0 and start - self.origin < self.max_ends[index]
+
+
 def available_slots(
     publication: AvailabilityPublication,
     start: datetime,
@@ -140,6 +166,7 @@ def available_slots(
 ) -> tuple[AvailableSlot, ...]:
     result: dict[datetime, AvailableSlot] = {}
     inspected = 0
+    busy_index: BusyIndex | None = None
     duration = timedelta(minutes=publication.duration_minutes)
     step = timedelta(minutes=publication.step_minutes)
 
@@ -168,12 +195,18 @@ def available_slots(
 
                 finish = candidate + duration
 
-                if candidate > now and not any(
-                    item.conflicts(candidate, finish, publication.break_minutes) for item in busy
-                ):
-                    result[candidate] = AvailableSlot(
-                        publication.id, publication.version, candidate, finish, publication.price
-                    )
+                if candidate > now:
+                    if busy_index is None:
+                        busy_index = BusyIndex(busy, publication.break_minutes)
+
+                    if not busy_index.conflicts(candidate, finish):
+                        result[candidate] = AvailableSlot(
+                            publication.id,
+                            publication.version,
+                            candidate,
+                            finish,
+                            publication.price,
+                        )
 
                 if stop - candidate < step:
                     break
