@@ -9,9 +9,9 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
 from tutorflow.integrations.cards import PostgresCardAccess
-from tutorflow.modules.groups.infrastructure.persistence.models import Membership
-from tutorflow.modules.groups.infrastructure.persistence.repository import PostgresGroupsRepository
+from tutorflow.modules.groups.models import MembershipModel
 from tutorflow.modules.groups.public import LessonGroup, LessonGroupMember
+from tutorflow.modules.groups.repository import GroupRepository
 from tutorflow.modules.identity.public import Role
 from tutorflow.modules.scheduling.application.availability_ports import AvailabilityTransaction
 from tutorflow.modules.scheduling.application.lesson_ports import LessonTransaction
@@ -71,7 +71,7 @@ class PostgresLessonCards(PostgresCardAccess):
 class PostgresLessonGroups:
     def __init__(self, db: AsyncSession) -> None:
         self.db = db
-        self.groups = PostgresGroupsRepository(db)
+        self.groups = GroupRepository(db)
 
     async def find(self, group_id: UUID, teacher_id: UUID, *, lock: bool) -> LessonGroup | None:
         group = await self.groups.find(group_id, teacher_id, lock=lock)
@@ -90,8 +90,8 @@ class PostgresLessonGroups:
             return {}
 
         rows = await self.db.execute(
-            select(Membership.card_id, Membership.amount).where(
-                Membership.group_id == group_id, Membership.card_id.in_(card_ids)
+            select(MembershipModel.card_id, MembershipModel.amount).where(
+                MembershipModel.group_id == group_id, MembershipModel.card_id.in_(card_ids)
             )
         )
 

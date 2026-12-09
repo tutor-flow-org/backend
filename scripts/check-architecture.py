@@ -20,6 +20,53 @@ BLOCKING_IMPORTS = {
 }
 
 
+# Компактный модуль: сервис использует собственный репозиторий, но не ORM.
+# Модели и репозиторий не зависят от HTTP и сервисов.
+FLAT_IMPORTS = {
+    "domain": {"domain"},
+    "public": {"domain", "public"},
+    "models": {"domain", "models"},
+    "repository": {"domain", "models", "repository", "public"},
+    "service": {"domain", "repository", "service", "public"},
+    "schemas": {"domain", "service", "schemas", "public"},
+    "router": {"domain", "service", "schemas", "router", "public"},
+}
+
+
+def flat_forbidden(parts, layer, module_import, local_module):
+    if layer == "domain":
+        return parts[0] not in sys.stdlib_module_names and not (
+            local_module and parts[3:4] == ["domain"]
+        )
+
+    if local_module:
+        return len(parts) < 4 or parts[3] not in FLAT_IMPORTS[layer]
+
+    if module_import:
+        return False
+
+    if parts[0] == "tutorflow":
+        if layer in {"models", "repository"}:
+            return parts[:3] != ["tutorflow", "shared", "infrastructure"]
+
+        if layer in {"schemas", "router"}:
+            return parts[:3] != ["tutorflow", "shared", "presentation"]
+
+        return True
+
+    if layer in {"service", "public"}:
+        return parts[0] not in sys.stdlib_module_names
+
+    if layer in {"models", "repository"}:
+        return parts[0] not in sys.stdlib_module_names and parts[0] != "sqlalchemy"
+
+    return parts[0] not in sys.stdlib_module_names and parts[0] not in {
+        "fastapi",
+        "pydantic",
+        "starlette",
+    }
+
+
 def imports(node, package):
     if isinstance(node, ast.Import):
         return [item.name for item in node.names]
@@ -35,7 +82,7 @@ def imports(node, package):
     return []
 
 
-def is_forbidden(name, owner, layer):
+def is_forbidden(name, owner, layer, *, flat=False):
     if any(name == blocked or name.startswith(f"{blocked}.") for blocked in BLOCKING_IMPORTS):
         return True
 
@@ -46,6 +93,9 @@ def is_forbidden(name, owner, layer):
 
     if module_import and not local_module and target != ["public"]:
         return True
+
+    if flat and layer in FLAT_IMPORTS:
+        return flat_forbidden(parts, layer, module_import, local_module)
 
     if layer == "domain":
         return parts[0] not in sys.stdlib_module_names and not (
@@ -92,7 +142,10 @@ def violations(source, path, *, area="modules"):
 
                 if parts[0] == "tutorflow" and parts[:3] != ["tutorflow", "shared", owner]:
                     yield node.lineno, name
-            elif is_forbidden(name, owner, layer):
+            elif path.name == "__init__.py":
+                if name.split(".")[0] not in sys.stdlib_module_names:
+                    yield node.lineno, name
+            elif is_forbidden(name, owner, layer, flat=len(path.parts) == 2):
                 yield node.lineno, name
 
 

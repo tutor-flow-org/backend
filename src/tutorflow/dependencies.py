@@ -7,7 +7,7 @@ from tutorflow.composition import Services, services_from_environment
 from tutorflow.modules.assignments.application.services.assignments import AssignmentService
 from tutorflow.modules.assignments.application.services.tests import TestService
 from tutorflow.modules.assignments.application.services.work import WorkService
-from tutorflow.modules.groups.application.services.collection import GroupServices
+from tutorflow.modules.groups.service import GroupService
 from tutorflow.modules.identity.application.services.authentication import AuthenticationService
 from tutorflow.modules.identity.application.services.profiles import ProfileService
 from tutorflow.modules.identity.application.services.registration import RegistrationService
@@ -141,7 +141,7 @@ async def child_services(request: Request) -> ChildAccountService:
     return (await resolve_services(request)).children
 
 
-async def group_services(request: Request) -> GroupServices:
+async def group_service(request: Request) -> GroupService:
     return (await resolve_services(request)).groups
 
 

@@ -22,7 +22,7 @@ class GroupsBase(DeclarativeBase):
     metadata = metadata
 
 
-class Group(GroupsBase):
+class GroupModel(GroupsBase):
     __tablename__ = "groups_groups"
     __table_args__ = (
         UniqueConstraint("id", "teacher_id", name="uq_group_owner"),
@@ -36,7 +36,7 @@ class Group(GroupsBase):
     archived: Mapped[bool] = mapped_column(Boolean, server_default="false")
 
 
-class Membership(GroupsBase):
+class MembershipModel(GroupsBase):
     __tablename__ = "groups_memberships"
     __table_args__ = (
         ForeignKeyConstraint(
