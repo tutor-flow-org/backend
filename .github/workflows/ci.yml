@@ -27,6 +27,15 @@ jobs:
       - run: uv sync --locked
       - run: uvx --from pre-commit==4.7.0 pre-commit run --all-files
       - run: scripts/check.sh
+      - name: Upload coverage
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: backend-coverage
+          include-hidden-files: true
+          path: .artifacts/coverage/backend.json
+          retention-days: 7
+          if-no-files-found: ignore
       - name: OpenAPI compatibility
         if: github.event_name == 'pull_request'
         env:

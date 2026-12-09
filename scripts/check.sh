@@ -14,5 +14,5 @@ uv run --locked python -m unittest discover -s scripts -p 'test_*.py'
 if [ "${1:-all}" = --quick ]; then
     uv run --locked pytest -q tests/unit/system/test_health.py tests/unit/system/test_architecture.py
 else
-    uv run --locked pytest -q
+    uv run --locked pytest -q --durations=12 --cov --cov-report=term:skip-covered --cov-report=json:.artifacts/coverage/backend.json
 fi

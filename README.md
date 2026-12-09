@@ -23,3 +23,5 @@ HTTP-схема — openapi.json. При согласованном измене
 - `tests/unit/<модуль>/` — доменные, прикладные и изолированные инфраструктурные проверки; `tests/integration/<модуль>/` — сценарии с PostgreSQL. `tests/unit/system/` и `tests/integration/system/` — общие гарантии.
 - Общие фикстуры и тестовый сервер остаются в `tests/`. Для адресного запуска используйте, например, `uv run --locked pytest tests/unit/scheduling`.
 - Схемы ошибок RFC 9457 используют общую ссылку в OpenAPI. CI проверяет обратную совместимость через oasdiff; локально: `python3 scripts/check-openapi-compat.py <предыдущая-схема.json>` (oasdiff v1.42.0 в PATH). Совместимость не означает, что допустимо удалять поля или менять права.
+
+Полная команда scripts/check.sh измеряет покрытие ветвей и длительность; отчёт `.artifacts/coverage/backend.json` сохраняется в CI. Быстрый запуск и адресные pytest остаются без инструмента покрытия.
