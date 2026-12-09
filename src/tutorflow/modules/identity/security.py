@@ -4,7 +4,6 @@ import hashlib
 import hmac
 import re
 import secrets
-from asyncio import Semaphore, Task, create_task, shield, to_thread, wait_for
 from collections.abc import Callable
 from functools import partial
 from typing import Annotated
@@ -15,6 +14,8 @@ from argon2.exceptions import InvalidHashError, VerificationError
 from email_validator import EmailNotValidError, validate_email
 from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+from tutorflow.runtime import BoundedWorker, WorkerBusy
 
 from .domain import (
     CONTACT_MAX_LENGTH,
@@ -49,8 +50,9 @@ class ArgonPasswords:
             memory_cost=self.settings.memory_kib,
             parallelism=self.settings.parallelism,
         )
-        self._slots = Semaphore(self.settings.max_concurrent)
-        self._jobs: set[Task[object]] = set()
+        self.worker = BoundedWorker(
+            self.settings.max_concurrent, self.settings.wait_timeout_seconds
+        )
 
     def needs_rehash(self, digest: str) -> bool:
         return self.hasher.check_needs_rehash(digest)
@@ -66,23 +68,12 @@ class ArgonPasswords:
 
     async def _run[T](self, operation: Callable[[], T]) -> T:
         try:
-            await wait_for(self._slots.acquire(), timeout=self.settings.wait_timeout_seconds)
-        except TimeoutError:
+            return await self.worker.run(operation)
+        except WorkerBusy:
             raise IdentityError("identity_busy") from None
 
-        job = create_task(to_thread(operation))
-
-        self._jobs.add(job)
-        job.add_done_callback(self._finished)
-
-        return await shield(job)
-
-    def _finished(self, job: Task[object]) -> None:
-        self._jobs.discard(job)
-        self._slots.release()
-
-        if not job.cancelled():
-            job.exception()
+    async def aclose(self) -> None:
+        await self.worker.aclose()
 
 
 SESSION_TOKEN_BYTES = 32

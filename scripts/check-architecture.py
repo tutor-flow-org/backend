@@ -98,6 +98,9 @@ def flat_forbidden(parts, owner, layer, module_import, local_module):
     )
 
     if parts[0] == "tutorflow":
+        if owner == "identity" and role == "security" and parts[:2] == ["tutorflow", "runtime"]:
+            return False
+
         if role in {"models", "repository", "delivery", "maintenance"}:
             return parts[:2] != ["tutorflow", "database"] and parts[:3] != [
                 "tutorflow",
@@ -187,7 +190,7 @@ def package_exports(source, owner):
             if node.level:
                 module = resolve_name("." * node.level + module, package)
 
-            if module in {f"{package}.domain", f"{package}.public"}:
+            if module == f"{package}.domain":
                 defined.update(
                     item.asname or item.name
                     for item in node.names
@@ -211,12 +214,8 @@ def is_forbidden(name, owner, layer, *, flat=False, exports=None):
     interface = (exports or {}).get(parts[2]) if module_import else None
     package_symbol = interface is not None and len(parts) == 4 and parts[3] in interface
 
-    if module_import and not local_module:
-        if interface is not None:
-            if not package_symbol:
-                return True
-        elif target != ["public"]:
-            return True
+    if module_import and not local_module and not package_symbol:
+        return True
 
     if package_symbol:
         parts = [*parts[:3], "public", parts[3]]
@@ -255,6 +254,9 @@ def is_forbidden(name, owner, layer, *, flat=False, exports=None):
     ):
         if layer == "presentation":
             return parts[:2] != ["tutorflow", "http"]
+
+        if owner == "assignments" and parts[:2] == ["tutorflow", "runtime"]:
+            return False
 
         return parts[:2] != ["tutorflow", "database"] and parts[:3] != [
             "tutorflow",
@@ -344,6 +346,9 @@ def main():
         if file.is_relative_to(MODULES):
             relative = file.relative_to(MODULES)
 
+            if len(relative.parts) == 2 and file.name == "public.py":
+                errors.append(f"{label}: публичный интерфейс объявляется в __init__.py")
+
             if (
                 len(relative.parts) == 2
                 and file.name != "__init__.py"
@@ -354,7 +359,7 @@ def main():
             for line, name in violations(source, relative, exports=exports):
                 errors.append(f"{label}:{line}: недопустимый импорт {name}")
 
-        if file.relative_to(APP).parts[0] in SHARED_AREAS:
+        if file.relative_to(APP).parts[0] in SHARED_AREAS or file == APP / "runtime.py":
             for line, name in violations(source, file.relative_to(APP), area="shared"):
                 errors.append(f"{label}:{line}: недопустимый импорт {name}")
 

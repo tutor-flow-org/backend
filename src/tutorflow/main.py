@@ -123,7 +123,7 @@ async def application_lifespan(application: FastAPI) -> AsyncGenerator[None]:
                 application.state.services = None
 
                 if services is not None:
-                    await services.engine.dispose()
+                    await services.aclose()
 
 
 def create_app(services: Services | None = None) -> FastAPI:

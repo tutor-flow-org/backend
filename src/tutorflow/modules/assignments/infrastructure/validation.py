@@ -1,11 +1,12 @@
 """Проверка разрешённых типов файлов перед помещением в закрытое хранилище."""
 
-import asyncio
+from functools import partial
 from io import BytesIO
 from pathlib import PurePath
 from zipfile import BadZipFile, ZipFile
 
 from tutorflow.modules.assignments.domain.exceptions import AssignmentError
+from tutorflow.runtime import BoundedWorker, WorkerBusy
 
 
 FILE_TYPES = {
@@ -112,30 +113,13 @@ def validate_file(filename: str, media_type: str, data: bytes) -> str:
 
 class SafeFileValidator:
     def __init__(self, max_concurrent: int = 4, wait_timeout: float = 2.0) -> None:
-        if max_concurrent <= 0 or wait_timeout <= 0:
-            raise ValueError("Недопустимый лимит проверки файлов")
-
-        self._slots = asyncio.Semaphore(max_concurrent)
-        self._wait_timeout = wait_timeout
-        self._jobs: set[asyncio.Task[str]] = set()
+        self.worker = BoundedWorker(max_concurrent, wait_timeout)
 
     async def validate(self, filename: str, media_type: str, data: bytes) -> str:
         try:
-            async with asyncio.timeout(self._wait_timeout):
-                await self._slots.acquire()
-        except TimeoutError:
+            return await self.worker.run(partial(validate_file, filename, media_type, data))
+        except WorkerBusy:
             raise AssignmentError("assignment_busy") from None
 
-        job = asyncio.create_task(asyncio.to_thread(validate_file, filename, media_type, data))
-
-        self._jobs.add(job)
-        job.add_done_callback(self._finished)
-
-        return await asyncio.shield(job)
-
-    def _finished(self, job: asyncio.Task[str]) -> None:
-        self._jobs.discard(job)
-        self._slots.release()
-
-        if not job.cancelled():
-            job.exception()
+    async def aclose(self) -> None:
+        await self.worker.aclose()

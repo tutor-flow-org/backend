@@ -14,7 +14,6 @@ from tutorflow.modules.identity.repository import identity_transactions
 from tutorflow.modules.identity.security import (
     ArgonPasswords,
     IdentitySecurity,
-    PasswordHashingSettings,
     ValidatedContacts,
 )
 from tutorflow.modules.identity.service import (
@@ -43,10 +42,9 @@ async def build_identity(
     delivery: CodeDelivery,
     metrics: Metrics,
     identity_policy: IdentityPolicy | None,
-    password_hashing: PasswordHashingSettings | None,
+    passwords: ArgonPasswords,
     now_utc: Callable[[], datetime],
 ) -> tuple[IdentityServices, RateLimitService]:
-    passwords = ArgonPasswords(password_hashing)
     dummy_hash = await passwords.hash(secrets.token_hex(32))
 
     policy = identity_policy or IdentityPolicy()
