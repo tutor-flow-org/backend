@@ -16,3 +16,10 @@ scripts/check.sh
 Для локального приложения запускай управляемый DEV из [agents](https://github.com/tutor-flow-org/agents), либо настрой PostgreSQL и Mailpit через [ops](https://github.com/tutor-flow-org/ops) и запусти из backend: `uv run --locked alembic upgrade head`, затем `uv run --locked uvicorn app.main:app`. Передай IDENTITY_DATABASE_URL, IDENTITY_SECRET и остальные настройки из локального окружения; реальные секреты не коммить.
 
 HTTP-схема — openapi.json. При согласованном изменении API обнови её командой `uv run --locked python -m scripts.openapi --write`, проверь diff и потребителей. /health — доступность процесса, /ready — готовность БД и схемы.
+
+### Карта кода
+
+- `app/wiring/` собирает сервисы отдельных областей; `app/composition.py` координирует их, не создавая отдельных транзакций для связанных действий.
+- `tests/unit/<модуль>/` — доменные, прикладные и изолированные инфраструктурные проверки; `tests/integration/<модуль>/` — сценарии с PostgreSQL. `tests/unit/system/` и `tests/integration/system/` — общие гарантии.
+- Общие фикстуры и тестовый сервер остаются в `tests/`. Для адресного запуска используйте, например, `uv run --locked pytest tests/unit/scheduling`.
+- Схемы ошибок RFC 9457 используют общую ссылку в OpenAPI. CI проверяет обратную совместимость через oasdiff; локально: `python3 scripts/check-openapi-compat.py <предыдущая-схема.json>` (oasdiff v1.42.0 в PATH). Совместимость не означает, что допустимо удалять поля или менять права.

@@ -10,6 +10,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.composition import build_services
 from app.modules.assignments.infrastructure.persistence.work_models import WorkItemRow
 from tests.identity_testkit import IDENTITY_SECRET
+from tests.integration.assignments.test_assignments import upload
+from tests.integration.assignments.test_interactive_tests import create_test
+from tests.integration.groups.test_groups_api import add_member, group
+from tests.integration.scheduling.test_lessons_api import create_lesson, lesson_body
 from tests.postgres_testkit import check_schema, migrate, migrated_schema
 from tests.students_testkit import (
     adult_invitation,
@@ -20,10 +24,6 @@ from tests.students_testkit import (
     signup,
     teacher,
 )
-from tests.test_assignments import upload
-from tests.test_groups_api import add_member, group
-from tests.test_interactive_tests import create_test
-from tests.test_lessons_api import create_lesson, lesson_body
 
 
 pytestmark = pytest.mark.anyio
