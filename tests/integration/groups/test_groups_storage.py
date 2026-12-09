@@ -10,7 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from tests.identity_testkit import seed_account
 from tests.postgres_testkit import check_schema, migrate, migrated_schema
-from tutorflow.modules.groups.infrastructure.persistence.models import Group, Membership
+from tutorflow.modules.groups.models import GroupModel, MembershipModel
 from tutorflow.modules.identity.infrastructure.persistence.models import Account
 from tutorflow.modules.students.infrastructure.persistence.models import StudentCard
 
@@ -36,13 +36,13 @@ async def test_database_rejects_cross_owner_duplicate_and_invalid_memberships(da
                 role="teacher",
             )
 
-        await db.execute(insert(Group).values(id=group_id, teacher_id=owner, name="Группа"))
+        await db.execute(insert(GroupModel).values(id=group_id, teacher_id=owner, name="Группа"))
         await db.execute(insert(StudentCard).values(id=card_id, teacher_id=owner, name="Свой"))
         await db.execute(
             insert(StudentCard).values(id=foreign_card, teacher_id=other, name="Чужой")
         )
         await db.execute(
-            insert(Membership).values(
+            insert(MembershipModel).values(
                 group_id=group_id, card_id=card_id, teacher_id=owner, amount=0
             )
         )
@@ -55,19 +55,19 @@ async def test_database_rejects_cross_owner_duplicate_and_invalid_memberships(da
         with pytest.raises(IntegrityError):
             async with AsyncSession(database) as db, db.begin():
                 await db.execute(
-                    insert(Membership).values(
+                    insert(MembershipModel).values(
                         group_id=group_id, card_id=target, teacher_id=teacher_id, amount=amount
                     )
                 )
 
     async with AsyncSession(database) as db, db.begin():
-        await db.execute(delete(Membership))
+        await db.execute(delete(MembershipModel))
 
     for amount in ("-1", "NaN"):
         with pytest.raises(IntegrityError):
             async with AsyncSession(database) as db, db.begin():
                 await db.execute(
-                    insert(Membership).values(
+                    insert(MembershipModel).values(
                         group_id=group_id, card_id=card_id, teacher_id=owner, amount=amount
                     )
                 )
@@ -102,7 +102,7 @@ async def test_upgrade_preserves_existing_cards_and_orm_matches_schema(cluster):
 
             assert student is not None and student.name == "Ученик"
             assert account is not None and account.password_hash == "hash"
-            assert await db.scalar(select(func.count()).select_from(Group)) == 0
+            assert await db.scalar(select(func.count()).select_from(GroupModel)) == 0
 
         await migrate(engine, "0010", downgrade=True)
         await migrate(engine, "head")

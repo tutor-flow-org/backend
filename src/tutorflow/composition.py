@@ -7,10 +7,11 @@ from datetime import UTC, datetime
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from tutorflow.config import Settings
+from tutorflow.integrations.groups import build_groups
 from tutorflow.modules.assignments.application.services.assignments import AssignmentService
 from tutorflow.modules.assignments.application.services.tests import TestService
 from tutorflow.modules.assignments.application.services.work import WorkService
-from tutorflow.modules.groups.application.services.collection import GroupServices
+from tutorflow.modules.groups.service import GroupService
 from tutorflow.modules.identity.application.ports import CodeDelivery
 from tutorflow.modules.identity.domain.policies import IdentityPolicy
 from tutorflow.modules.identity.infrastructure.delivery.sender import (
@@ -39,7 +40,6 @@ from tutorflow.modules.students.domain.policies import AdultAccessPolicy, Studen
 from tutorflow.shared.infrastructure.database import postgres_engine
 from tutorflow.shared.infrastructure.metrics import Metrics, process_metrics
 from tutorflow.wiring.assignments import build_assignments
-from tutorflow.wiring.groups import build_groups
 from tutorflow.wiring.identity import IdentityServices, build_identity
 from tutorflow.wiring.scheduling import build_scheduling
 from tutorflow.wiring.students import build_students
@@ -55,7 +55,7 @@ class Services:
     students: StudentServices
     adults: AdultServices
     children: ChildAccountService
-    groups: GroupServices
+    groups: GroupService
     lessons: LessonServices
     series: SeriesServices
     availability: AvailabilityServices

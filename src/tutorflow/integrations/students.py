@@ -6,7 +6,7 @@ from uuid import UUID
 
 from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker
 
-from tutorflow.modules.groups.infrastructure.persistence.repository import PostgresGroupsRepository
+from tutorflow.modules.groups.repository import GroupRepository
 from tutorflow.modules.identity.application.services.invited_accounts import InvitedAccountService
 from tutorflow.modules.identity.application.services.rate_limits import RateLimitService
 from tutorflow.modules.identity.application.services.registration import RegistrationService
@@ -36,7 +36,7 @@ class PostgresStudentsUnitOfWork:
                 PostgresStudentsRepository(db),
                 InvitedAccountService(PostgresIdentityRepository(db), self.registration),
                 PostgresAdultAccessRepository(db),
-                PostgresGroupsRepository(db),
+                GroupRepository(db),
             )
 
 

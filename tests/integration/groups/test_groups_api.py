@@ -13,7 +13,7 @@ from tests.students_testkit import (
     signup,
     teacher,
 )
-from tutorflow.modules.groups.infrastructure.persistence.repository import PostgresGroupsRepository
+from tutorflow.modules.groups.repository import GroupRepository
 
 
 pytestmark = pytest.mark.anyio
@@ -242,7 +242,7 @@ async def test_membership_cleanup_failure_rolls_back_card_archive(client, inbox,
 
     assert (await add_member(client, headers, item["id"], student["id"])).status_code == 201
 
-    original = PostgresGroupsRepository.remove_card
+    original = GroupRepository.remove_card
 
 
     async def fail(self, card_id):
@@ -252,7 +252,7 @@ async def test_membership_cleanup_failure_rolls_back_card_archive(client, inbox,
 
 
     with monkeypatch.context() as patch:
-        patch.setattr(PostgresGroupsRepository, "remove_card", fail)
+        patch.setattr(GroupRepository, "remove_card", fail)
 
         response = await client.post(
             f"{BASE}/students/cards/{student['id']}/archive", headers=headers

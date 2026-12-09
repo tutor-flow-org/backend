@@ -123,3 +123,33 @@ class ArchitectureTest(unittest.TestCase):
         )
 
         self.assertEqual(list(architecture["blocking_handlers"](source)), [(2, "items")])
+
+    def test_compact_module_has_explicit_dependency_directions(self):
+        imports = (
+            "from .domain import Group\n"
+            "from .repository import GroupRepository\n"
+            "from .models import GroupModel\n"
+            "from .router import groups_router\n"
+            "from tutorflow.modules.students.public import CardAccess\n"
+            "from tutorflow.modules.students.infrastructure import repository\n"
+            "from sqlalchemy import select\n"
+        )
+
+
+        def rejected(file):
+            return [line for line, _ in architecture["violations"](imports, Path("groups") / file)]
+
+
+        self.assertEqual(rejected("domain.py"), [2, 3, 4, 5, 6, 7])
+        self.assertEqual(rejected("service.py"), [3, 4, 6, 7])
+        self.assertEqual(rejected("repository.py"), [4, 6])
+        self.assertEqual(rejected("router.py"), [2, 3, 6, 7])
+        self.assertEqual(rejected("public.py"), [2, 3, 4, 6, 7])
+
+    def test_compact_package_cannot_reexport_private_dependencies(self):
+        source = "from .repository import GroupRepository\n"
+
+        self.assertEqual(
+            list(architecture["violations"](source, Path("groups/__init__.py"))),
+            [(1, "tutorflow.modules.groups.repository.GroupRepository")],
+        )

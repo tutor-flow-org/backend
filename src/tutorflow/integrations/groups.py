@@ -1,4 +1,4 @@
-"""Общая транзакция Groups с публичной проекцией карточек Students."""
+"""Сборка сервиса групп с общей PostgreSQL-транзакцией карточек."""
 
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
@@ -6,15 +6,18 @@ from contextlib import asynccontextmanager
 from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker
 
 from tutorflow.integrations.cards import PostgresCardAccess
-from tutorflow.modules.groups.application.ports import GroupTransaction
-from tutorflow.modules.groups.infrastructure.persistence.repository import PostgresGroupsRepository
+from tutorflow.modules.groups.repository import GroupRepository
+from tutorflow.modules.groups.service import GroupService, GroupTransaction
 
 
-class PostgresGroupsUnitOfWork:
-    def __init__(self, engine: AsyncEngine) -> None:
-        self.sessions = async_sessionmaker(engine, expire_on_commit=False)
+def build_groups(engine: AsyncEngine) -> GroupService:
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+
 
     @asynccontextmanager
-    async def transaction(self) -> AsyncIterator[GroupTransaction]:
-        async with self.sessions.begin() as db:
-            yield GroupTransaction(PostgresGroupsRepository(db), PostgresCardAccess(db))
+    async def transaction() -> AsyncIterator[GroupTransaction]:
+        async with sessions.begin() as db:
+            yield GroupTransaction(GroupRepository(db), PostgresCardAccess(db))
+
+
+    return GroupService(transaction)
