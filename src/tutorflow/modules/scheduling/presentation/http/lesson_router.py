@@ -7,6 +7,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, Query, Request
 from pydantic import AwareDatetime
 
+from tutorflow.http.request import RequestAccess, require_json
 from tutorflow.modules.identity import Actor
 from tutorflow.modules.scheduling.application.lesson_service import LessonServices
 from tutorflow.modules.scheduling.presentation.http.completion_router import completion_router
@@ -29,7 +30,6 @@ from tutorflow.modules.scheduling.presentation.http.lesson_schemas import (
     PreferencesView,
     RevisionView,
 )
-from tutorflow.shared.presentation.http import RequestAccess, require_json
 
 
 def lessons_router(

@@ -6,8 +6,8 @@ from uuid import UUID
 
 from fastapi import APIRouter, BackgroundTasks, Depends, Request, Response
 
+from tutorflow.http.request import RequestAccess, request_ip, require_json
 from tutorflow.modules.identity import Actor, InvitedSession, Principal
-from tutorflow.shared.presentation.http import RequestAccess, request_ip, require_json
 
 from .contracts import DEFAULT_PAGE_SIZE
 from .schemas import (

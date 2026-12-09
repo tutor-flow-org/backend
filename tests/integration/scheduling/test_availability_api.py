@@ -17,7 +17,7 @@ from tests.students_testkit import (
     signup,
     teacher,
 )
-from tutorflow.composition import build_services
+from tutorflow.bootstrap import build_services
 from tutorflow.modules.scheduling.domain.availability_policy import AvailabilityPolicy
 
 

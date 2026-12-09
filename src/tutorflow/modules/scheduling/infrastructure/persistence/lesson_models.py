@@ -19,16 +19,12 @@ from sqlalchemy import (
     text,
 )
 from sqlalchemy.dialects.postgresql import JSONB
-from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column
 
-from tutorflow.shared.infrastructure.database import metadata
-
-
-class LessonsBase(DeclarativeBase):
-    metadata = metadata
+from tutorflow.database import Base
 
 
-class LessonRow(LessonsBase):
+class LessonRow(Base):
     __tablename__ = "scheduling_lessons"
     __table_args__ = (
         UniqueConstraint("teacher_id", "request_id", name="uq_lesson_creation_request"),
@@ -77,7 +73,7 @@ class LessonRow(LessonsBase):
     fingerprint: Mapped[str] = mapped_column(String(64))
 
 
-class LessonParticipantRow(LessonsBase):
+class LessonParticipantRow(Base):
     __tablename__ = "scheduling_lesson_participants"
     __table_args__ = (
         CheckConstraint(
@@ -114,7 +110,7 @@ class LessonParticipantRow(LessonsBase):
     attendance: Mapped[str] = mapped_column(String(16), server_default="unmarked")
 
 
-class LessonRevisionRow(LessonsBase):
+class LessonRevisionRow(Base):
     __tablename__ = "scheduling_lesson_revisions"
     __table_args__ = (
         UniqueConstraint("sequence", name="uq_lesson_revision_sequence"),
@@ -136,7 +132,7 @@ class LessonRevisionRow(LessonsBase):
     snapshot: Mapped[dict] = mapped_column(JSONB)
 
 
-class TeachingPreferencesRow(LessonsBase):
+class TeachingPreferencesRow(Base):
     __tablename__ = "scheduling_teaching_preferences"
     __table_args__ = (
         CheckConstraint(

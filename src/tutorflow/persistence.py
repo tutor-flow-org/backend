@@ -1,33 +1,33 @@
 """Регистрация таблиц модулей для Alembic."""
 
-from tutorflow.modules.assignments.infrastructure.persistence.models import AssignmentsBase
+from tutorflow.database import metadata
+from tutorflow.modules.assignments.infrastructure.persistence.models import AssignmentRow
 from tutorflow.modules.assignments.infrastructure.persistence.test_models import InteractiveTestRow
 from tutorflow.modules.assignments.infrastructure.persistence.work_models import WorkRow
-from tutorflow.modules.groups.models import GroupsBase
-from tutorflow.modules.identity.models import IdentityBase
-from tutorflow.modules.scheduling.infrastructure.models import SchedulingBase
+from tutorflow.modules.groups.models import GroupModel
+from tutorflow.modules.identity.models import AccountModel
+from tutorflow.modules.scheduling.infrastructure.models import CalendarBlock
 from tutorflow.modules.scheduling.infrastructure.persistence.availability_models import (
     AvailabilityRow,
 )
 from tutorflow.modules.scheduling.infrastructure.persistence.change_requests import (
     LessonChangeRequestRow,
 )
-from tutorflow.modules.scheduling.infrastructure.persistence.lesson_models import LessonsBase
-from tutorflow.modules.scheduling.infrastructure.persistence.series_models import SeriesBase
-from tutorflow.modules.students.models import StudentsBase
-from tutorflow.shared.infrastructure.database import metadata
+from tutorflow.modules.scheduling.infrastructure.persistence.lesson_models import LessonRow
+from tutorflow.modules.scheduling.infrastructure.persistence.series_models import SeriesRow
+from tutorflow.modules.students.models import StudentCardModel
 
 
-model_bases = (
-    IdentityBase,
-    SchedulingBase,
-    StudentsBase,
-    GroupsBase,
-    LessonsBase,
+registered_models = (
+    AccountModel,
+    CalendarBlock,
+    StudentCardModel,
+    GroupModel,
+    LessonRow,
     AvailabilityRow,
     LessonChangeRequestRow,
-    SeriesBase,
-    AssignmentsBase,
+    SeriesRow,
+    AssignmentRow,
     InteractiveTestRow,
     WorkRow,
 )

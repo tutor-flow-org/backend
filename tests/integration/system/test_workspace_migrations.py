@@ -13,7 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession as Session
 from scripts.maintenance import Maintenance, main
 from tests.identity_testkit import seed_account
 from tests.postgres_testkit import check_schema, migrate, migrated_schema, postgres_cluster
-from tutorflow.composition import build_services
+from tutorflow.bootstrap import build_services
 from tutorflow.main import create_app
 from tutorflow.modules.identity.domain import Contact
 from tutorflow.modules.identity.maintenance import IdentityRetention
@@ -25,7 +25,7 @@ from tutorflow.modules.identity.models import (
 )
 from tutorflow.modules.scheduling.infrastructure.models import BlockRequest, CalendarBlock
 from tutorflow.modules.scheduling.infrastructure.repository import PostgresCalendarRepository
-from tutorflow.shared.infrastructure.metrics import MaintenanceMetrics
+from tutorflow.observability.metrics import MaintenanceMetrics
 
 
 pytestmark = pytest.mark.anyio

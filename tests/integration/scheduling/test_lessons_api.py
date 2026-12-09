@@ -369,7 +369,7 @@ async def test_concurrent_edits_and_logical_deletion_keep_ordered_history(client
 @pytest.mark.br_099
 async def test_confirmation_expiry_and_configured_limits_are_enforced(database, inbox):
     from tests.identity_testkit import IDENTITY_SECRET
-    from tutorflow.composition import build_services
+    from tutorflow.bootstrap import build_services
     from tutorflow.modules.scheduling.domain.policies import LessonPolicy
 
 

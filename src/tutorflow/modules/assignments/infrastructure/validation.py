@@ -111,5 +111,31 @@ def validate_file(filename: str, media_type: str, data: bytes) -> str:
 
 
 class SafeFileValidator:
+    def __init__(self, max_concurrent: int = 4, wait_timeout: float = 2.0) -> None:
+        if max_concurrent <= 0 or wait_timeout <= 0:
+            raise ValueError("Недопустимый лимит проверки файлов")
+
+        self._slots = asyncio.Semaphore(max_concurrent)
+        self._wait_timeout = wait_timeout
+        self._jobs: set[asyncio.Task[str]] = set()
+
     async def validate(self, filename: str, media_type: str, data: bytes) -> str:
-        return await asyncio.to_thread(validate_file, filename, media_type, data)
+        try:
+            async with asyncio.timeout(self._wait_timeout):
+                await self._slots.acquire()
+        except TimeoutError:
+            raise AssignmentError("assignment_busy") from None
+
+        job = asyncio.create_task(asyncio.to_thread(validate_file, filename, media_type, data))
+
+        self._jobs.add(job)
+        job.add_done_callback(self._finished)
+
+        return await asyncio.shield(job)
+
+    def _finished(self, job: asyncio.Task[str]) -> None:
+        self._jobs.discard(job)
+        self._slots.release()
+
+        if not job.cancelled():
+            job.exception()

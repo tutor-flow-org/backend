@@ -4,16 +4,12 @@ from datetime import datetime
 from uuid import UUID
 
 from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Index, String, text
-from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column
 
-from tutorflow.shared.infrastructure.database import metadata
-
-
-class SchedulingBase(DeclarativeBase):
-    metadata = metadata
+from tutorflow.database import Base
 
 
-class CalendarBlock(SchedulingBase):
+class CalendarBlock(Base):
     __tablename__ = "scheduling_calendar_blocks"
     __table_args__ = (
         CheckConstraint("duration_minutes BETWEEN 5 AND 480", name="ck_scheduling_blocks_duration"),
@@ -28,7 +24,7 @@ class CalendarBlock(SchedulingBase):
     duration_minutes: Mapped[int]
 
 
-class BlockRequest(SchedulingBase):
+class BlockRequest(Base):
     __tablename__ = "scheduling_block_requests"
     id: Mapped[UUID] = mapped_column(primary_key=True)
     owner_id: Mapped[UUID] = mapped_column(

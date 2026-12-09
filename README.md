@@ -1,6 +1,6 @@
 # TutorFlow — backend
 
-FastAPI, PostgreSQL, SQLAlchemy async, Alembic. Модульный монолит: `src/tutorflow/modules/{identity,students,groups,scheduling,assignments}`, общие примитивы в src/tutorflow/shared, сборка в src/tutorflow/composition.py, межмодульная координация в src/tutorflow/integrations. Требования — [docs](https://github.com/tutor-flow-org/docs).
+FastAPI, PostgreSQL, SQLAlchemy async, Alembic. Модульный монолит: `src/tutorflow/modules/{identity,students,groups,scheduling,assignments}`, HTTP, БД и наблюдаемость в src/tutorflow/http, database.py и observability, сборка в src/tutorflow/bootstrap.py, межмодульная координация в src/tutorflow/integrations. Требования — [docs](https://github.com/tutor-flow-org/docs).
 
 Пакет `tutorflow` устанавливается через uv из `src/tutorflow`. Корневой `__init__.py` необходим для uv_build; внутренние каталоги используют namespace-пакеты без пустых `__init__.py`. Предметные пакеты groups и identity объявляют небольшой публичный интерфейс через содержательный `__init__.py` и явный `__all__`; остальные модули сохраняют `public.py` до поэтапного перехода. Рабочий каталог процесса — каталог развертывания с `alembic.ini` и `migrations/`; Docker устанавливает пакет без editable-режима.
 
@@ -32,7 +32,7 @@ HTTP-схема — openapi.json. При согласованном измене
 
 ### Карта кода
 
-- `src/tutorflow/wiring/` собирает сервисы отдельных областей; `src/tutorflow/composition.py` координирует их, не создавая отдельных транзакций для связанных действий.
+- `src/tutorflow/wiring/` собирает сервисы отдельных областей; `src/tutorflow/bootstrap.py` координирует их, не создавая отдельных транзакций для связанных действий.
 - `tests/unit/<модуль>/` — доменные, прикладные и изолированные инфраструктурные проверки; `tests/integration/<модуль>/` — сценарии с PostgreSQL. `tests/unit/system/` и `tests/integration/system/` — общие гарантии.
 - Общие фикстуры и тестовый сервер остаются в `tests/`. Для адресного запуска используйте, например, `uv run --locked pytest tests/unit/scheduling`.
 - Схемы ошибок RFC 9457 используют общую ссылку в OpenAPI. CI проверяет обратную совместимость через oasdiff; локально: `python3 scripts/check-openapi-compat.py <предыдущая-схема.json>` (oasdiff v1.42.0 в PATH). Совместимость не означает, что допустимо удалять поля или менять права.

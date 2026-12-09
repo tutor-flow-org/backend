@@ -11,10 +11,10 @@ from fastapi import APIRouter, HTTPException, Request
 from prometheus_client import CONTENT_TYPE_LATEST, CollectorRegistry, Gauge, generate_latest
 from starlette.responses import Response
 
-from tutorflow.composition import Services
+from tutorflow.bootstrap import Services
 from tutorflow.config import MonitoringSettings
 from tutorflow.modules.identity.maintenance import RegistrationMetrics
-from tutorflow.shared.infrastructure.metrics import Metrics
+from tutorflow.observability.metrics import Metrics
 
 
 def maintenance_snapshots(directory: Path) -> bytes:

@@ -16,10 +16,10 @@ from sqlalchemy import (
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
-from tutorflow.modules.scheduling.infrastructure.persistence.lesson_models import LessonsBase
+from tutorflow.database import Base
 
 
-class AvailabilityRow(LessonsBase):
+class AvailabilityRow(Base):
     __tablename__ = "scheduling_availability"
     __table_args__ = (
         CheckConstraint("version > 0", name="ck_availability_version"),
@@ -33,7 +33,7 @@ class AvailabilityRow(LessonsBase):
     snapshot: Mapped[dict] = mapped_column(JSONB)
 
 
-class BookingRow(LessonsBase):
+class BookingRow(Base):
     __tablename__ = "scheduling_bookings"
     __table_args__ = (
         UniqueConstraint("teacher_id", "card_id", "request_id", name="uq_booking_request"),
@@ -87,7 +87,7 @@ class BookingRow(LessonsBase):
     decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
-class StudentHoursRow(LessonsBase):
+class StudentHoursRow(Base):
     __tablename__ = "scheduling_student_hours"
     __table_args__ = (CheckConstraint("version > 0", name="ck_student_hours_version"),)
     card_id: Mapped[UUID] = mapped_column(

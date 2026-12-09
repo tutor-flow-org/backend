@@ -2,8 +2,8 @@
 
 from fastapi import Request
 
+from tutorflow.http.problems import ProblemResponse, problem_response, request_id
 from tutorflow.modules.scheduling.domain.exceptions import LessonError
-from tutorflow.shared.presentation.problems import ProblemResponse, problem_response, request_id
 
 
 LESSON_STATUSES = {

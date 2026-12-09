@@ -18,16 +18,12 @@ from sqlalchemy import (
     text,
 )
 from sqlalchemy.dialects.postgresql import JSONB
-from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column
 
-from tutorflow.shared.infrastructure.database import metadata
-
-
-class SeriesBase(DeclarativeBase):
-    metadata = metadata
+from tutorflow.database import Base
 
 
-class SeriesRow(SeriesBase):
+class SeriesRow(Base):
     __tablename__ = "scheduling_series"
     __table_args__ = (
         UniqueConstraint("teacher_id", "request_id", name="uq_series_request"),
@@ -42,7 +38,7 @@ class SeriesRow(SeriesBase):
     snapshot: Mapped[dict] = mapped_column(JSONB)
 
 
-class SeriesMemberRow(SeriesBase):
+class SeriesMemberRow(Base):
     __tablename__ = "scheduling_series_members"
     __table_args__ = (Index("ix_series_member_card", "card_id", "series_id"),)
     series_id: Mapped[UUID] = mapped_column(
@@ -51,7 +47,7 @@ class SeriesMemberRow(SeriesBase):
     card_id: Mapped[UUID] = mapped_column(primary_key=True)
 
 
-class SeriesOccurrenceRow(SeriesBase):
+class SeriesOccurrenceRow(Base):
     __tablename__ = "scheduling_series_occurrences"
     __table_args__ = (
         UniqueConstraint("series_id", "segment_id", "local_date", name="uq_series_occurrence_date"),
@@ -74,7 +70,7 @@ class SeriesOccurrenceRow(SeriesBase):
     retired: Mapped[bool] = mapped_column(server_default="false")
 
 
-class SeriesResponseOverrideRow(SeriesBase):
+class SeriesResponseOverrideRow(Base):
     __tablename__ = "scheduling_series_response_overrides"
     __table_args__ = (
         ForeignKeyConstraint(
@@ -87,7 +83,7 @@ class SeriesResponseOverrideRow(SeriesBase):
     card_id: Mapped[UUID] = mapped_column(primary_key=True)
 
 
-class SeriesRevisionRow(SeriesBase):
+class SeriesRevisionRow(Base):
     __tablename__ = "scheduling_series_revisions"
     __table_args__ = (
         UniqueConstraint("sequence", name="uq_series_revision_sequence"),

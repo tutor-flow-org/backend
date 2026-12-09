@@ -25,3 +25,52 @@ from tutorflow.modules.assignments.infrastructure.validation import matches_file
 def test_text_fast_path_keeps_character_policy(data: bytes, expected: bool):
     assert matches_file_type(data, ".txt") == expected
     assert matches_file_type(data, ".csv") == expected
+
+
+def test_cancelled_upload_keeps_worker_slot_until_validation_finishes(monkeypatch):
+    import asyncio
+    from threading import Event
+
+    from tutorflow.modules.assignments.domain.exceptions import AssignmentError
+    from tutorflow.modules.assignments.infrastructure import validation
+
+
+    entered = Event()
+    release = Event()
+
+
+    def slow_validation(*args):
+        entered.set()
+
+        if not release.wait(5):
+            raise RuntimeError("Тест не освободил поток")
+
+        return "text/plain"
+
+
+    async def run():
+        validator = validation.SafeFileValidator(max_concurrent=1, wait_timeout=0.01)
+        first = asyncio.create_task(validator.validate("a.txt", "text/plain", b"a"))
+
+        try:
+            assert await asyncio.to_thread(entered.wait, 2)
+
+            first.cancel()
+
+            with pytest.raises(asyncio.CancelledError):
+                await first
+
+            with pytest.raises(AssignmentError) as error:
+                await validator.validate("b.txt", "text/plain", b"b")
+
+            assert error.value.code == "assignment_busy"
+        finally:
+            release.set()
+
+        await asyncio.gather(*tuple(validator._jobs))
+
+        assert await validator.validate("c.txt", "text/plain", b"c") == "text/plain"
+
+
+    monkeypatch.setattr(validation, "validate_file", slow_validation)
+    asyncio.run(run())

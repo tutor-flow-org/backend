@@ -7,6 +7,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query, Request, Response
 
+from tutorflow.http.request import RequestAccess, require_json
 from tutorflow.modules.assignments.application.bank import AssignmentService
 from tutorflow.modules.assignments.domain.exceptions import AssignmentError
 from tutorflow.modules.assignments.domain.values import (
@@ -26,7 +27,6 @@ from tutorflow.modules.assignments.presentation.http.schemas import (
     PageSize,
 )
 from tutorflow.modules.identity import Actor
-from tutorflow.shared.presentation.http import RequestAccess, require_json
 
 
 async def file_body(request: Request, maximum: int) -> bytes:

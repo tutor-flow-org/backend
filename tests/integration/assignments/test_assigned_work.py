@@ -22,7 +22,7 @@ from tests.students_testkit import (
     signup,
     teacher,
 )
-from tutorflow.composition import build_services
+from tutorflow.bootstrap import build_services
 from tutorflow.modules.assignments.infrastructure.persistence.work_models import WorkItemRow
 
 

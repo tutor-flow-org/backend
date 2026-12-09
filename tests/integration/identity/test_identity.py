@@ -18,7 +18,7 @@ from tests.identity_testkit import (
     register,
     start,
 )
-from tutorflow.composition import build_services
+from tutorflow.bootstrap import build_services
 from tutorflow.main import app, create_app
 from tutorflow.modules.identity.domain import Account as DomainAccount
 from tutorflow.modules.identity.domain import Contact, ContactKind, Role

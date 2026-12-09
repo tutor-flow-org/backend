@@ -6,8 +6,8 @@ from alembic import context
 from sqlalchemy import Connection
 
 from tutorflow.config import database_url
+from tutorflow.database import postgres_engine
 from tutorflow.persistence import target_metadata
-from tutorflow.shared.infrastructure.database import postgres_engine
 
 
 def apply_migrations(connection: Connection) -> None:

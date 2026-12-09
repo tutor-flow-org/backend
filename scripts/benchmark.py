@@ -21,7 +21,7 @@ from sqlalchemy import event
 from tests.identity_testkit import IDENTITY_SECRET, PASSWORD, Inbox
 from tests.postgres_testkit import migrated_schema, postgres_cluster
 from tests.students_testkit import card, client_for, teacher
-from tutorflow.composition import build_services
+from tutorflow.bootstrap import build_services
 from tutorflow.modules.assignments.infrastructure.validation import validate_file
 from tutorflow.modules.identity.security import ArgonPasswords, PasswordHashingSettings
 from tutorflow.modules.scheduling.domain.availability import (

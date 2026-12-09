@@ -571,7 +571,7 @@ async def test_configured_lower_limit_and_single_connection_pool(database, inbox
     from sqlalchemy.ext.asyncio import create_async_engine
 
     from tests.identity_testkit import IDENTITY_SECRET
-    from tutorflow.composition import build_services
+    from tutorflow.bootstrap import build_services
     from tutorflow.modules.students.domain import AdultAccessPolicy
 
 

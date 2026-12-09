@@ -15,10 +15,10 @@ from sqlalchemy import (
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
-from tutorflow.modules.assignments.infrastructure.persistence.models import AssignmentsBase
+from tutorflow.database import Base
 
 
-class QuestionRow(AssignmentsBase):
+class QuestionRow(Base):
     __tablename__ = "assignments_questions"
     __table_args__ = (
         UniqueConstraint("id", "teacher_id", name="uq_question_owner"),
@@ -32,7 +32,7 @@ class QuestionRow(AssignmentsBase):
     tags: Mapped[list[str]] = mapped_column(ARRAY(String(60)))
 
 
-class InteractiveTestRow(AssignmentsBase):
+class InteractiveTestRow(Base):
     __tablename__ = "assignments_tests"
     __table_args__ = (
         UniqueConstraint("id", "teacher_id", name="uq_test_owner"),
@@ -48,7 +48,7 @@ class InteractiveTestRow(AssignmentsBase):
     shuffle: Mapped[bool] = mapped_column(Boolean)
 
 
-class QuestionCollectionRow(AssignmentsBase):
+class QuestionCollectionRow(Base):
     __tablename__ = "assignments_question_collections"
     __table_args__ = (
         ForeignKeyConstraint(
@@ -68,7 +68,7 @@ class QuestionCollectionRow(AssignmentsBase):
     teacher_id: Mapped[UUID] = mapped_column()
 
 
-class QuestionFileRow(AssignmentsBase):
+class QuestionFileRow(Base):
     __tablename__ = "assignments_question_files"
     __table_args__ = (
         ForeignKeyConstraint(
@@ -87,7 +87,7 @@ class QuestionFileRow(AssignmentsBase):
     teacher_id: Mapped[UUID] = mapped_column()
 
 
-class TestFileRow(AssignmentsBase):
+class TestFileRow(Base):
     __tablename__ = "assignments_test_files"
     __table_args__ = (
         ForeignKeyConstraint(
