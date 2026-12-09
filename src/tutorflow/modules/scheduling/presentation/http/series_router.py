@@ -10,7 +10,7 @@ from pydantic import AwareDatetime
 from tutorflow.http.request import RequestAccess, require_json
 from tutorflow.modules.identity import Actor
 from tutorflow.modules.scheduling.application.series_contracts import SeriesResult
-from tutorflow.modules.scheduling.application.services.series_collection import SeriesServices
+from tutorflow.modules.scheduling.application.series_service import SeriesServices
 from tutorflow.modules.scheduling.domain.exceptions import LessonError
 from tutorflow.modules.scheduling.domain.series import SeriesPause
 from tutorflow.modules.scheduling.presentation.http.series_participation_router import (

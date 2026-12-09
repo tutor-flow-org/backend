@@ -10,48 +10,36 @@ from tutorflow.integrations.scheduling import (
     PostgresLessonsUnitOfWork,
     PostgresSeriesUnitOfWork,
 )
-from tutorflow.modules.scheduling.application.services.availability_access import (
+from tutorflow.modules.scheduling.application.availability_service import (
     AvailabilityRuntime,
-)
-from tutorflow.modules.scheduling.application.services.availability_bookings import BookingService
-from tutorflow.modules.scheduling.application.services.availability_collection import (
     AvailabilityServices,
-)
-from tutorflow.modules.scheduling.application.services.availability_publications import (
-    PublicationService,
-)
-from tutorflow.modules.scheduling.application.services.availability_slots import (
     AvailabilitySlotService,
+    BookingService,
+    PublicationService,
+    StudentHoursService,
 )
-from tutorflow.modules.scheduling.application.services.lesson_cancellation import (
+from tutorflow.modules.scheduling.application.lesson_service import (
     LessonCancellationService,
-)
-from tutorflow.modules.scheduling.application.services.lesson_changes import LessonChangeService
-from tutorflow.modules.scheduling.application.services.lesson_collection import LessonServices
-from tutorflow.modules.scheduling.application.services.lesson_completion import (
+    LessonChangeService,
     LessonCompletionService,
-)
-from tutorflow.modules.scheduling.application.services.lesson_creation import LessonCreationService
-from tutorflow.modules.scheduling.application.services.lesson_preferences import (
+    LessonCreationService,
+    LessonQueryService,
+    LessonReplyService,
+    LessonRequestService,
+    LessonServices,
     TeachingPreferencesService,
 )
-from tutorflow.modules.scheduling.application.services.lesson_queries import LessonQueryService
-from tutorflow.modules.scheduling.application.services.lesson_replies import LessonReplyService
-from tutorflow.modules.scheduling.application.services.lesson_requests import LessonRequestService
-from tutorflow.modules.scheduling.application.services.series_access import SeriesRuntime
-from tutorflow.modules.scheduling.application.services.series_changes import SeriesChangeService
-from tutorflow.modules.scheduling.application.services.series_collection import SeriesServices
-from tutorflow.modules.scheduling.application.services.series_creation import SeriesCreationService
-from tutorflow.modules.scheduling.application.services.series_materialization import (
-    SeriesMaterializer,
-)
-from tutorflow.modules.scheduling.application.services.series_pauses import SeriesPauseService
-from tutorflow.modules.scheduling.application.services.series_queries import (
+from tutorflow.modules.scheduling.application.series_service import (
     SeriesCalendarPreparation,
+    SeriesChangeService,
+    SeriesCreationService,
+    SeriesMaterializer,
+    SeriesPauseService,
     SeriesQueryService,
+    SeriesReplyService,
+    SeriesRuntime,
+    SeriesServices,
 )
-from tutorflow.modules.scheduling.application.services.series_replies import SeriesReplyService
-from tutorflow.modules.scheduling.application.services.student_hours import StudentHoursService
 from tutorflow.modules.scheduling.domain.availability_policy import AvailabilityPolicy
 from tutorflow.modules.scheduling.domain.policies import LessonPolicy, SeriesPolicy
 from tutorflow.modules.scheduling.infrastructure.settings import (

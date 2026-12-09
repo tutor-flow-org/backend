@@ -7,7 +7,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, Request, Response
 
 from tutorflow.http.request import RequestAccess, require_json
-from tutorflow.modules.assignments.application.services.work import WorkService
+from tutorflow.modules.assignments.application.work import WorkService
 from tutorflow.modules.assignments.domain.values import DEFAULT_PAGE_SIZE
 from tutorflow.modules.assignments.presentation.http.schemas import Page, PageSize
 from tutorflow.modules.assignments.presentation.http.test_router import attachment

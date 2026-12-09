@@ -8,7 +8,7 @@ from fastapi import APIRouter, Depends, Request
 
 from tutorflow.http.request import RequestAccess, require_json
 from tutorflow.modules.identity import Actor
-from tutorflow.modules.scheduling.application.services.series_collection import SeriesServices
+from tutorflow.modules.scheduling.application.series_service import SeriesServices
 from tutorflow.modules.scheduling.domain.lessons import ReplyState
 from tutorflow.modules.scheduling.presentation.http.lesson_schemas import ReplyInput
 from tutorflow.modules.scheduling.presentation.http.series_schemas import OwnSeriesView

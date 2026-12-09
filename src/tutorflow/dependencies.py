@@ -5,9 +5,9 @@ from sqlalchemy.exc import ArgumentError
 
 from tutorflow.bootstrap import Services, services_from_environment
 from tutorflow.http.request import RequestAccess
-from tutorflow.modules.assignments.application.services.assignments import AssignmentService
-from tutorflow.modules.assignments.application.services.tests import TestService
-from tutorflow.modules.assignments.application.services.work import WorkService
+from tutorflow.modules.assignments.application.bank import AssignmentService
+from tutorflow.modules.assignments.application.tests import TestService
+from tutorflow.modules.assignments.application.work import WorkService
 from tutorflow.modules.groups.service import GroupService
 from tutorflow.modules.identity import Actor, InvitedSession, Principal, Role
 from tutorflow.modules.identity.registration import RegistrationService

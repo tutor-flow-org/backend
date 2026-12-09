@@ -9,7 +9,7 @@ from pydantic import AwareDatetime, Field
 
 from tutorflow.http.request import RequestAccess, require_json
 from tutorflow.modules.identity import Actor
-from tutorflow.modules.scheduling.application.services.lesson_collection import LessonServices
+from tutorflow.modules.scheduling.application.lesson_service import LessonServices
 from tutorflow.modules.scheduling.domain.completion import Attendance, LessonOutcome
 from tutorflow.modules.scheduling.domain.exceptions import LessonError
 from tutorflow.modules.scheduling.domain.values import TEXT_MAX_LENGTH

@@ -9,7 +9,7 @@ from pydantic import AwareDatetime
 
 from tutorflow.http.request import RequestAccess, require_json
 from tutorflow.modules.identity import Actor
-from tutorflow.modules.scheduling.application.services.lesson_collection import LessonServices
+from tutorflow.modules.scheduling.application.lesson_service import LessonServices
 from tutorflow.modules.scheduling.presentation.http.completion_router import completion_router
 from tutorflow.modules.scheduling.presentation.http.lesson_changes_router import (
     change_requests_router,

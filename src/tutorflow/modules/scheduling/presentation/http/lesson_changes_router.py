@@ -10,7 +10,7 @@ from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
 
 from tutorflow.http.request import RequestAccess, require_json
 from tutorflow.modules.identity import Actor
-from tutorflow.modules.scheduling.application.services.lesson_collection import LessonServices
+from tutorflow.modules.scheduling.application.lesson_service import LessonServices
 from tutorflow.modules.scheduling.domain.change_requests import (
     ChangeKind,
     ChangeState,

@@ -6,9 +6,9 @@ from datetime import datetime
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from tutorflow.integrations.assignments import PostgresWorkUnitOfWork
-from tutorflow.modules.assignments.application.services.assignments import AssignmentService
-from tutorflow.modules.assignments.application.services.tests import TestService
-from tutorflow.modules.assignments.application.services.work import WorkService
+from tutorflow.modules.assignments.application.bank import AssignmentService
+from tutorflow.modules.assignments.application.tests import TestService
+from tutorflow.modules.assignments.application.work import WorkService
 from tutorflow.modules.assignments.infrastructure.persistence.test_unit_of_work import (
     PostgresTestsUnitOfWork,
 )

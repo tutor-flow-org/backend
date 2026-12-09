@@ -9,21 +9,21 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 from tutorflow.config import Settings
 from tutorflow.database import postgres_engine
 from tutorflow.integrations.groups import build_groups
-from tutorflow.modules.assignments.application.services.assignments import AssignmentService
-from tutorflow.modules.assignments.application.services.tests import TestService
-from tutorflow.modules.assignments.application.services.work import WorkService
+from tutorflow.modules.assignments.application.bank import AssignmentService
+from tutorflow.modules.assignments.application.tests import TestService
+from tutorflow.modules.assignments.application.work import WorkService
 from tutorflow.modules.groups.service import GroupService
 from tutorflow.modules.identity.delivery import ConfiguredDelivery
 from tutorflow.modules.identity.domain import IdentityPolicy
 from tutorflow.modules.identity.router import LOCAL_SESSION_COOKIE, SECURE_SESSION_COOKIE
 from tutorflow.modules.identity.security import PasswordHashingSettings
 from tutorflow.modules.identity.service import CodeDelivery
-from tutorflow.modules.scheduling.application.calendar import Calendar
-from tutorflow.modules.scheduling.application.services.availability_collection import (
+from tutorflow.modules.scheduling.application.availability_service import (
     AvailabilityServices,
 )
-from tutorflow.modules.scheduling.application.services.lesson_collection import LessonServices
-from tutorflow.modules.scheduling.application.services.series_collection import SeriesServices
+from tutorflow.modules.scheduling.application.calendar import Calendar
+from tutorflow.modules.scheduling.application.lesson_service import LessonServices
+from tutorflow.modules.scheduling.application.series_service import SeriesServices
 from tutorflow.modules.scheduling.domain.availability_policy import AvailabilityPolicy
 from tutorflow.modules.scheduling.domain.policies import LessonPolicy, SeriesPolicy
 from tutorflow.modules.scheduling.infrastructure.repository import PostgresCalendarRepository
