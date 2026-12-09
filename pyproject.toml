@@ -20,6 +20,7 @@ dependencies = [
 
 [dependency-groups]
 dev = [
+ "poethepoet>=0.49.0",
  "pyright",
  "pytest",
  "pytest-cov==7.1.0",
@@ -54,3 +55,23 @@ source = ["app"]
 [tool.coverage.report]
 show_missing = true
 skip_covered = true
+
+[tool.poe]
+executor = { type = "simple" }
+
+[tool.poe.tasks]
+lint = "ruff check app migrations tests scripts"
+types = "pyright"
+architecture = "python scripts/check-architecture.py"
+format = "python scripts/format-python.py write"
+format-check = "python scripts/format-python.py check"
+openapi = "python -m scripts.openapi --write"
+openapi-check = "python -m scripts.openapi --check"
+test-format = "python -m unittest discover -s scripts -p 'test_*.py'"
+test = "pytest -q"
+test-unit = "pytest -q tests/unit"
+test-integration = "pytest -q tests/integration"
+test-coverage = "pytest -q --durations=12 --cov --cov-report=term:skip-covered --cov-report=json:.artifacts/coverage/backend.json"
+test-smoke = "pytest -q tests/unit/system/test_health.py tests/unit/system/test_architecture.py"
+check = ["lint", "types", "architecture", "format-check", "openapi-check", "test-format", "test-coverage"]
+check-quick = ["lint", "types", "architecture", "format-check", "openapi-check", "test-format", "test-smoke"]

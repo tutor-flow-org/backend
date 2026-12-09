@@ -5,7 +5,7 @@ import subprocess
 import tempfile
 from pathlib import Path
 
-from python_style import format_source, module_description_error, remove_internal_documentation
+from python_style import format_source, module_description_error
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -49,13 +49,6 @@ def canonical_sources(files):
             copies[path] = target
 
         run_ruff(["check", "--config", CONFIG, "--select", "I", "--fix", str(temporary_root)])
-        run_ruff(["format", "--config", CONFIG, str(temporary_root)])
-
-        for copy in copies.values():
-            copy.write_text(
-                remove_internal_documentation(copy.read_text(encoding="utf-8")), encoding="utf-8"
-            )
-
         run_ruff(["format", "--config", CONFIG, str(temporary_root)])
 
         return {
