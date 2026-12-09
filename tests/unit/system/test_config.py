@@ -4,7 +4,7 @@ import pytest
 from pydantic import ValidationError
 
 from tutorflow.config import DatabaseSettings, MonitoringSettings, Settings
-from tutorflow.modules.identity.infrastructure.delivery.settings import DeliverySettings
+from tutorflow.modules.identity.delivery import DeliverySettings
 
 
 @pytest.fixture

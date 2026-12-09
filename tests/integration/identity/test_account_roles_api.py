@@ -21,7 +21,7 @@ from tests.students_testkit import (
     signup,
     teacher,
 )
-from tutorflow.modules.identity.infrastructure.persistence.models import Account, AccountRole
+from tutorflow.modules.identity.models import AccountModel, AccountRoleModel
 from tutorflow.modules.students.infrastructure.persistence.adult_repository import (
     PostgresAdultAccessRepository,
 )
@@ -91,8 +91,8 @@ async def test_one_identity_has_independent_teacher_student_and_adult_contexts(
             assert result.json()["account"]["id"] == account_id
 
     async with AsyncSession(database) as db:
-        assert await db.scalar(select(func.count()).select_from(Account)) == 2
-        assert await db.scalar(select(func.count()).select_from(AccountRole)) == 4
+        assert await db.scalar(select(func.count()).select_from(AccountModel)) == 2
+        assert await db.scalar(select(func.count()).select_from(AccountRoleModel)) == 4
 
 
 async def test_teacher_can_parent_own_child_but_cannot_be_own_student(client, inbox, services):
@@ -158,7 +158,7 @@ async def test_racing_student_and_parent_acceptance_creates_only_one_relation(
 
     async with AsyncSession(database) as db:
         assert await db.scalar(select(func.count()).select_from(Connection)) == 1
-        assert await db.scalar(select(func.count()).select_from(AccountRole)) == 3
+        assert await db.scalar(select(func.count()).select_from(AccountRoleModel)) == 3
 
 
 async def test_teacher_activation_is_explicit_csrf_protected_and_idempotent(
@@ -193,7 +193,7 @@ async def test_teacher_activation_is_explicit_csrf_protected_and_idempotent(
         assert (await adult.get(f"{BASE}/students/cards")).status_code == 200
 
     async with AsyncSession(database) as db:
-        assert await db.scalar(select(func.count()).select_from(AccountRole)) == 3
+        assert await db.scalar(select(func.count()).select_from(AccountRoleModel)) == 3
 
 
 @pytest.mark.parametrize("target", ["student", "adult"])
@@ -245,7 +245,7 @@ async def test_final_invitation_failure_rolls_back_new_role_and_preserves_accoun
         assert await roles(person) == {"teacher", target}
 
     async with AsyncSession(database) as db:
-        assert await db.scalar(select(func.count()).select_from(Account)) == 2
+        assert await db.scalar(select(func.count()).select_from(AccountModel)) == 2
         assert await db.scalar(select(func.count()).select_from(Connection)) == 1
 
 
@@ -289,6 +289,6 @@ async def test_forged_context_and_repeat_registration_cannot_grant_role(
     assert await roles(client) == {"teacher"}
 
     async with AsyncSession(database) as db:
-        assert await db.scalar(select(func.count()).select_from(Account)) == 1
-        assert await db.scalar(select(func.count()).select_from(AccountRole)) == 1
+        assert await db.scalar(select(func.count()).select_from(AccountModel)) == 1
+        assert await db.scalar(select(func.count()).select_from(AccountRoleModel)) == 1
         assert await db.scalar(select(func.count()).select_from(Connection)) == 0

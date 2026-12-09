@@ -8,16 +8,14 @@ from tutorflow.modules.assignments.application.services.assignments import Assig
 from tutorflow.modules.assignments.application.services.tests import TestService
 from tutorflow.modules.assignments.application.services.work import WorkService
 from tutorflow.modules.groups.service import GroupService
-from tutorflow.modules.identity.application.services.authentication import AuthenticationService
-from tutorflow.modules.identity.application.services.profiles import ProfileService
-from tutorflow.modules.identity.application.services.registration import RegistrationService
-from tutorflow.modules.identity.application.services.roles import RoleService
-from tutorflow.modules.identity.presentation.http.session import (
+from tutorflow.modules.identity.public import Actor, InvitedSession, Principal, Role
+from tutorflow.modules.identity.registration import RegistrationService
+from tutorflow.modules.identity.router import (
     LOCAL_SESSION_COOKIE,
     SECURE_SESSION_COOKIE,
     IdentityHttpSession,
 )
-from tutorflow.modules.identity.public import Actor, InvitedSession, Principal, Role
+from tutorflow.modules.identity.service import AuthenticationService, ProfileService, RoleService
 from tutorflow.modules.scheduling.application.calendar import Calendar
 from tutorflow.modules.scheduling.application.services.availability_collection import (
     AvailabilityServices,

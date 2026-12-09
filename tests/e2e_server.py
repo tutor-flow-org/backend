@@ -10,7 +10,7 @@ from fastapi import HTTPException
 from tests.postgres_testkit import migrated_schema, postgres_cluster
 from tutorflow.composition import build_services
 from tutorflow.main import create_app
-from tutorflow.modules.identity.domain.values import Contact, ContactKind
+from tutorflow.modules.identity.domain import Contact, ContactKind
 
 
 class Inbox:

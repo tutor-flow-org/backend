@@ -6,10 +6,9 @@ from typing import Annotated
 from pydantic import Field, SecretBytes, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-from tutorflow.modules.identity.domain.policies import IdentityPolicy
-from tutorflow.modules.identity.infrastructure.delivery.settings import DeliverySettings
-from tutorflow.modules.identity.infrastructure.security.settings import PasswordHashingSettings
-from tutorflow.modules.identity.infrastructure.security.tokens import MINIMUM_SECRET_BYTES
+from tutorflow.modules.identity.delivery import DeliverySettings
+from tutorflow.modules.identity.domain import IdentityPolicy
+from tutorflow.modules.identity.security import MINIMUM_SECRET_BYTES, PasswordHashingSettings
 
 
 DEFAULT_METRICS_DIRECTORY = Path.cwd() / ".artifacts" / "metrics"

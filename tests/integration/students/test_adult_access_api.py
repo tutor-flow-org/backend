@@ -15,11 +15,7 @@ from tests.students_testkit import adult_invitation as issue
 from tests.students_testkit import adult_start as begin
 from tests.students_testkit import card, client_for, invitation, register_adult, signup, teacher
 from tests.students_testkit import preview_adult_invitation as preview
-from tutorflow.modules.identity.infrastructure.persistence.models import (
-    Account,
-    AccountRole,
-    LoginSession,
-)
+from tutorflow.modules.identity.models import AccountModel, AccountRoleModel, LoginSessionModel
 from tutorflow.modules.students.infrastructure.persistence.adult_models import (
     AdultInvitation,
 )
@@ -259,8 +255,8 @@ async def test_two_adults_join_concurrently_and_existing_adult_has_multiple_chil
         assert (
             await db.scalar(
                 select(func.count())
-                .select_from(Account)
-                .where(Account.role_assignments.any(AccountRole.role == "adult"))
+                .select_from(AccountModel)
+                .where(AccountModel.role_assignments.any(AccountRoleModel.role == "adult"))
             )
             == 2
         )
@@ -294,8 +290,8 @@ async def test_race_for_last_slot_rolls_back_losing_registration(client, inbox, 
         assert (
             await db.scalar(
                 select(func.count())
-                .select_from(Account)
-                .where(Account.role_assignments.any(AccountRole.role == "adult"))
+                .select_from(AccountModel)
+                .where(AccountModel.role_assignments.any(AccountRoleModel.role == "adult"))
             )
             == 2
         )
@@ -303,9 +299,9 @@ async def test_race_for_last_slot_rolls_back_losing_registration(client, inbox, 
         assert (
             await db.scalar(
                 select(func.count())
-                .select_from(LoginSession)
-                .join(Account)
-                .where(Account.role_assignments.any(AccountRole.role == "adult"))
+                .select_from(LoginSessionModel)
+                .join(AccountModel)
+                .where(AccountModel.role_assignments.any(AccountRoleModel.role == "adult"))
             )
             == 2
         )
@@ -425,7 +421,9 @@ async def test_invalidation_during_hashing_creates_no_adult(
     async with AsyncSession(database) as db:
         assert (
             await db.scalar(
-                select(Account.id).where(Account.role_assignments.any(AccountRole.role == "adult"))
+                select(AccountModel.id).where(
+                    AccountModel.role_assignments.any(AccountRoleModel.role == "adult")
+                )
             )
             is None
         )
@@ -450,17 +448,17 @@ async def test_final_claim_failure_rolls_back_account_and_session(
         assert (
             await repository.db.scalar(
                 select(func.count())
-                .select_from(Account)
-                .where(Account.role_assignments.any(AccountRole.role == "adult"))
+                .select_from(AccountModel)
+                .where(AccountModel.role_assignments.any(AccountRoleModel.role == "adult"))
             )
             == 1
         )
         assert (
             await repository.db.scalar(
                 select(func.count())
-                .select_from(LoginSession)
-                .join(Account)
-                .where(Account.role_assignments.any(AccountRole.role == "adult"))
+                .select_from(LoginSessionModel)
+                .join(AccountModel)
+                .where(AccountModel.role_assignments.any(AccountRoleModel.role == "adult"))
             )
             == 1
         )
@@ -481,11 +479,13 @@ async def test_final_claim_failure_rolls_back_account_and_session(
     async with AsyncSession(database) as db:
         assert (
             await db.scalar(
-                select(Account.id).where(Account.role_assignments.any(AccountRole.role == "adult"))
+                select(AccountModel.id).where(
+                    AccountModel.role_assignments.any(AccountRoleModel.role == "adult")
+                )
             )
             is None
         )
-        assert await db.scalar(select(func.count()).select_from(LoginSession)) == 1
+        assert await db.scalar(select(func.count()).select_from(LoginSessionModel)) == 1
         assert await db.get(AdultInvitation, UUID(link["id"])) is not None
 
 

@@ -7,24 +7,24 @@ from datetime import datetime
 
 from sqlalchemy.ext.asyncio import AsyncEngine
 
-from tutorflow.modules.identity.application.ports import CodeDelivery
-from tutorflow.modules.identity.application.services.authentication import AuthenticationService
-from tutorflow.modules.identity.application.services.profiles import ProfileService
-from tutorflow.modules.identity.application.services.rate_limits import RateLimitService
-from tutorflow.modules.identity.application.services.registration import RegistrationService
-from tutorflow.modules.identity.application.services.roles import RoleService
-from tutorflow.modules.identity.application.services.sessions import SessionService
-from tutorflow.modules.identity.domain.policies import IdentityPolicy
-from tutorflow.modules.identity.infrastructure.delivery.sender import (
-    ObservedCodeDelivery,
+from tutorflow.modules.identity.delivery import ObservedCodeDelivery
+from tutorflow.modules.identity.domain import IdentityPolicy
+from tutorflow.modules.identity.registration import RegistrationService
+from tutorflow.modules.identity.repository import identity_transactions
+from tutorflow.modules.identity.security import (
+    ArgonPasswords,
+    IdentitySecurity,
+    PasswordHashingSettings,
+    ValidatedContacts,
 )
-from tutorflow.modules.identity.infrastructure.persistence.unit_of_work import (
-    PostgresIdentityUnitOfWork,
+from tutorflow.modules.identity.service import (
+    AuthenticationService,
+    CodeDelivery,
+    ProfileService,
+    RateLimitService,
+    RoleService,
+    SessionService,
 )
-from tutorflow.modules.identity.infrastructure.security.passwords import ArgonPasswords
-from tutorflow.modules.identity.infrastructure.security.settings import PasswordHashingSettings
-from tutorflow.modules.identity.infrastructure.security.tokens import IdentitySecurity
-from tutorflow.modules.identity.infrastructure.validation.contacts import ValidatedContacts
 from tutorflow.shared.infrastructure.metrics import Metrics
 
 
@@ -50,13 +50,13 @@ async def build_identity(
     dummy_hash = await passwords.hash(secrets.token_hex(32))
 
     policy = identity_policy or IdentityPolicy()
-    persistence = PostgresIdentityUnitOfWork(engine)
+    transaction = identity_transactions(engine)
     security = IdentitySecurity(secret)
     contacts = ValidatedContacts()
-    rate_limits = RateLimitService(persistence, security)
-    sessions = SessionService(persistence, security, policy, now_utc)
+    rate_limits = RateLimitService(transaction, security)
+    sessions = SessionService(transaction, security, policy, now_utc)
     registration = RegistrationService(
-        persistence,
+        transaction,
         passwords,
         ObservedCodeDelivery(delivery, metrics),
         security,
@@ -67,7 +67,7 @@ async def build_identity(
         contacts=contacts,
     )
     authentication = AuthenticationService(
-        persistence,
+        transaction,
         passwords,
         sessions,
         rate_limits,
@@ -81,6 +81,6 @@ async def build_identity(
         registration,
         authentication,
         sessions,
-        ProfileService(persistence),
-        RoleService(persistence, now_utc),
+        ProfileService(transaction),
+        RoleService(transaction, now_utc),
     ), rate_limits

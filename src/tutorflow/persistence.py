@@ -4,7 +4,7 @@ from tutorflow.modules.assignments.infrastructure.persistence.models import Assi
 from tutorflow.modules.assignments.infrastructure.persistence.test_models import InteractiveTestRow
 from tutorflow.modules.assignments.infrastructure.persistence.work_models import WorkRow
 from tutorflow.modules.groups.models import GroupsBase
-from tutorflow.modules.identity.infrastructure.persistence.models import IdentityBase
+from tutorflow.modules.identity.models import IdentityBase
 from tutorflow.modules.scheduling.infrastructure.models import SchedulingBase
 from tutorflow.modules.scheduling.infrastructure.persistence.availability_models import (
     AvailabilityRow,

@@ -2,7 +2,7 @@
 
 FastAPI, PostgreSQL, SQLAlchemy async, Alembic. Модульный монолит: `src/tutorflow/modules/{identity,students,groups,scheduling,assignments}`, общие примитивы в src/tutorflow/shared, сборка в src/tutorflow/composition.py, межмодульная координация в src/tutorflow/integrations. Требования — [docs](https://github.com/tutor-flow-org/docs).
 
-Пакет `tutorflow` устанавливается через uv из `src/tutorflow`. Рабочий каталог процесса — каталог развертывания с `alembic.ini` и `migrations/`; Docker устанавливает пакет без editable-режима.
+Пакет `tutorflow` устанавливается через uv из `src/tutorflow`. Корневой `__init__.py` необходим для uv_build; внутренние каталоги используют namespace-пакеты без пустых `__init__.py`. Публичные проекции остаются в `public.py`, без массовых реэкспортов. Рабочий каталог процесса — каталог развертывания с `alembic.ini` и `migrations/`; Docker устанавливает пакет без editable-режима.
 
 ## Запуск и проверка
 

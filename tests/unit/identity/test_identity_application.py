@@ -6,25 +6,28 @@ from unittest.mock import Mock
 
 import pytest
 
-from tutorflow.modules.identity.application.contracts import ContactInput
-from tutorflow.modules.identity.application.ports import (
-    CodeDelivery,
-    IdentityRepository,
-    Passwords,
+from tutorflow.modules.identity.domain import (
+    Contact,
+    ContactInput,
+    ContactKind,
+    IdentityPolicy,
     RegistrationDelivery,
+    Role,
 )
-from tutorflow.modules.identity.application.services.rate_limits import RateLimitService
-from tutorflow.modules.identity.application.services.registration import RegistrationService
-from tutorflow.modules.identity.application.services.sessions import SessionService
-from tutorflow.modules.identity.domain.policies import IdentityPolicy
-from tutorflow.modules.identity.domain.values import Contact, ContactKind, Role
-from tutorflow.modules.identity.infrastructure.security.tokens import IdentitySecurity
-from tutorflow.modules.identity.infrastructure.validation.contacts import ValidatedContacts
+from tutorflow.modules.identity.registration import RegistrationService
+from tutorflow.modules.identity.security import IdentitySecurity, ValidatedContacts
+from tutorflow.modules.identity.service import (
+    CodeDelivery,
+    IdentityStore,
+    Passwords,
+    RateLimitService,
+    SessionService,
+)
 
 
 class MemoryUnitOfWork:
     def __init__(self):
-        self.repository = Mock(spec=IdentityRepository)
+        self.repository = Mock(spec=IdentityStore)
         self.repository.find_registration_for_update.return_value = None
         self.active_transactions = 0
 
@@ -63,14 +66,14 @@ async def test_registration_selects_role_and_consumes_locked_challenge():
     delivery = Mock(spec=CodeDelivery)
     security = IdentitySecurity(b"test" * 8)
     policy = IdentityPolicy()
-    sessions = SessionService(storage, security, policy, lambda: now)
+    sessions = SessionService(storage.transaction, security, policy, lambda: now)
     service = RegistrationService(
-        storage,
+        storage.transaction,
         passwords,
         delivery,
         security,
         sessions,
-        RateLimitService(storage, security),
+        RateLimitService(storage.transaction, security),
         policy,
         lambda: now,
         contacts=ValidatedContacts(),
@@ -105,8 +108,7 @@ async def test_confirmation_checks_expiry_after_waiting_for_the_lock():
     from datetime import timedelta
     from uuid import uuid4
 
-    from tutorflow.modules.identity.domain.entities import Registration
-    from tutorflow.modules.identity.domain.exceptions import IdentityError
+    from tutorflow.modules.identity.domain import IdentityError, Registration
 
 
     now = datetime(2026, 11, 24, 8, tzinfo=UTC)
@@ -127,12 +129,12 @@ async def test_confirmation_checks_expiry_after_waiting_for_the_lock():
     clock = iter((now, now + timedelta(seconds=2))).__next__
     policy = IdentityPolicy()
     service = RegistrationService(
-        storage,
+        storage.transaction,
         Mock(spec=Passwords),
         Mock(spec=CodeDelivery),
         security,
-        SessionService(storage, security, policy, clock),
-        RateLimitService(storage, security),
+        SessionService(storage.transaction, security, policy, clock),
+        RateLimitService(storage.transaction, security),
         policy,
         clock,
         contacts=ValidatedContacts(),
@@ -154,9 +156,8 @@ async def test_login_rechecks_credentials_after_password_verification(rehash):
     from dataclasses import replace
     from uuid import uuid4
 
-    from tutorflow.modules.identity.application.services.authentication import AuthenticationService
-    from tutorflow.modules.identity.domain.entities import Account
-    from tutorflow.modules.identity.domain.exceptions import IdentityError
+    from tutorflow.modules.identity.domain import Account, IdentityError
+    from tutorflow.modules.identity.service import AuthenticationService
 
 
     now = datetime(2026, 11, 24, 8, tzinfo=UTC)
@@ -191,10 +192,10 @@ async def test_login_rechecks_credentials_after_password_verification(rehash):
     passwords.hash.side_effect = rehash_outside_transaction
     passwords.verify.side_effect = verify_outside_transaction
     service = AuthenticationService(
-        storage,
+        storage.transaction,
         passwords,
-        SessionService(storage, security, policy, lambda: now),
-        RateLimitService(storage, security),
+        SessionService(storage.transaction, security, policy, lambda: now),
+        RateLimitService(storage.transaction, security),
         policy,
         lambda: now,
         "dummy-hash",
@@ -217,7 +218,7 @@ async def test_login_rechecks_credentials_after_password_verification(rehash):
 async def test_registration_rejects_password_outside_policy_before_hashing(password):
     from uuid import uuid4
 
-    from tutorflow.modules.identity.domain.exceptions import IdentityError
+    from tutorflow.modules.identity.domain import IdentityError
 
 
     now = datetime(2026, 11, 24, 8, tzinfo=UTC)
@@ -227,12 +228,12 @@ async def test_registration_rejects_password_outside_policy_before_hashing(passw
     security = IdentitySecurity(b"test" * 8)
     policy = IdentityPolicy()
     service = RegistrationService(
-        storage,
+        storage.transaction,
         passwords,
         Mock(spec=CodeDelivery),
         security,
-        SessionService(storage, security, policy, lambda: now),
-        RateLimitService(storage, security),
+        SessionService(storage.transaction, security, policy, lambda: now),
+        RateLimitService(storage.transaction, security),
         policy,
         lambda: now,
         contacts=ValidatedContacts(),
@@ -259,12 +260,12 @@ async def test_registration_normalizes_contact_before_rate_limits_and_storage():
     security = IdentitySecurity(b"test" * 8)
     policy = IdentityPolicy()
     service = RegistrationService(
-        storage,
+        storage.transaction,
         Mock(spec=Passwords),
         Mock(spec=CodeDelivery),
         security,
-        SessionService(storage, security, policy, lambda: now),
-        RateLimitService(storage, security),
+        SessionService(storage.transaction, security, policy, lambda: now),
+        RateLimitService(storage.transaction, security),
         policy,
         lambda: now,
         contacts=ValidatedContacts(),
@@ -285,7 +286,7 @@ async def test_registration_normalizes_contact_before_rate_limits_and_storage():
 def identity_case():
     from types import SimpleNamespace
 
-    from tutorflow.modules.identity.application.services.authentication import AuthenticationService
+    from tutorflow.modules.identity.service import AuthenticationService
 
 
     now = datetime(2026, 11, 24, 8, tzinfo=UTC)
@@ -298,10 +299,10 @@ def identity_case():
     security = IdentitySecurity(b"test" * 8)
     policy = IdentityPolicy()
     service = AuthenticationService(
-        storage,
+        storage.transaction,
         passwords,
-        SessionService(storage, security, policy, lambda: now),
-        RateLimitService(storage, security),
+        SessionService(storage.transaction, security, policy, lambda: now),
+        RateLimitService(storage.transaction, security),
         policy,
         lambda: now,
         "dummy-hash",
@@ -309,12 +310,12 @@ def identity_case():
     )
 
     registration = RegistrationService(
-        storage,
+        storage.transaction,
         passwords,
         Mock(spec=CodeDelivery),
         security,
-        SessionService(storage, security, policy, lambda: now),
-        RateLimitService(storage, security),
+        SessionService(storage.transaction, security, policy, lambda: now),
+        RateLimitService(storage.transaction, security),
         policy,
         lambda: now,
         contacts=ValidatedContacts(),
@@ -332,7 +333,7 @@ def identity_case():
 @pytest.mark.parametrize("anyio_backend", ["asyncio"])
 @pytest.mark.br_001
 async def test_login_normalizes_contact_and_accepts_legacy_short_password(identity_case):
-    from tutorflow.modules.identity.domain.exceptions import IdentityError
+    from tutorflow.modules.identity.domain import IdentityError
 
 
     with pytest.raises(IdentityError, match="invalid_credentials"):
@@ -351,7 +352,7 @@ async def test_login_normalizes_contact_and_accepts_legacy_short_password(identi
 @pytest.mark.br_001
 @pytest.mark.parametrize("password", ["", "x" * 129])
 async def test_login_rejects_invalid_password_size_before_hashing(identity_case, password):
-    from tutorflow.modules.identity.domain.exceptions import IdentityError
+    from tutorflow.modules.identity.domain import IdentityError
 
 
     with pytest.raises(IdentityError, match="invalid_password"):
@@ -380,7 +381,7 @@ async def test_login_rejects_invalid_password_size_before_hashing(identity_case,
 async def test_scenarios_reject_invalid_contact_before_hashing_or_storage(
     identity_case, contact, operation
 ):
-    from tutorflow.modules.identity.domain.exceptions import IdentityError
+    from tutorflow.modules.identity.domain import IdentityError
 
 
     with pytest.raises(IdentityError, match="invalid_contact"):
@@ -401,7 +402,7 @@ async def test_scenarios_reject_invalid_contact_before_hashing_or_storage(
 async def test_registration_rejects_malformed_codes_before_hashing_or_storage(identity_case, code):
     from uuid import uuid4
 
-    from tutorflow.modules.identity.domain.exceptions import IdentityError
+    from tutorflow.modules.identity.domain import IdentityError
 
 
     with pytest.raises(IdentityError, match="challenge_invalid"):

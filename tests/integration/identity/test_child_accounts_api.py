@@ -18,7 +18,7 @@ from tests.students_testkit import (
     student_start,
     teacher,
 )
-from tutorflow.modules.identity.infrastructure.persistence.models import Account, LoginSession
+from tutorflow.modules.identity.models import AccountModel, LoginSessionModel
 
 
 pytestmark = pytest.mark.anyio
@@ -287,7 +287,7 @@ async def test_child_creation_races_with_invited_registration(client, inbox, ser
         assert (created.status_code, registered.status_code) in {(201, 400), (409, 201)}
 
         async with AsyncSession(database) as db:
-            assert await db.scalar(select(func.count(Account.id))) == 3
-            assert await db.scalar(select(func.count(LoginSession.account_id))) == (
+            assert await db.scalar(select(func.count(AccountModel.id))) == 3
+            assert await db.scalar(select(func.count(LoginSessionModel.account_id))) == (
                 2 if created.status_code == 201 else 3
             )

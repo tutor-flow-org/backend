@@ -4,34 +4,37 @@ from collections.abc import Callable
 from datetime import datetime
 from uuid import UUID, uuid4
 
-from tutorflow.modules.identity.application.contracts import ContactInput, SignedIn
-from tutorflow.modules.identity.application.ports import (
-    CodeDelivery,
-    ContactNormalizer,
-    DeliveryUnavailable,
-    IdentityRepository,
-    IdentityTokens,
-    IdentityUnitOfWork,
-    Passwords,
-)
-from tutorflow.modules.identity.application.services.rate_limits import RateLimitService
-from tutorflow.modules.identity.application.services.sessions import SessionService
-from tutorflow.modules.identity.domain.entities import Account, Registration
-from tutorflow.modules.identity.domain.exceptions import IdentityError
-from tutorflow.modules.identity.domain.policies import (
+from tutorflow.modules.identity.domain import (
+    Account,
+    ContactInput,
+    ContactKind,
+    IdentityError,
     IdentityPolicy,
+    Registration,
+    Role,
+    SignedIn,
     require_invited_role,
     validate_password,
     validate_registration_code,
 )
-from tutorflow.modules.identity.domain.values import ContactKind, Role
 from tutorflow.modules.identity.public import InvitedRegistrationProof
+from tutorflow.modules.identity.service import (
+    CodeDelivery,
+    ContactNormalizer,
+    DeliveryUnavailable,
+    IdentityStore,
+    IdentityTokens,
+    IdentityTransaction,
+    Passwords,
+    RateLimitService,
+    SessionService,
+)
 
 
 class RegistrationService:
     def __init__(
         self,
-        persistence: IdentityUnitOfWork,
+        transaction: IdentityTransaction,
         passwords: Passwords,
         delivery: CodeDelivery,
         security: IdentityTokens,
@@ -42,7 +45,7 @@ class RegistrationService:
         *,
         contacts: ContactNormalizer,
     ) -> None:
-        self.persistence = persistence
+        self.transaction = transaction
         self.passwords = passwords
         self.delivery = delivery
         self.security = security
@@ -87,7 +90,7 @@ class RegistrationService:
         challenge_id = uuid4()
         code = self.security.registration_code(challenge_id)
 
-        async with self.persistence.transaction() as repository:
+        async with self.transaction() as repository:
             may_register = await repository.find_account_by_contact(normalized) is None
             registration = Registration(
                 challenge_id,
@@ -115,7 +118,7 @@ class RegistrationService:
             return stored_id
 
     async def deliver_pending(self, challenge_id: UUID | None = None) -> bool:
-        async with self.persistence.transaction() as repository:
+        async with self.transaction() as repository:
             delivery = await repository.claim_registration_delivery(
                 challenge_id,
                 self.clock(),
@@ -133,7 +136,7 @@ class RegistrationService:
         except DeliveryUnavailable:
             pass
         else:
-            async with self.persistence.transaction() as repository:
+            async with self.transaction() as repository:
                 await repository.mark_registration_delivered(delivery)
 
         return True
@@ -148,7 +151,7 @@ class RegistrationService:
 
         await self.rate_limits.check("confirm-ip", ip, self.policy.confirmation_ip, now)
 
-        async with self.persistence.transaction() as repository:
+        async with self.transaction() as repository:
             challenge = await self.verify_code(repository, challenge_id, code)
 
         if challenge is None:
@@ -156,7 +159,7 @@ class RegistrationService:
 
         password_hash = await self.passwords.hash(password)
 
-        async with self.persistence.transaction() as repository:
+        async with self.transaction() as repository:
             challenge = await self.verify_code(repository, challenge_id, code)
 
             if challenge is not None:
@@ -180,7 +183,7 @@ class RegistrationService:
 
     async def verify_code(
         self,
-        repository: IdentityRepository,
+        repository: IdentityStore,
         challenge_id: UUID,
         code: str,
         invitation_id: UUID | None = None,
@@ -219,7 +222,7 @@ class RegistrationService:
 
         await self.rate_limits.check("confirm-ip", ip, self.policy.confirmation_ip, self.clock())
 
-        async with self.persistence.transaction() as repository:
+        async with self.transaction() as repository:
             challenge = await self.verify_code(
                 repository, challenge_id, code, invitation_id, role=role
             )

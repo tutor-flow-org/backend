@@ -13,7 +13,7 @@ from starlette.responses import Response
 
 from tutorflow.composition import Services
 from tutorflow.config import MonitoringSettings
-from tutorflow.modules.identity.infrastructure.monitoring import RegistrationMetrics
+from tutorflow.modules.identity.maintenance import RegistrationMetrics
 from tutorflow.shared.infrastructure.metrics import Metrics
 
 

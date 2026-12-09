@@ -33,20 +33,44 @@ FLAT_IMPORTS = {
 }
 
 
-def flat_forbidden(parts, layer, module_import, local_module):
+# Именованные подобласти не требуют лишних пакетов из одного файла.
+# Границы каждого дополнительного адаптера заданы явно.
+FLAT_SUBJECTS = {
+    "identity": {
+        "accounts": {"domain", "public", "service", "registration"},
+        "registration": {"domain", "public", "service"},
+        "router": FLAT_IMPORTS["router"] | {"registration"},
+        "security": {"domain"},
+        "delivery": {"domain", "service"},
+        "maintenance": {"domain", "models"},
+    },
+}
+
+ADAPTER_IMPORTS = {
+    "models": {"sqlalchemy"},
+    "repository": {"sqlalchemy"},
+    "security": {"argon2", "email_validator", "pydantic", "pydantic_settings"},
+    "delivery": {"aiosmtplib", "httpx", "structlog", "pydantic", "pydantic_settings"},
+    "maintenance": {"sqlalchemy", "prometheus_client"},
+}
+
+
+def flat_forbidden(parts, owner, layer, module_import, local_module):
     if layer == "domain":
         return parts[0] not in sys.stdlib_module_names and not (
             local_module and parts[3:4] == ["domain"]
         )
 
     if local_module:
-        return len(parts) < 4 or parts[3] not in FLAT_IMPORTS[layer]
+        allowed = FLAT_SUBJECTS.get(owner, {}).get(layer, FLAT_IMPORTS.get(layer, set()))
+
+        return len(parts) < 4 or parts[3] not in allowed
 
     if module_import:
         return False
 
     if parts[0] == "tutorflow":
-        if layer in {"models", "repository"}:
+        if layer in {"models", "repository", "delivery", "maintenance"}:
             return parts[:3] != ["tutorflow", "shared", "infrastructure"]
 
         if layer in {"schemas", "router"}:
@@ -54,17 +78,17 @@ def flat_forbidden(parts, layer, module_import, local_module):
 
         return True
 
-    if layer in {"service", "public"}:
-        return parts[0] not in sys.stdlib_module_names
+    if layer in ADAPTER_IMPORTS:
+        return parts[0] not in sys.stdlib_module_names and parts[0] not in ADAPTER_IMPORTS[layer]
 
-    if layer in {"models", "repository"}:
-        return parts[0] not in sys.stdlib_module_names and parts[0] != "sqlalchemy"
+    if layer in {"schemas", "router"}:
+        return parts[0] not in sys.stdlib_module_names and parts[0] not in {
+            "fastapi",
+            "pydantic",
+            "starlette",
+        }
 
-    return parts[0] not in sys.stdlib_module_names and parts[0] not in {
-        "fastapi",
-        "pydantic",
-        "starlette",
-    }
+    return parts[0] not in sys.stdlib_module_names
 
 
 def imports(node, package):
@@ -94,8 +118,8 @@ def is_forbidden(name, owner, layer, *, flat=False):
     if module_import and not local_module and target != ["public"]:
         return True
 
-    if flat and layer in FLAT_IMPORTS:
-        return flat_forbidden(parts, layer, module_import, local_module)
+    if flat and (layer in FLAT_IMPORTS or layer in FLAT_SUBJECTS.get(owner, {})):
+        return flat_forbidden(parts, owner, layer, module_import, local_module)
 
     if layer == "domain":
         return parts[0] not in sys.stdlib_module_names and not (

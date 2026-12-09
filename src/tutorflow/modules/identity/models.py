@@ -1,4 +1,4 @@
-"""SQLAlchemy-модели таблиц, которыми владеет Identity."""
+"""SQLAlchemy-модели таблиц Identity."""
 
 from datetime import datetime
 from uuid import UUID
@@ -13,7 +13,7 @@ class IdentityBase(DeclarativeBase):
     metadata = metadata
 
 
-class AccountRole(IdentityBase):
+class AccountRoleModel(IdentityBase):
     __tablename__ = "identity_account_roles"
     __table_args__ = (
         CheckConstraint(
@@ -27,7 +27,7 @@ class AccountRole(IdentityBase):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
 
-class Account(IdentityBase):
+class AccountModel(IdentityBase):
     __tablename__ = "identity_accounts"
     __table_args__ = (
         UniqueConstraint("contact_kind", "contact", name="uq_identity_account_contact"),
@@ -56,14 +56,14 @@ class Account(IdentityBase):
     pending_manager_id: Mapped[UUID | None] = mapped_column(
         ForeignKey("identity_accounts.id", ondelete="SET NULL"), index=True
     )
-    role_assignments: Mapped[list[AccountRole]] = relationship(
+    role_assignments: Mapped[list[AccountRoleModel]] = relationship(
         lazy="selectin", cascade="all, delete-orphan"
     )
     display_name: Mapped[str | None] = mapped_column(String(120))
     timezone: Mapped[str | None] = mapped_column(String(80))
 
 
-class Registration(IdentityBase):
+class RegistrationModel(IdentityBase):
     __tablename__ = "identity_registrations"
     __table_args__ = (
         CheckConstraint(
@@ -98,7 +98,7 @@ class Registration(IdentityBase):
     delivery_attempts: Mapped[int] = mapped_column(Integer, server_default="0")
 
 
-class LoginSession(IdentityBase):
+class LoginSessionModel(IdentityBase):
     __tablename__ = "identity_sessions"
     token_digest: Mapped[str] = mapped_column(String(64), primary_key=True)
     account_id: Mapped[UUID] = mapped_column(
@@ -107,7 +107,7 @@ class LoginSession(IdentityBase):
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
 
 
-class RateWindow(IdentityBase):
+class RateWindowModel(IdentityBase):
     __tablename__ = "identity_rate_windows"
     __table_args__ = (CheckConstraint("attempts > 0", name="ck_identity_rate_window_attempts"),)
     key: Mapped[str] = mapped_column(String(64), primary_key=True)

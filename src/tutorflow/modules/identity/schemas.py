@@ -1,4 +1,4 @@
-"""Входные и выходные схемы HTTP API аккаунта."""
+"""HTTP-схемы Identity."""
 
 from dataclasses import dataclass, field
 from typing import Annotated, Literal, Self
@@ -6,21 +6,19 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, PrivateAttr, SecretStr, model_validator
 
-from tutorflow.modules.identity.application.contracts import ContactInput
-from tutorflow.modules.identity.domain.entities import Account as DomainAccount
-from tutorflow.modules.identity.domain.policies import (
+from tutorflow.modules.identity.domain import (
+    CONTACT_MAX_LENGTH,
+    DISPLAY_NAME_MAX_LENGTH,
     PASSWORD_MAX_LENGTH,
     PASSWORD_MIN_LENGTH,
     REGISTRATION_CODE_DIGITS,
-)
-from tutorflow.modules.identity.domain.values import (
-    CONTACT_MAX_LENGTH,
-    DISPLAY_NAME_MAX_LENGTH,
     TIMEZONE_MAX_LENGTH,
+    ContactInput,
     ContactKind,
     ProfileChange,
     Role,
 )
+from tutorflow.modules.identity.domain import Account as DomainAccount
 
 
 class Input(BaseModel):

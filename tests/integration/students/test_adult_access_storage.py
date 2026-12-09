@@ -10,7 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from tests.identity_testkit import seed_account
 from tests.postgres_testkit import check_schema, migrate, migrated_schema
-from tutorflow.modules.identity.infrastructure.persistence.models import Registration
+from tutorflow.modules.identity.models import RegistrationModel
 from tutorflow.modules.students.infrastructure.persistence.adult_models import (
     AdultInvitation,
 )
@@ -113,7 +113,7 @@ async def test_upgrade_preserves_teacher_and_student_confirmations(cluster):
         async with AsyncSession(engine) as db, db.begin():
             for role, invitation in [("teacher", None), ("student", student_invitation)]:
                 await db.execute(
-                    insert(Registration).values(
+                    insert(RegistrationModel).values(
                         id=uuid4(),
                         role=role,
                         invitation_id=invitation,
@@ -130,7 +130,9 @@ async def test_upgrade_preserves_teacher_and_student_confirmations(cluster):
         await check_schema(engine)
 
         async with AsyncSession(engine) as db:
-            rows = (await db.scalars(select(Registration).order_by(Registration.role))).all()
+            rows = (
+                await db.scalars(select(RegistrationModel).order_by(RegistrationModel.role))
+            ).all()
 
             assert [(row.role, row.invitation_id, row.remaining_attempts) for row in rows] == [
                 ("student", student_invitation, 3),
@@ -139,7 +141,7 @@ async def test_upgrade_preserves_teacher_and_student_confirmations(cluster):
 
         async with AsyncSession(engine) as db, db.begin():
             await db.execute(
-                insert(Registration).values(
+                insert(RegistrationModel).values(
                     id=uuid4(),
                     role="adult",
                     invitation_id=uuid4(),
@@ -159,6 +161,8 @@ async def test_upgrade_preserves_teacher_and_student_confirmations(cluster):
 
         async with AsyncSession(engine) as db:
             assert (
-                await db.scalar(select(Registration.id).where(Registration.role == "adult"))
+                await db.scalar(
+                    select(RegistrationModel.id).where(RegistrationModel.role == "adult")
+                )
                 is not None
             )
