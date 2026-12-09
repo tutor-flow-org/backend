@@ -2,6 +2,7 @@
 
 import asyncio
 from collections.abc import Callable
+from math import isfinite
 
 
 class WorkerBusy(Exception):
@@ -10,7 +11,7 @@ class WorkerBusy(Exception):
 
 class BoundedWorker:
     def __init__(self, limit: int, wait_timeout: float) -> None:
-        if limit < 1 or wait_timeout <= 0:
+        if limit < 1 or not isfinite(wait_timeout) or wait_timeout <= 0:
             raise ValueError("Недопустимый лимит фоновых вычислений")
 
         self._slots = asyncio.Semaphore(limit)

@@ -14,10 +14,10 @@ def test_active_invitations_reserve_available_capacity():
     policy.require_connection_space(1)
 
     for connections, invitations in [(0, 2), (1, 1), (2, 0)]:
-        with pytest.raises(StudentError):
+        with pytest.raises(StudentError, match="^adult_limit_reached$"):
             policy.require_invitation_space(connections, invitations)
 
-    with pytest.raises(StudentError):
+    with pytest.raises(StudentError, match="^adult_limit_reached$"):
         policy.require_connection_space(2)
 
 

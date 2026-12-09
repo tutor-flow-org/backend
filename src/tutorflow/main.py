@@ -114,6 +114,9 @@ def expected_revisions() -> set[str]:
 
 @asynccontextmanager
 async def application_lifespan(application: FastAPI) -> AsyncGenerator[None]:
+    if application.state.owns_services:
+        application.state.services_lock = Lock()
+
     try:
         yield
     finally:

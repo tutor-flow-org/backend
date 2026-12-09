@@ -36,7 +36,21 @@ async def test_smtp_requires_a_trusted_certificate():
 @pytest.mark.anyio
 @pytest.mark.parametrize("anyio_backend", ["asyncio"])
 @pytest.mark.parametrize(
-    "result,accepted", [({"id": 1}, True), ({"error_code": 1}, False), ({"id": True}, False)]
+    "result,accepted",
+    [
+        ({"id": 1}, True),
+        ({"error_code": 1}, False),
+        ({"id": 1, "error_code": 0}, False),
+        ({"id": 1, "error": None}, False),
+        ({"id": True}, False),
+        ({"id": 0}, False),
+        ({"id": -1}, False),
+        ({"id": "1"}, False),
+        ({"id": 1.0}, False),
+        ({}, False),
+        ([], False),
+        (None, False),
+    ],
 )
 async def test_sms_provider_result_is_checked_asynchronously(monkeypatch, result, accepted):
     from urllib.parse import parse_qs

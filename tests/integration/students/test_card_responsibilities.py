@@ -123,10 +123,13 @@ async def test_concurrent_first_student_and_adult_connections_assign_only_one_re
 
         assert [response.status_code for response in responses] == [201, 201]
 
-        account_ids = [(await person.get(f"{BASE}/me")).json()["id"] for person in (adult, student)]
+        accounts = {
+            (await person.get(f"{BASE}/me")).json()["id"]: role
+            for person, role in ((adult, "adult"), (student, "student"))
+        }
         assigned = (
             await client.get(f"{BASE}/students/cards/{item['id']}/responsibilities/scheduling")
         ).json()
 
-        assert assigned["account_id"] in account_ids
-        assert assigned["role"] in ("student", "adult")
+        assert assigned["account_id"] in accounts
+        assert assigned["role"] == accounts[assigned["account_id"]]

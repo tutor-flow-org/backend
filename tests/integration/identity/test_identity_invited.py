@@ -31,7 +31,7 @@ async def test_confirmation_is_bound_to_role_and_specific_invitation(client, inb
 
     assert (await finish(client, str(challenge), code)).status_code == 400
 
-    with pytest.raises(IdentityError):
+    with pytest.raises(IdentityError, match="challenge_invalid"):
         await registration.prepare_invited(
             challenge, code, PASSWORD, uuid4(), "test-client", role=Role.STUDENT
         )
