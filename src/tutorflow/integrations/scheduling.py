@@ -5,12 +5,12 @@ from contextlib import asynccontextmanager
 from decimal import Decimal
 from uuid import UUID
 
-from sqlalchemy import select
+from sqlalchemy import select, true
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
 from tutorflow.integrations.cards import PostgresCardAccess
-from tutorflow.modules.groups import LessonGroup, LessonGroupMember
-from tutorflow.modules.groups.models import MembershipModel
+from tutorflow.modules.groups import GroupRecipients, LessonGroup, LessonGroupMember
+from tutorflow.modules.groups.models import GroupModel, MembershipModel
 from tutorflow.modules.groups.repository import GroupRepository
 from tutorflow.modules.identity import Role
 from tutorflow.modules.scheduling.application.availability_contracts import AvailabilityTransaction
@@ -85,6 +85,53 @@ class PostgresLessonGroups:
         members = await self.groups.list_members(group_id, None, limit)
 
         return tuple(LessonGroupMember(member.card_id, member.price.amount) for member in members)
+
+    async def recipient_groups(
+        self, group_ids: tuple[UUID, ...], teacher_id: UUID, limit: int, *, lock: bool
+    ) -> dict[UUID, GroupRecipients]:
+        if not group_ids:
+            return {}
+
+        query = (
+            select(GroupModel)
+            .where(GroupModel.id.in_(group_ids), GroupModel.teacher_id == teacher_id)
+            .order_by(GroupModel.id)
+        )
+
+        if lock:
+            query = query.with_for_update().execution_options(populate_existing=True)
+
+        groups = {
+            group.id: LessonGroup(group.id, group.teacher_id, group.name, group.archived)
+            for group in await self.db.scalars(query)
+        }
+
+        if not groups:
+            return {}
+
+        # LIMIT применяется к каждой группе отдельно, как при одиночном чтении.
+        members = (
+            select(MembershipModel.card_id)
+            .where(MembershipModel.group_id == GroupModel.id)
+            .order_by(MembershipModel.card_id)
+            .limit(limit)
+            .lateral()
+        )
+        cards: dict[UUID, list[UUID]] = {group_id: [] for group_id in groups}
+        rows = await self.db.execute(
+            select(GroupModel.id, members.c.card_id)
+            .join(members, true())
+            .where(GroupModel.id.in_(groups), GroupModel.teacher_id == teacher_id)
+            .order_by(GroupModel.id, members.c.card_id)
+        )
+
+        for group_id, card_id in rows:
+            cards[group_id].append(card_id)
+
+        return {
+            group_id: GroupRecipients(group, tuple(cards[group_id]))
+            for group_id, group in groups.items()
+        }
 
     async def prices(self, group_id: UUID, card_ids: tuple[UUID, ...]) -> dict[UUID, Decimal]:
         if not card_ids:

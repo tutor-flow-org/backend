@@ -1,7 +1,8 @@
 """Транзакционные операции индивидуальных назначений и неизменяемых снимков."""
 
 from collections import defaultdict
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
+from itertools import batched
 from uuid import UUID
 
 from sqlalchemy import delete, insert, select, update
@@ -25,6 +26,10 @@ from tutorflow.modules.assignments.infrastructure.persistence.work_models import
     WorkItemRow,
     WorkRow,
 )
+
+
+WORK_INSERT_BATCH_SIZE = 100
+FILE_INSERT_BATCH_SIZE = 1000
 
 
 def encode_item(item: WorkItem) -> tuple[str, WorkItemData]:
@@ -102,49 +107,62 @@ class PostgresWorkRepository(PostgresTestsRepository):
             for row in rows
         ]
 
-    async def add_work(self, work: Work) -> None:
-        await self.db.execute(
-            insert(WorkRow).values(
-                id=work.id,
-                batch_id=work.batch_id,
-                teacher_id=work.teacher_id,
-                card_id=work.card_id,
-                lesson_id=work.lesson_id,
-                title=work.title,
-                created_at=work.created_at,
-                opens_at=work.opens_at,
-                due_at=work.due_at,
-                allow_late=work.allow_late,
-                cancelled_at=work.cancelled_at,
-            )
-        )
-
-        items: list[dict[str, object]] = []
-        files: list[dict[str, object]] = []
-
-        for position, item in enumerate(work.items):
-            kind, snapshot = encode_item(item)
-
-            items.append(
-                dict(
-                    work_id=work.id,
-                    item_id=item.id,
-                    teacher_id=work.teacher_id,
-                    position=position,
-                    kind=kind,
-                    snapshot=snapshot,
-                    started_at=item.started_at,
-                )
-            )
-            files.extend(
-                dict(work_id=work.id, item_id=item.id, teacher_id=work.teacher_id, file_id=file_id)
-                for file_id in item.file_ids
+    async def add_works(self, works: list[Work]) -> None:
+        for batch in batched(works, WORK_INSERT_BATCH_SIZE, strict=False):
+            await self.db.execute(
+                insert(WorkRow),
+                [
+                    dict(
+                        id=work.id,
+                        batch_id=work.batch_id,
+                        teacher_id=work.teacher_id,
+                        card_id=work.card_id,
+                        lesson_id=work.lesson_id,
+                        title=work.title,
+                        created_at=work.created_at,
+                        opens_at=work.opens_at,
+                        due_at=work.due_at,
+                        allow_late=work.allow_late,
+                        cancelled_at=work.cancelled_at,
+                    )
+                    for work in batch
+                ],
             )
 
-        await self.db.execute(insert(WorkItemRow), items)
 
-        if files:
-            await self.db.execute(insert(WorkFileRow), files)
+        def item_rows() -> Iterator[dict[str, object]]:
+            for work in works:
+                for position, item in enumerate(work.items):
+                    kind, snapshot = encode_item(item)
+
+                    yield dict(
+                        work_id=work.id,
+                        item_id=item.id,
+                        teacher_id=work.teacher_id,
+                        position=position,
+                        kind=kind,
+                        snapshot=snapshot,
+                        started_at=item.started_at,
+                    )
+
+
+        def file_rows() -> Iterator[dict[str, UUID]]:
+            for work in works:
+                for item in work.items:
+                    for file_id in item.file_ids:
+                        yield dict(
+                            work_id=work.id,
+                            item_id=item.id,
+                            teacher_id=work.teacher_id,
+                            file_id=file_id,
+                        )
+
+
+        for batch in batched(item_rows(), WORK_INSERT_BATCH_SIZE, strict=False):
+            await self.db.execute(insert(WorkItemRow), list(batch))
+
+        for batch in batched(file_rows(), FILE_INSERT_BATCH_SIZE, strict=False):
+            await self.db.execute(insert(WorkFileRow), list(batch))
 
     async def find_work(
         self, teacher_id: UUID, work_id: UUID, *, lock: bool = False

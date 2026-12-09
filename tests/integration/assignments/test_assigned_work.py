@@ -4,7 +4,7 @@ from datetime import UTC, datetime, timedelta
 from uuid import UUID
 
 import pytest
-from sqlalchemy import update
+from sqlalchemy import event, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from tests.identity_testkit import IDENTITY_SECRET
@@ -44,6 +44,56 @@ async def detail(client, work_id):
     assert response.status_code == 200, response.text
 
     return response.json()
+
+
+async def test_work_creation_batches_recipients_items_and_shared_file(client, inbox, database):
+    headers = await teacher(client, inbox, "batch-works@example.com")
+    cards = [await card(client, headers) for _ in range(20)]
+    uploaded = await upload(client, headers, "task.txt", b"work", "text/plain")
+
+    assert uploaded.status_code == 201
+
+    file_id = uploaded.json()["id"]
+    statements: list[str] = []
+
+
+    def observe(conn, cursor, statement, parameters, context, executemany):
+        statements.append(statement)
+
+
+    async def create(count):
+        statements.clear()
+
+        batch = await assign(
+            client,
+            headers,
+            card_ids=[item["id"] for item in cards[:count]],
+            items=[
+                {"material": {"text": "first", "file_ids": [file_id]}},
+                {"material": {"text": "second", "file_ids": [file_id]}},
+            ],
+        )
+
+        return batch, len(statements)
+
+
+    event.listen(database.sync_engine, "before_cursor_execute", observe)
+
+    try:
+        _, small_count = await create(3)
+        batch, large_count = await create(20)
+    finally:
+        event.remove(database.sync_engine, "before_cursor_execute", observe)
+
+    assert {work["card_id"] for work in batch["works"]} == {item["id"] for item in cards}
+
+    for work in batch["works"]:
+        saved = await detail(client, work["id"])
+
+        assert [item["material"]["text"] for item in saved["items"]] == ["first", "second"]
+        assert [item["id"] for item in saved["items"]] == batch["item_ids"]
+
+    assert large_count <= small_count + 3
 
 
 @pytest.mark.br_122

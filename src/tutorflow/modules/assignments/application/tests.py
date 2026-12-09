@@ -4,6 +4,7 @@ from dataclasses import replace
 from uuid import UUID, uuid4
 
 from tutorflow.modules.assignments.application.bank import (
+    lock_collections,
     owned_collection,
     require_page_size,
     require_teacher,
@@ -102,8 +103,7 @@ class TestService:
 
         collections = tuple(sorted(unique_ids(draft.collection_ids, MAX_COLLECTIONS)))
 
-        for collection_id in collections:
-            await owned_collection(repository, actor, collection_id, lock=True)
+        await lock_collections(repository, actor, collections)
 
         title = draft.title or Assignment.suggest_title(content, files) or DEFAULT_QUESTION_TITLE
         question = BankQuestion(

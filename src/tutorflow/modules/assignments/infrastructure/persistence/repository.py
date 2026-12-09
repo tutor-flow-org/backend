@@ -224,6 +224,23 @@ class PostgresAssignmentsRepository:
 
         return to_collection(row) if row is not None else None
 
+    async def find_collections(
+        self, teacher_id: UUID, collection_ids: tuple[UUID, ...], *, lock: bool
+    ) -> dict[UUID, AssignmentCollection]:
+        if not collection_ids:
+            return {}
+
+        query = (
+            select(CollectionRow)
+            .where(CollectionRow.id.in_(collection_ids), CollectionRow.teacher_id == teacher_id)
+            .order_by(CollectionRow.id)
+        )
+
+        if lock:
+            query = query.with_for_update()
+
+        return {row.id: to_collection(row) for row in await self.db.scalars(query)}
+
     async def list_collections(
         self, teacher_id: UUID, after_id: UUID | None, limit: int
     ) -> list[AssignmentCollection]:

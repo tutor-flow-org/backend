@@ -3,13 +3,12 @@
 from contextlib import AbstractAsyncContextManager
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Protocol
+from typing import ClassVar, Protocol
 from uuid import UUID
 
 from tutorflow.modules.assignments.application.contracts import AssignmentDraft, Download
 from tutorflow.modules.assignments.application.test_contracts import TestsRepository
 from tutorflow.modules.assignments.domain.entities import MaterialFile
-from tutorflow.modules.assignments.domain.exceptions import AssignmentError
 from tutorflow.modules.assignments.domain.work import Work, WorkItem
 from tutorflow.modules.groups import LessonGroups
 from tutorflow.modules.scheduling import AssignmentLessons
@@ -17,33 +16,31 @@ from tutorflow.modules.students import CardAccess
 
 
 @dataclass(frozen=True)
-class WorkSource:
-    assignment_id: UUID | None = None
-    test_id: UUID | None = None
-    material: AssignmentDraft | None = None
-    history_work_id: UUID | None = None
-    history_item_id: UUID | None = None
+class AssignmentSource:
+    assignment_id: UUID
+    save_to_bank: ClassVar[bool] = False
+
+
+@dataclass(frozen=True)
+class TestSource:
+    test_id: UUID
+    save_to_bank: ClassVar[bool] = False
+
+
+@dataclass(frozen=True)
+class InlineMaterialSource:
+    material: AssignmentDraft
     save_to_bank: bool = False
 
-    def __post_init__(self) -> None:
-        history = self.history_work_id is not None
 
-        if (
-            history != (self.history_item_id is not None)
-            or sum(
-                (
-                    self.assignment_id is not None,
-                    self.test_id is not None,
-                    self.material is not None,
-                    history,
-                )
-            )
-            != 1
-            or self.save_to_bank
-            and self.material is None
-            and not history
-        ):
-            raise AssignmentError("invalid_work")
+@dataclass(frozen=True)
+class HistorySource:
+    work_id: UUID
+    item_id: UUID
+    save_to_bank: bool = False
+
+
+type WorkSource = AssignmentSource | TestSource | InlineMaterialSource | HistorySource
 
 
 @dataclass(frozen=True)
@@ -95,7 +92,7 @@ class SavedMaterial:
 
 
 class WorkRepository(TestsRepository, Protocol):
-    async def add_work(self, work: Work) -> None: ...
+    async def add_works(self, works: list[Work]) -> None: ...
 
     async def find_work(
         self, teacher_id: UUID, work_id: UUID, *, lock: bool = False

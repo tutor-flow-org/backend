@@ -19,6 +19,7 @@ from tutorflow.modules.scheduling.application.lesson_service import (
     require_teacher,
 )
 from tutorflow.modules.scheduling.application.series_contracts import (
+    OccurrenceState,
     OwnSeriesResult,
     PreparedOccurrence,
     RecurrenceDraft,
@@ -44,6 +45,24 @@ from tutorflow.modules.scheduling.domain.series import (
     SeriesSegment,
 )
 from tutorflow.modules.scheduling.domain.values import RevisionKind
+
+
+@dataclass(frozen=True)
+class NewOccurrence:
+    segment: SeriesSegment
+    occurrence: RecurrenceOccurrence
+
+
+@dataclass(frozen=True)
+class SuppressionChange:
+    lesson_id: UUID
+    suppressed: bool
+
+
+@dataclass(frozen=True)
+class MaterializationPlan:
+    changes: tuple[NewOccurrence | SuppressionChange, ...]
+    conflicts: tuple[RecurrenceConflict, ...]
 
 
 class SeriesMaterializer:
@@ -97,26 +116,21 @@ class SeriesMaterializer:
             original_date=occurrence.local_date,
         )
 
-    async def prepare(
+    async def plan(
         self,
-        unit: SeriesTransaction,
         series: LessonSeries,
+        existing: list[OccurrenceState],
         start: datetime,
         end: datetime,
         now: datetime,
-        actor_id: UUID,
-    ) -> tuple[RecurrenceConflict, ...]:
-        existing = await unit.series.occurrences(
-            series.id, start=start, end=end, limit=self.policy.expansion_limit + 1
-        )
-
+    ) -> MaterializationPlan:
         self.require_budget(len(existing))
 
         by_key = {(item.segment_id, item.local_date): item for item in existing}
         preserved_dates = {item.local_date for item in existing if item.customized}
         conflicts: list[RecurrenceConflict] = []
         prepared = 0
-        pending: list[PreparedOccurrence] = []
+        changes: list[NewOccurrence | SuppressionChange] = []
 
         for segment in series.segments:
             duration = max(
@@ -164,45 +178,107 @@ class SeriesMaterializer:
                 paused = series.paused(occurrence.starts_at)
 
                 if old is not None:
-                    if old.lesson.conditions.starts_at <= now:
+                    if old.starts_at <= now:
                         continue
 
                     if paused != old.suppressed:
-                        changed = replace(
-                            old.lesson, deleted=paused, version=old.lesson.version + 1
-                        )
-
-                        if pending:
-                            await unit.series.add_prepared(pending)
-                            pending.clear()
-
-                        await self.save_change(unit, changed, actor_id, now)
-                        await unit.series.set_suppressed(old.lesson.id, paused)
+                        changes.append(SuppressionChange(old.lesson_id, paused))
 
                     continue
 
                 if paused:
                     continue
 
-                lesson = self.build_lesson(series, segment, occurrence)
-                fingerprint = sha256(str(lesson.id).encode()).hexdigest()
+                changes.append(NewOccurrence(segment, occurrence))
 
-                pending.append(
-                    PreparedOccurrence(
-                        SeriesOccurrence(series.id, segment.id, occurrence.local_date, lesson),
-                        fingerprint,
-                        LessonRevision(uuid4(), actor_id, now, RevisionKind.CREATED, lesson),
-                    )
+        return MaterializationPlan(tuple(changes), tuple(conflicts))
+
+    async def read_prepared(
+        self,
+        unit: SeriesTransaction,
+        series: LessonSeries,
+        start: datetime,
+        end: datetime,
+        now: datetime,
+    ) -> tuple[RecurrenceConflict, ...] | None:
+        states = await unit.series.preparation_state(
+            series, start, end, self.policy.expansion_limit + 1
+        )
+
+        if states is None:
+            return None
+
+        plan = await self.plan(series, states, start, end, now)
+
+        return None if plan.changes else plan.conflicts
+
+    async def prepare(
+        self,
+        unit: SeriesTransaction,
+        series: LessonSeries,
+        start: datetime,
+        end: datetime,
+        now: datetime,
+        actor_id: UUID,
+    ) -> tuple[RecurrenceConflict, ...]:
+        existing = await unit.series.occurrences(
+            series.id, start=start, end=end, limit=self.policy.expansion_limit + 1
+        )
+        plan = await self.plan(
+            series,
+            [
+                OccurrenceState(
+                    item.lesson.id,
+                    item.segment_id,
+                    item.local_date,
+                    item.lesson.conditions.starts_at,
+                    item.customized,
+                    item.suppressed,
                 )
+                for item in existing
+            ],
+            start,
+            end,
+            now,
+        )
+        lessons = {item.lesson.id: item.lesson for item in existing}
+        pending: list[PreparedOccurrence] = []
 
-                if len(pending) >= 100:
+        for change in plan.changes:
+            if isinstance(change, SuppressionChange):
+                if pending:
                     await unit.series.add_prepared(pending)
                     pending.clear()
+
+                old = lessons[change.lesson_id]
+                changed = replace(old, deleted=change.suppressed, version=old.version + 1)
+
+                await self.save_change(unit, changed, actor_id, now)
+                await unit.series.set_suppressed(old.id, change.suppressed)
+
+                continue
+
+            segment = change.segment
+            occurrence = change.occurrence
+            lesson = self.build_lesson(series, segment, occurrence)
+            fingerprint = sha256(str(lesson.id).encode()).hexdigest()
+
+            pending.append(
+                PreparedOccurrence(
+                    SeriesOccurrence(series.id, segment.id, occurrence.local_date, lesson),
+                    fingerprint,
+                    LessonRevision(uuid4(), actor_id, now, RevisionKind.CREATED, lesson),
+                )
+            )
+
+            if len(pending) >= 100:
+                await unit.series.add_prepared(pending)
+                pending.clear()
 
         if pending:
             await unit.series.add_prepared(pending)
 
-        return tuple(conflicts)
+        return plan.conflicts
 
 
 @dataclass(frozen=True)
@@ -240,8 +316,7 @@ async def lock_series(
 ) -> LessonSeries:
     initial = await owned_series(unit, actor, series_id)
 
-    for card_id in participant_ids(initial):
-        await unit.cards.find_owned(card_id, actor.account_id, lock=True)
+    await unit.cards.find_owned_many(participant_ids(initial), actor.account_id, lock=True)
 
     await unit.lessons.lock_calendar(actor.account_id)
 
@@ -781,6 +856,15 @@ class SeriesQueryService:
         start, end = require_range(start, end, 1, self.runtime.lesson_policy)
 
         async with self.runtime.persistence.transaction() as unit:
+            series = await owned_series(unit, actor, series_id)
+            conflicts = await self.runtime.materializer.read_prepared(
+                unit, series, start, end, self.runtime.clock()
+            )
+
+        if conflicts is not None:
+            return SeriesResult(series, self.runtime.clock(), conflicts=conflicts)
+
+        async with self.runtime.persistence.transaction() as unit:
             series = await lock_series(unit, actor, series_id)
             conflicts = await self.runtime.materializer.prepare(
                 unit, series, start, end, self.runtime.clock(), actor.account_id
@@ -870,14 +954,20 @@ class SeriesCalendarPreparation:
 
         for series in rows:
             async with self.runtime.persistence.transaction() as unit:
-                for identifier in sorted(
-                    {
-                        part.card_id
-                        for segment in series.segments
-                        for part in segment.template.participants
-                    }
-                ):
-                    await unit.cards.find_owned(identifier, owner_id, lock=True)
+                conflicts = await self.runtime.materializer.read_prepared(
+                    unit, series, start, end, self.runtime.clock()
+                )
+
+            if conflicts is not None:
+                if conflicts:
+                    raise LessonError("series_time_conflict")
+
+                continue
+
+            # При необходимости записи повторно читаем состояние после тех же
+            # блокировок, что и при остальных изменениях календаря.
+            async with self.runtime.persistence.transaction() as unit:
+                await unit.cards.find_owned_many(participant_ids(series), owner_id, lock=True)
 
                 await unit.lessons.lock_calendar(owner_id)
 
