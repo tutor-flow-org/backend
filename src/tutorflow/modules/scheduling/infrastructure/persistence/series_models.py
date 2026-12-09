@@ -21,6 +21,7 @@ from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from tutorflow.database import Base
+from tutorflow.modules.scheduling.infrastructure.persistence.series_snapshots import SeriesSnapshot
 
 
 class SeriesRow(Base):
@@ -35,7 +36,7 @@ class SeriesRow(Base):
     version: Mapped[int] = mapped_column(Integer)
     request_id: Mapped[UUID | None] = mapped_column()
     fingerprint: Mapped[str] = mapped_column(String(64))
-    snapshot: Mapped[dict] = mapped_column(JSONB)
+    snapshot: Mapped[SeriesSnapshot] = mapped_column(JSONB)
 
 
 class SeriesMemberRow(Base):
@@ -99,4 +100,4 @@ class SeriesRevisionRow(Base):
     actor_id: Mapped[UUID] = mapped_column()
     happened_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     kind: Mapped[str] = mapped_column(String(20))
-    snapshot: Mapped[dict] = mapped_column(JSONB)
+    snapshot: Mapped[SeriesSnapshot] = mapped_column(JSONB)

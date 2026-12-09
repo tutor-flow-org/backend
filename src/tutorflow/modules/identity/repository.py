@@ -1,6 +1,6 @@
 """PostgreSQL-запросы и фабрика транзакций Identity."""
 
-from collections.abc import AsyncIterator, Callable
+from collections.abc import AsyncGenerator, Callable
 from contextlib import AbstractAsyncContextManager, asynccontextmanager
 from datetime import datetime, timedelta
 from uuid import UUID
@@ -350,7 +350,7 @@ def identity_transactions(
 
 
     @asynccontextmanager
-    async def transaction() -> AsyncIterator[IdentityRepository]:
+    async def transaction() -> AsyncGenerator[IdentityRepository]:
         async with sessions.begin() as db:
             yield IdentityRepository(db)
 

@@ -35,8 +35,13 @@ def inbox() -> Inbox:
 
 
 @pytest.fixture
-async def services(database: AsyncEngine, inbox: Inbox) -> Services:
-    return await build_services(database, IDENTITY_SECRET, inbox, secure_cookie=True)
+async def services(database: AsyncEngine, inbox: Inbox) -> AsyncIterator[Services]:
+    services = await build_services(database, IDENTITY_SECRET, inbox, secure_cookie=True)
+
+    try:
+        yield services
+    finally:
+        await services.close_workers()
 
 
 @pytest.fixture

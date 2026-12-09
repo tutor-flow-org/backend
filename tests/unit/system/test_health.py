@@ -28,14 +28,13 @@ def test_lifespan_releases_only_owned_services():
 
     async def run():
         application = create_app()
-        engine = SimpleNamespace(dispose=AsyncMock())
-        services = SimpleNamespace(engine=engine)
+        services = SimpleNamespace(aclose=AsyncMock())
         application.state.services = services
 
         async with application_lifespan(application):
             assert application.state.services is services
 
-        engine.dispose.assert_awaited_once()
+        services.aclose.assert_awaited_once()
         assert application.state.services is None
 
         application.state.owns_services = False
@@ -44,7 +43,7 @@ def test_lifespan_releases_only_owned_services():
         async with application_lifespan(application):
             pass
 
-        engine.dispose.assert_awaited_once()
+        services.aclose.assert_awaited_once()
         assert application.state.services is services
 
 

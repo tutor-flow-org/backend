@@ -122,7 +122,7 @@ async def main() -> int:
         return 1
     finally:
         if services is not None:
-            await services.engine.dispose()
+            await services.aclose()
 
         structlog.contextvars.clear_contextvars()
 

@@ -144,7 +144,9 @@ class LessonParticipantBuilder:
             raise LessonError("lesson_duplicate_participant")
 
         requested_ids = {command.card_id for command in commands}
-        previous_ids = {item.card_id for item in previous.participants} if previous else set()
+        previous_ids: set[UUID] = (
+            {item.card_id for item in previous.participants} if previous else set()
+        )
         lock_ids = requested_ids | previous_ids | set(extra_card_ids)
 
         cards: dict[UUID, CardReference] = {}
@@ -206,7 +208,7 @@ class LessonParticipantBuilder:
             or previous.conditions.duration_minutes != conditions.duration_minutes
         )
         previous_parts = {item.card_id: item for item in previous.participants} if previous else {}
-        result = []
+        result: list[LessonParticipant] = []
 
         for command in sources.commands:
             old = previous_parts.get(command.card_id)

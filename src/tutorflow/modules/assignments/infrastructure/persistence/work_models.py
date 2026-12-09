@@ -17,6 +17,18 @@ from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from tutorflow.database import Base
+from tutorflow.modules.assignments.infrastructure.persistence.test_models import (
+    ContentData,
+    TestData,
+)
+
+
+class MaterialData(ContentData):
+    title: str
+    description: str | None
+
+
+type WorkItemData = MaterialData | TestData
 
 
 class WorkRow(Base):
@@ -73,7 +85,7 @@ class WorkItemRow(Base):
     teacher_id: Mapped[UUID] = mapped_column()
     position: Mapped[int] = mapped_column(Integer)
     kind: Mapped[str] = mapped_column(String(10))
-    snapshot: Mapped[dict] = mapped_column(JSONB)
+    snapshot: Mapped[WorkItemData] = mapped_column(JSONB)
     started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 

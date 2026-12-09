@@ -1,6 +1,6 @@
 """Сборка общей PostgreSQL-транзакции Students и участника Identity."""
 
-from collections.abc import AsyncIterator
+from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from uuid import UUID
 
@@ -28,7 +28,7 @@ class PostgresStudentsUnitOfWork:
         self.registration = registration
 
     @asynccontextmanager
-    async def transaction(self) -> AsyncIterator[StudentsTransaction]:
+    async def transaction(self) -> AsyncGenerator[StudentsTransaction]:
         async with self.sessions.begin() as db:
             yield StudentsTransaction(
                 StudentRepository(db),

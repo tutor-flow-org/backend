@@ -67,9 +67,8 @@ def test_cancelled_upload_keeps_worker_slot_until_validation_finishes(monkeypatc
         finally:
             release.set()
 
-        await asyncio.gather(*tuple(validator._jobs))
-
         assert await validator.validate("c.txt", "text/plain", b"c") == "text/plain"
+        await validator.aclose()
 
 
     monkeypatch.setattr(validation, "validate_file", slow_validation)

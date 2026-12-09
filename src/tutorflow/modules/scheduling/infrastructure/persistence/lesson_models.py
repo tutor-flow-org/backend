@@ -22,6 +22,7 @@ from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from tutorflow.database import Base
+from tutorflow.modules.scheduling.infrastructure.persistence.lesson_snapshots import LessonSnapshot
 
 
 class LessonRow(Base):
@@ -129,7 +130,7 @@ class LessonRevisionRow(Base):
     happened_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     kind: Mapped[str] = mapped_column(String(20))
     schema_version: Mapped[int] = mapped_column(Integer, server_default="1")
-    snapshot: Mapped[dict] = mapped_column(JSONB)
+    snapshot: Mapped[LessonSnapshot] = mapped_column(JSONB)
 
 
 class TeachingPreferencesRow(Base):

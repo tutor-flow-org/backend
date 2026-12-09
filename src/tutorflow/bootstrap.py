@@ -1,5 +1,6 @@
 """Сборка сценариев из PostgreSQL-репозиториев и внешних адаптеров."""
 
+from asyncio import TaskGroup
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -12,11 +13,12 @@ from tutorflow.integrations.groups import build_groups
 from tutorflow.modules.assignments.application.bank import AssignmentService
 from tutorflow.modules.assignments.application.tests import TestService
 from tutorflow.modules.assignments.application.work import WorkService
+from tutorflow.modules.assignments.infrastructure.validation import SafeFileValidator
 from tutorflow.modules.groups.service import GroupService
 from tutorflow.modules.identity.delivery import ConfiguredDelivery
 from tutorflow.modules.identity.domain import IdentityPolicy
 from tutorflow.modules.identity.router import LOCAL_SESSION_COOKIE, SECURE_SESSION_COOKIE
-from tutorflow.modules.identity.security import PasswordHashingSettings
+from tutorflow.modules.identity.security import ArgonPasswords, PasswordHashingSettings
 from tutorflow.modules.identity.service import CodeDelivery
 from tutorflow.modules.scheduling.application.availability_service import (
     AvailabilityServices,
@@ -57,6 +59,21 @@ class Services:
     assignments: AssignmentService
     tests: TestService
     works: WorkService
+    passwords: ArgonPasswords
+    file_validator: SafeFileValidator
+
+    async def close_workers(self) -> None:
+        async with TaskGroup() as tasks:
+            tasks.create_task(self.passwords.aclose())
+            tasks.create_task(self.file_validator.aclose())
+
+    async def aclose(self) -> None:
+        """Только владелец контейнера и его engine вызывает этот метод."""
+
+        try:
+            await self.close_workers()
+        finally:
+            await self.engine.dispose()
 
     @property
     def cookie_name(self) -> str:
@@ -84,8 +101,10 @@ async def build_services(
     lesson_clock: Callable[[], datetime] | None = None,
 ) -> Services:
     metrics = metrics or Metrics()
+    passwords = ArgonPasswords(password_hashing)
+    validator = SafeFileValidator()
     identity, rate_limits = await build_identity(
-        engine, secret, delivery, metrics, identity_policy, password_hashing, now_utc
+        engine, secret, delivery, metrics, identity_policy, passwords, now_utc
     )
     students, adults, children = build_students(
         engine, secret, identity.registration, rate_limits, student_policy, adult_policy, now_utc
@@ -93,7 +112,7 @@ async def build_services(
     lessons, series, availability = build_scheduling(
         engine, lesson_policy, series_policy, availability_policy, lesson_clock or now_utc
     )
-    assignments, tests, works = build_assignments(engine, now_utc)
+    assignments, tests, works = build_assignments(engine, now_utc, validator)
 
     return Services(
         identity=identity,
@@ -111,6 +130,8 @@ async def build_services(
         assignments=assignments,
         tests=tests,
         works=works,
+        passwords=passwords,
+        file_validator=validator,
     )
 
 

@@ -17,6 +17,10 @@ from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from tutorflow.database import Base
+from tutorflow.modules.scheduling.infrastructure.persistence.availability_snapshots import (
+    HoursSnapshot,
+    PublicationSnapshot,
+)
 
 
 class AvailabilityRow(Base):
@@ -30,7 +34,7 @@ class AvailabilityRow(Base):
     teacher_id: Mapped[UUID] = mapped_column(ForeignKey("identity_accounts.id", ondelete="CASCADE"))
     version: Mapped[int] = mapped_column()
     active: Mapped[bool] = mapped_column()
-    snapshot: Mapped[dict] = mapped_column(JSONB)
+    snapshot: Mapped[PublicationSnapshot] = mapped_column(JSONB)
 
 
 class BookingRow(Base):
@@ -94,4 +98,4 @@ class StudentHoursRow(Base):
         ForeignKey("students_cards.id", ondelete="CASCADE"), primary_key=True
     )
     version: Mapped[int] = mapped_column()
-    snapshot: Mapped[dict] = mapped_column(JSONB)
+    snapshot: Mapped[HoursSnapshot] = mapped_column(JSONB)

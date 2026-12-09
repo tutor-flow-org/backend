@@ -28,7 +28,7 @@ class AttendanceInput(Input):
 class CompletionInput(Input):
     expected_version: Annotated[int, Field(ge=1)]
     outcome: Literal["held", "not_held"]
-    attendance: list[AttendanceInput] = Field(default_factory=list)
+    attendance: list[AttendanceInput] = Field(default_factory=list[AttendanceInput])
     notes: Annotated[str | None, Field(max_length=TEXT_MAX_LENGTH)] = None
 
 
