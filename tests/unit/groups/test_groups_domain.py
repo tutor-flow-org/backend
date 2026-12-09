@@ -5,9 +5,9 @@ from uuid import uuid4
 
 import pytest
 
-from app.modules.groups.domain.entities import Group, Member
-from app.modules.groups.domain.exceptions import GroupError
-from app.modules.groups.domain.values import Price
+from tutorflow.modules.groups.domain.entities import Group, Member
+from tutorflow.modules.groups.domain.exceptions import GroupError
+from tutorflow.modules.groups.domain.values import Price
 
 
 @pytest.mark.br_021

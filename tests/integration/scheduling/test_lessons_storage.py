@@ -8,14 +8,14 @@ from sqlalchemy import func, insert, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.modules.scheduling.infrastructure.models import CalendarBlock
-from app.modules.scheduling.infrastructure.persistence.lesson_models import (
+from tests.identity_testkit import seed_account
+from tests.postgres_testkit import check_schema, migrate, migrated_schema
+from tutorflow.modules.scheduling.infrastructure.models import CalendarBlock
+from tutorflow.modules.scheduling.infrastructure.persistence.lesson_models import (
     LessonParticipantRow,
     LessonRow,
 )
-from app.modules.students.infrastructure.persistence.models import StudentCard
-from tests.identity_testkit import seed_account
-from tests.postgres_testkit import check_schema, migrate, migrated_schema
+from tutorflow.modules.students.infrastructure.persistence.models import StudentCard
 
 
 pytestmark = [pytest.mark.anyio, pytest.mark.br_095, pytest.mark.br_097]

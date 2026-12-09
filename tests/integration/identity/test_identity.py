@@ -9,17 +9,6 @@ from httpx import ASGITransport, AsyncClient
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession as Session
 
-from app.composition import build_services
-from app.main import app, create_app
-from app.modules.identity.application.ports import DeliveryUnavailable
-from app.modules.identity.domain.entities import Account as DomainAccount
-from app.modules.identity.domain.values import Contact, ContactKind, Role
-from app.modules.identity.infrastructure.monitoring import RegistrationMetrics
-from app.modules.identity.infrastructure.persistence.models import (
-    Account,
-    LoginSession,
-    Registration,
-)
 from tests.identity_testkit import (
     EMAIL,
     IDENTITY_SECRET,
@@ -28,6 +17,17 @@ from tests.identity_testkit import (
     finish,
     register,
     start,
+)
+from tutorflow.composition import build_services
+from tutorflow.main import app, create_app
+from tutorflow.modules.identity.application.ports import DeliveryUnavailable
+from tutorflow.modules.identity.domain.entities import Account as DomainAccount
+from tutorflow.modules.identity.domain.values import Contact, ContactKind, Role
+from tutorflow.modules.identity.infrastructure.monitoring import RegistrationMetrics
+from tutorflow.modules.identity.infrastructure.persistence.models import (
+    Account,
+    LoginSession,
+    Registration,
 )
 
 
@@ -504,7 +504,7 @@ async def test_identity_storage_rejects_invalid_counters_and_contact_kinds(datab
     from sqlalchemy import insert
     from sqlalchemy.exc import IntegrityError
 
-    from app.modules.identity.infrastructure.persistence.models import RateWindow
+    from tutorflow.modules.identity.infrastructure.persistence.models import RateWindow
 
 
     now = datetime.now(UTC)
@@ -538,7 +538,7 @@ async def test_identity_storage_rejects_invalid_counters_and_contact_kinds(datab
 async def test_contact_variants_share_registration_and_login_account(
     client, services, inbox, database
 ):
-    from app.modules.identity.application.contracts import ContactInput
+    from tutorflow.modules.identity.application.contracts import ContactInput
 
 
     registration = services.identity.registration
@@ -578,7 +578,7 @@ async def test_login_upgrades_old_password_hash_parameters(client, inbox, databa
 
     from argon2 import PasswordHasher
 
-    from app.modules.identity.infrastructure.security.passwords import ArgonPasswords
+    from tutorflow.modules.identity.infrastructure.security.passwords import ArgonPasswords
 
 
     await register(client, EMAIL, inbox)
@@ -607,7 +607,7 @@ async def test_login_upgrades_old_password_hash_parameters(client, inbox, databa
 
 @pytest.mark.br_001
 async def test_registration_upsert_returns_the_stored_challenge_during_cooldown(services):
-    from app.modules.identity.domain.entities import Registration as DomainRegistration
+    from tutorflow.modules.identity.domain.entities import Registration as DomainRegistration
 
 
     now = datetime.now(UTC)

@@ -13,9 +13,9 @@ architecture = runpy.run_path(
 class ArchitectureTest(unittest.TestCase):
     def test_rejects_absolute_and_relative_internal_imports(self):
         source = (
-            "import app.modules.identity.domain\n"
+            "import tutorflow.modules.identity.domain\n"
             "from ..identity import repository\n"
-            "from app.modules.identity.public import AccountId\n"
+            "from tutorflow.modules.identity.public import AccountId\n"
             "from .domain import Card\n"
         )
         violations = list(architecture["violations"](source, Path("students/service.py")))
@@ -23,8 +23,8 @@ class ArchitectureTest(unittest.TestCase):
         self.assertEqual(
             violations,
             [
-                (1, "app.modules.identity.domain"),
-                (2, "app.modules.identity.repository"),
+                (1, "tutorflow.modules.identity.domain"),
+                (2, "tutorflow.modules.identity.repository"),
             ],
         )
 
@@ -32,9 +32,9 @@ class ArchitectureTest(unittest.TestCase):
         application = (
             "from ..domain.accounts import Account\n"
             "from ..infrastructure.persistence.repository import PostgresIdentityRepository\n"
-            "from app.modules.scheduling.public import CalendarPort\n"
+            "from tutorflow.modules.scheduling.public import CalendarPort\n"
             "from sqlalchemy import Engine\n"
-            "from app.composition import build_services\n"
+            "from tutorflow.composition import build_services\n"
         )
 
         self.assertEqual(
@@ -42,10 +42,10 @@ class ArchitectureTest(unittest.TestCase):
             [
                 (
                     2,
-                    "app.modules.identity.infrastructure.persistence.repository.PostgresIdentityRepository",
+                    "tutorflow.modules.identity.infrastructure.persistence.repository.PostgresIdentityRepository",
                 ),
                 (4, "sqlalchemy.Engine"),
-                (5, "app.composition.build_services"),
+                (5, "tutorflow.composition.build_services"),
             ],
         )
 
@@ -58,32 +58,32 @@ class ArchitectureTest(unittest.TestCase):
         self.assertEqual(
             list(architecture["violations"](public, Path("identity/public.py"))),
             [
-                (1, "app.modules.identity.presentation.http.router.route"),
-                (2, "app.modules.identity.application.services.sessions.SessionService"),
+                (1, "tutorflow.modules.identity.presentation.http.router.route"),
+                (2, "tutorflow.modules.identity.application.services.sessions.SessionService"),
             ],
         )
 
     def test_presentation_cannot_reach_the_composition_root(self):
         source = (
-            "from app.composition import Services\n"
-            "from app.api_v1 import resolve_services\n"
-            "from app.shared.presentation.http import require_json\n"
-            "from app.shared.infrastructure.database import postgres_engine\n"
+            "from tutorflow.composition import Services\n"
+            "from tutorflow.api_v1 import resolve_services\n"
+            "from tutorflow.shared.presentation.http import require_json\n"
+            "from tutorflow.shared.infrastructure.database import postgres_engine\n"
         )
 
         self.assertEqual(
             list(architecture["violations"](source, Path("scheduling/presentation/router.py"))),
             [
-                (1, "app.composition.Services"),
-                (2, "app.api_v1.resolve_services"),
-                (4, "app.shared.infrastructure.database.postgres_engine"),
+                (1, "tutorflow.composition.Services"),
+                (2, "tutorflow.api_v1.resolve_services"),
+                (4, "tutorflow.shared.infrastructure.database.postgres_engine"),
             ],
         )
 
     def test_shared_cannot_reexport_modules_or_application_services(self):
         source = (
-            "from app.api_v1 import resolve_services\n"
-            "from app.modules.identity.public import Actor\n"
+            "from tutorflow.api_v1 import resolve_services\n"
+            "from tutorflow.modules.identity.public import Actor\n"
             "from ..infrastructure.database import postgres_engine\n"
             "from fastapi import Request\n"
         )
@@ -91,9 +91,9 @@ class ArchitectureTest(unittest.TestCase):
         self.assertEqual(
             list(architecture["violations"](source, Path("presentation/http.py"), area="shared")),
             [
-                (1, "app.api_v1.resolve_services"),
-                (2, "app.modules.identity.public.Actor"),
-                (3, "app.shared.infrastructure.database.postgres_engine"),
+                (1, "tutorflow.api_v1.resolve_services"),
+                (2, "tutorflow.modules.identity.public.Actor"),
+                (3, "tutorflow.shared.infrastructure.database.postgres_engine"),
             ],
         )
 

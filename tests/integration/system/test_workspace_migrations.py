@@ -10,22 +10,22 @@ from sqlalchemy import delete, insert, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession as Session
 
-from app.composition import build_services
-from app.main import create_app
-from app.modules.identity.domain.values import Contact
-from app.modules.identity.infrastructure.persistence.models import (
+from scripts.maintenance import Maintenance, main
+from tests.identity_testkit import seed_account
+from tests.postgres_testkit import check_schema, migrate, migrated_schema, postgres_cluster
+from tutorflow.composition import build_services
+from tutorflow.main import create_app
+from tutorflow.modules.identity.domain.values import Contact
+from tutorflow.modules.identity.infrastructure.persistence.models import (
     Account,
     LoginSession,
     RateWindow,
     Registration,
 )
-from app.modules.identity.infrastructure.persistence.retention import IdentityRetention
-from app.modules.scheduling.infrastructure.models import BlockRequest, CalendarBlock
-from app.modules.scheduling.infrastructure.repository import PostgresCalendarRepository
-from app.shared.infrastructure.metrics import MaintenanceMetrics
-from scripts.maintenance import Maintenance, main
-from tests.identity_testkit import seed_account
-from tests.postgres_testkit import check_schema, migrate, migrated_schema, postgres_cluster
+from tutorflow.modules.identity.infrastructure.persistence.retention import IdentityRetention
+from tutorflow.modules.scheduling.infrastructure.models import BlockRequest, CalendarBlock
+from tutorflow.modules.scheduling.infrastructure.repository import PostgresCalendarRepository
+from tutorflow.shared.infrastructure.metrics import MaintenanceMetrics
 
 
 pytestmark = pytest.mark.anyio

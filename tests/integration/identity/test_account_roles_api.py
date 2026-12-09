@@ -6,12 +6,6 @@ import pytest
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.modules.identity.infrastructure.persistence.models import Account, AccountRole
-from app.modules.students.infrastructure.persistence.adult_repository import (
-    PostgresAdultAccessRepository,
-)
-from app.modules.students.infrastructure.persistence.models import Connection
-from app.modules.students.infrastructure.persistence.repository import PostgresStudentsRepository
 from tests.identity_testkit import PASSWORD
 from tests.students_testkit import (
     accept_adult as accept,
@@ -26,6 +20,14 @@ from tests.students_testkit import (
     register_adult,
     signup,
     teacher,
+)
+from tutorflow.modules.identity.infrastructure.persistence.models import Account, AccountRole
+from tutorflow.modules.students.infrastructure.persistence.adult_repository import (
+    PostgresAdultAccessRepository,
+)
+from tutorflow.modules.students.infrastructure.persistence.models import Connection
+from tutorflow.modules.students.infrastructure.persistence.repository import (
+    PostgresStudentsRepository,
 )
 
 

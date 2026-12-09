@@ -9,28 +9,28 @@ from sqlalchemy import insert, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.modules.scheduling.domain.lessons import Lesson, LessonConditions, LessonParticipant
-from app.modules.scheduling.domain.recurrence import Frequency, RecurrenceRule
-from app.modules.scheduling.domain.series import LessonSeries, SeriesOccurrence, SeriesSegment
-from app.modules.scheduling.domain.values import LessonPrice
-from app.modules.scheduling.infrastructure.persistence.lesson_models import (
+from tests.identity_testkit import seed_account
+from tests.postgres_testkit import check_schema, migrate, migrated_schema
+from tutorflow.modules.scheduling.domain.lessons import Lesson, LessonConditions, LessonParticipant
+from tutorflow.modules.scheduling.domain.recurrence import Frequency, RecurrenceRule
+from tutorflow.modules.scheduling.domain.series import LessonSeries, SeriesOccurrence, SeriesSegment
+from tutorflow.modules.scheduling.domain.values import LessonPrice
+from tutorflow.modules.scheduling.infrastructure.persistence.lesson_models import (
     LessonParticipantRow,
     LessonRevisionRow,
     LessonRow,
 )
-from app.modules.scheduling.infrastructure.persistence.lesson_repository import (
+from tutorflow.modules.scheduling.infrastructure.persistence.lesson_repository import (
     PostgresLessonsRepository,
 )
-from app.modules.scheduling.infrastructure.persistence.lesson_snapshots import lesson_snapshot
-from app.modules.scheduling.infrastructure.persistence.series_models import (
+from tutorflow.modules.scheduling.infrastructure.persistence.lesson_snapshots import lesson_snapshot
+from tutorflow.modules.scheduling.infrastructure.persistence.series_models import (
     SeriesOccurrenceRow,
     SeriesResponseOverrideRow,
 )
-from app.modules.scheduling.infrastructure.persistence.series_repository import (
+from tutorflow.modules.scheduling.infrastructure.persistence.series_repository import (
     PostgresSeriesRepository,
 )
-from tests.identity_testkit import seed_account
-from tests.postgres_testkit import check_schema, migrate, migrated_schema
 
 
 pytestmark = [pytest.mark.anyio, pytest.mark.br_038, pytest.mark.br_043]

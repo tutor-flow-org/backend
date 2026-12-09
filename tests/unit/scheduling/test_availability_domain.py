@@ -7,7 +7,7 @@ from uuid import uuid4
 
 import pytest
 
-from app.modules.scheduling.domain.availability import (
+from tutorflow.modules.scheduling.domain.availability import (
     AvailabilityAudience,
     AvailabilityPublication,
     BookingMode,
@@ -16,9 +16,9 @@ from app.modules.scheduling.domain.availability import (
     available_slots,
     free_intervals,
 )
-from app.modules.scheduling.domain.bookings import Booking, BookingState
-from app.modules.scheduling.domain.exceptions import LessonError
-from app.modules.scheduling.domain.values import LessonPrice
+from tutorflow.modules.scheduling.domain.bookings import Booking, BookingState
+from tutorflow.modules.scheduling.domain.exceptions import LessonError
+from tutorflow.modules.scheduling.domain.values import LessonPrice
 
 
 pytestmark = [

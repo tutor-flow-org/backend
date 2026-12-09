@@ -16,7 +16,7 @@ CONFIG = str(ROOT / "pyproject.toml")
 def python_files():
     return sorted(
         path
-        for directory in ("app", "migrations", "tests", "scripts")
+        for directory in ("src", "migrations", "tests", "scripts")
         for path in (ROOT / directory).rglob("*.py")
         if not any(
             part.startswith(".") or part == "__pycache__" for part in path.relative_to(ROOT).parts

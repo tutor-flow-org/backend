@@ -6,16 +6,16 @@ from uuid import UUID, uuid4
 
 import pytest
 
-from app.modules.identity.public import Actor, Role
-from app.modules.scheduling.application.lesson_contracts import (
+from tests.postgres_testkit import check_schema
+from tests.students_testkit import card, teacher
+from tutorflow.modules.identity.public import Actor, Role
+from tutorflow.modules.scheduling.application.lesson_contracts import (
     LessonDraft,
     LessonPatch,
     ParticipantDraft,
 )
-from app.modules.scheduling.domain.exceptions import LessonError
-from app.modules.scheduling.domain.values import LessonPrice
-from tests.postgres_testkit import check_schema
-from tests.students_testkit import card, teacher
+from tutorflow.modules.scheduling.domain.exceptions import LessonError
+from tutorflow.modules.scheduling.domain.values import LessonPrice
 
 
 pytestmark = [

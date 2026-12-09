@@ -6,14 +6,14 @@ from uuid import uuid4
 
 import pytest
 
-from app.modules.scheduling.domain.exceptions import LessonError
-from app.modules.scheduling.domain.lessons import (
+from tutorflow.modules.scheduling.domain.exceptions import LessonError
+from tutorflow.modules.scheduling.domain.lessons import (
     Lesson,
     LessonConditions,
     LessonParticipant,
     ReplyState,
 )
-from app.modules.scheduling.domain.values import LessonPrice
+from tutorflow.modules.scheduling.domain.values import LessonPrice
 
 
 NOW = datetime(2030, 1, 1, tzinfo=UTC)

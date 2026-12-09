@@ -8,8 +8,8 @@ from httpx import AsyncClient
 from sqlalchemy import insert, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.modules.identity.domain.values import Contact, ContactKind
-from app.modules.identity.infrastructure.persistence.models import Account, AccountRole
+from tutorflow.modules.identity.domain.values import Contact, ContactKind
+from tutorflow.modules.identity.infrastructure.persistence.models import Account, AccountRole
 
 
 PASSWORD = "a long teacher password"

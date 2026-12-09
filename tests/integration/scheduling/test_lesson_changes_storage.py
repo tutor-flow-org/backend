@@ -10,21 +10,24 @@ from sqlalchemy import insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.modules.scheduling.domain.change_requests import ChangeKind, LessonChangeRequest
-from app.modules.scheduling.domain.lessons import Lesson, LessonConditions, LessonParticipant
-from app.modules.scheduling.domain.values import LessonPrice
-from app.modules.scheduling.infrastructure.persistence.change_requests import PostgresChangeRequests
-from app.modules.scheduling.infrastructure.persistence.lesson_models import (
+from tests.identity_testkit import seed_account
+from tests.postgres_testkit import check_schema, migrate, migrated_schema
+from tutorflow.modules.scheduling.domain.change_requests import ChangeKind, LessonChangeRequest
+from tutorflow.modules.scheduling.domain.lessons import Lesson, LessonConditions, LessonParticipant
+from tutorflow.modules.scheduling.domain.values import LessonPrice
+from tutorflow.modules.scheduling.infrastructure.persistence.change_requests import (
+    LessonChangeRequestRow,
+    PostgresChangeRequests,
+)
+from tutorflow.modules.scheduling.infrastructure.persistence.lesson_models import (
     LessonParticipantRow,
     LessonRevisionRow,
     LessonRow,
 )
-from app.modules.scheduling.infrastructure.persistence.lesson_repository import (
+from tutorflow.modules.scheduling.infrastructure.persistence.lesson_repository import (
     PostgresLessonsRepository,
 )
-from app.modules.scheduling.infrastructure.persistence.lesson_snapshots import lesson_snapshot
-from tests.identity_testkit import seed_account
-from tests.postgres_testkit import check_schema, migrate, migrated_schema
+from tutorflow.modules.scheduling.infrastructure.persistence.lesson_snapshots import lesson_snapshot
 
 
 pytestmark = [pytest.mark.anyio, pytest.mark.br_044, pytest.mark.br_045, pytest.mark.br_048]
@@ -107,11 +110,6 @@ async def test_upgrade_keeps_old_snapshots_and_database_rejects_duplicate_open_r
 
             with pytest.raises(IntegrityError):
                 async with db.begin_nested():
-                    from app.modules.scheduling.infrastructure.persistence.change_requests import (
-                        LessonChangeRequestRow,
-                    )
-
-
                     duplicate = replace(request, id=uuid4())
 
                     await db.execute(

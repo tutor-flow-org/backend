@@ -7,11 +7,13 @@ import pytest
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.modules.identity.domain.exceptions import IdentityError
-from app.modules.identity.infrastructure.persistence.models import Account, LoginSession
-from app.modules.identity.infrastructure.persistence.repository import PostgresIdentityRepository
-from app.modules.identity.public import Role
 from tests.identity_testkit import PASSWORD, finish, start
+from tutorflow.modules.identity.domain.exceptions import IdentityError
+from tutorflow.modules.identity.infrastructure.persistence.models import Account, LoginSession
+from tutorflow.modules.identity.infrastructure.persistence.repository import (
+    PostgresIdentityRepository,
+)
+from tutorflow.modules.identity.public import Role
 
 
 pytestmark = pytest.mark.anyio

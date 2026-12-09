@@ -6,20 +6,20 @@ from unittest.mock import Mock
 
 import pytest
 
-from app.modules.identity.application.contracts import ContactInput
-from app.modules.identity.application.ports import (
+from tutorflow.modules.identity.application.contracts import ContactInput
+from tutorflow.modules.identity.application.ports import (
     CodeDelivery,
     IdentityRepository,
     Passwords,
     RegistrationDelivery,
 )
-from app.modules.identity.application.services.rate_limits import RateLimitService
-from app.modules.identity.application.services.registration import RegistrationService
-from app.modules.identity.application.services.sessions import SessionService
-from app.modules.identity.domain.policies import IdentityPolicy
-from app.modules.identity.domain.values import Contact, ContactKind, Role
-from app.modules.identity.infrastructure.security.tokens import IdentitySecurity
-from app.modules.identity.infrastructure.validation.contacts import ValidatedContacts
+from tutorflow.modules.identity.application.services.rate_limits import RateLimitService
+from tutorflow.modules.identity.application.services.registration import RegistrationService
+from tutorflow.modules.identity.application.services.sessions import SessionService
+from tutorflow.modules.identity.domain.policies import IdentityPolicy
+from tutorflow.modules.identity.domain.values import Contact, ContactKind, Role
+from tutorflow.modules.identity.infrastructure.security.tokens import IdentitySecurity
+from tutorflow.modules.identity.infrastructure.validation.contacts import ValidatedContacts
 
 
 class MemoryUnitOfWork:
@@ -105,8 +105,8 @@ async def test_confirmation_checks_expiry_after_waiting_for_the_lock():
     from datetime import timedelta
     from uuid import uuid4
 
-    from app.modules.identity.domain.entities import Registration
-    from app.modules.identity.domain.exceptions import IdentityError
+    from tutorflow.modules.identity.domain.entities import Registration
+    from tutorflow.modules.identity.domain.exceptions import IdentityError
 
 
     now = datetime(2026, 11, 24, 8, tzinfo=UTC)
@@ -154,9 +154,9 @@ async def test_login_rechecks_credentials_after_password_verification(rehash):
     from dataclasses import replace
     from uuid import uuid4
 
-    from app.modules.identity.application.services.authentication import AuthenticationService
-    from app.modules.identity.domain.entities import Account
-    from app.modules.identity.domain.exceptions import IdentityError
+    from tutorflow.modules.identity.application.services.authentication import AuthenticationService
+    from tutorflow.modules.identity.domain.entities import Account
+    from tutorflow.modules.identity.domain.exceptions import IdentityError
 
 
     now = datetime(2026, 11, 24, 8, tzinfo=UTC)
@@ -217,7 +217,7 @@ async def test_login_rechecks_credentials_after_password_verification(rehash):
 async def test_registration_rejects_password_outside_policy_before_hashing(password):
     from uuid import uuid4
 
-    from app.modules.identity.domain.exceptions import IdentityError
+    from tutorflow.modules.identity.domain.exceptions import IdentityError
 
 
     now = datetime(2026, 11, 24, 8, tzinfo=UTC)
@@ -285,7 +285,7 @@ async def test_registration_normalizes_contact_before_rate_limits_and_storage():
 def identity_case():
     from types import SimpleNamespace
 
-    from app.modules.identity.application.services.authentication import AuthenticationService
+    from tutorflow.modules.identity.application.services.authentication import AuthenticationService
 
 
     now = datetime(2026, 11, 24, 8, tzinfo=UTC)
@@ -332,7 +332,7 @@ def identity_case():
 @pytest.mark.parametrize("anyio_backend", ["asyncio"])
 @pytest.mark.br_001
 async def test_login_normalizes_contact_and_accepts_legacy_short_password(identity_case):
-    from app.modules.identity.domain.exceptions import IdentityError
+    from tutorflow.modules.identity.domain.exceptions import IdentityError
 
 
     with pytest.raises(IdentityError, match="invalid_credentials"):
@@ -351,7 +351,7 @@ async def test_login_normalizes_contact_and_accepts_legacy_short_password(identi
 @pytest.mark.br_001
 @pytest.mark.parametrize("password", ["", "x" * 129])
 async def test_login_rejects_invalid_password_size_before_hashing(identity_case, password):
-    from app.modules.identity.domain.exceptions import IdentityError
+    from tutorflow.modules.identity.domain.exceptions import IdentityError
 
 
     with pytest.raises(IdentityError, match="invalid_password"):
@@ -380,7 +380,7 @@ async def test_login_rejects_invalid_password_size_before_hashing(identity_case,
 async def test_scenarios_reject_invalid_contact_before_hashing_or_storage(
     identity_case, contact, operation
 ):
-    from app.modules.identity.domain.exceptions import IdentityError
+    from tutorflow.modules.identity.domain.exceptions import IdentityError
 
 
     with pytest.raises(IdentityError, match="invalid_contact"):
@@ -401,7 +401,7 @@ async def test_scenarios_reject_invalid_contact_before_hashing_or_storage(
 async def test_registration_rejects_malformed_codes_before_hashing_or_storage(identity_case, code):
     from uuid import uuid4
 
-    from app.modules.identity.domain.exceptions import IdentityError
+    from tutorflow.modules.identity.domain.exceptions import IdentityError
 
 
     with pytest.raises(IdentityError, match="challenge_invalid"):

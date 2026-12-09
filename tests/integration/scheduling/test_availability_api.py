@@ -6,8 +6,6 @@ from uuid import uuid4
 
 import pytest
 
-from app.composition import build_services
-from app.modules.scheduling.domain.availability_policy import AvailabilityPolicy
 from tests.identity_testkit import IDENTITY_SECRET
 from tests.integration.scheduling.test_lessons_api import BASE, create_lesson, lesson_body
 from tests.students_testkit import (
@@ -19,6 +17,8 @@ from tests.students_testkit import (
     signup,
     teacher,
 )
+from tutorflow.composition import build_services
+from tutorflow.modules.scheduling.domain.availability_policy import AvailabilityPolicy
 
 
 pytestmark = [
@@ -535,10 +535,10 @@ async def test_publication_change_invalidates_reservation_and_stale_versions(
 async def test_booking_audit_failure_rolls_back_claim_and_lesson(
     client, inbox, services, monkeypatch, database
 ):
-    from app.modules.scheduling.infrastructure.persistence.lesson_repository import (
+    from tests.postgres_testkit import check_schema
+    from tutorflow.modules.scheduling.infrastructure.persistence.lesson_repository import (
         PostgresLessonsRepository,
     )
-    from tests.postgres_testkit import check_schema
 
 
     headers = await teacher(client, inbox, "teacher@example.com")
@@ -668,8 +668,10 @@ async def test_database_rejects_booking_with_foreign_publication_owner(
     from sqlalchemy.exc import IntegrityError
     from sqlalchemy.ext.asyncio import AsyncSession
 
-    from app.modules.scheduling.infrastructure.persistence.availability_models import BookingRow
-    from app.modules.scheduling.infrastructure.persistence.availability_repository import (
+    from tutorflow.modules.scheduling.infrastructure.persistence.availability_models import (
+        BookingRow,
+    )
+    from tutorflow.modules.scheduling.infrastructure.persistence.availability_repository import (
         PostgresAvailabilityRepository,
     )
 

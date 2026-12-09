@@ -368,9 +368,9 @@ async def test_concurrent_edits_and_logical_deletion_keep_ordered_history(client
 @pytest.mark.br_096
 @pytest.mark.br_099
 async def test_confirmation_expiry_and_configured_limits_are_enforced(database, inbox):
-    from app.composition import build_services
-    from app.modules.scheduling.domain.policies import LessonPolicy
     from tests.identity_testkit import IDENTITY_SECRET
+    from tutorflow.composition import build_services
+    from tutorflow.modules.scheduling.domain.policies import LessonPolicy
 
 
     clock = [datetime.now(UTC)]
@@ -462,12 +462,12 @@ async def test_creation_audit_failure_rolls_back_every_row_and_request_claim(
     from sqlalchemy import func, select
     from sqlalchemy.ext.asyncio import AsyncSession
 
-    from app.modules.scheduling.infrastructure.persistence.lesson_models import (
+    from tutorflow.modules.scheduling.infrastructure.persistence.lesson_models import (
         LessonParticipantRow,
         LessonRevisionRow,
         LessonRow,
     )
-    from app.modules.scheduling.infrastructure.persistence.lesson_repository import (
+    from tutorflow.modules.scheduling.infrastructure.persistence.lesson_repository import (
         PostgresLessonsRepository,
     )
 
@@ -630,7 +630,7 @@ async def test_group_change_during_snapshot_returns_conflict_without_consuming_r
 ):
     from asyncio import Event, create_task, wait_for
 
-    from app.integrations.scheduling import PostgresLessonGroups
+    from tutorflow.integrations.scheduling import PostgresLessonGroups
 
 
     headers = await teacher(client, inbox, "teacher@example.com")

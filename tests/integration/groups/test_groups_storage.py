@@ -8,11 +8,11 @@ from sqlalchemy import delete, func, insert, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.modules.groups.infrastructure.persistence.models import Group, Membership
-from app.modules.identity.infrastructure.persistence.models import Account
-from app.modules.students.infrastructure.persistence.models import StudentCard
 from tests.identity_testkit import seed_account
 from tests.postgres_testkit import check_schema, migrate, migrated_schema
+from tutorflow.modules.groups.infrastructure.persistence.models import Group, Membership
+from tutorflow.modules.identity.infrastructure.persistence.models import Account
+from tutorflow.modules.students.infrastructure.persistence.models import StudentCard
 
 
 pytestmark = pytest.mark.anyio

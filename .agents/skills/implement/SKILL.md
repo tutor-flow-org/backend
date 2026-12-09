@@ -10,7 +10,7 @@ description: Реализует изменения backend TutorFlow по арх
 ## Шаблон модуля
 
 - Сохраняй действующий модульный монолит. Эталон — identity; domain, application, infrastructure, presentation/http и public.py для используемых межмодульных контрактов. Создавай только нужные слои и файлы. Тесты размещай в tests/unit/<модуль> или tests/integration/<модуль>; общие фикстуры — tests/.
-- Подключи маршруты в app/api_v1.py, адаптеры в app/wiring и app/composition.py; ORM и метаданные в app/persistence.py. Межмодульные транзакции и проекции — через публичные контракты и app/integrations; учитывай согласованные ADR.
+- Подключи маршруты в src/tutorflow/api_v1.py, адаптеры в src/tutorflow/wiring и src/tutorflow/composition.py; ORM и метаданные в src/tutorflow/persistence.py. Межмодульные транзакции и проекции — через публичные контракты и src/tutorflow/integrations; учитывай согласованные ADR.
 
 ## Архитектура
 

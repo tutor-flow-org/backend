@@ -4,8 +4,8 @@ from datetime import datetime
 
 import pytest
 
-from app.modules.identity.domain.values import ProfileChange
-from app.modules.scheduling.domain.calendar import CalendarError, resolve_start
+from tutorflow.modules.identity.domain.values import ProfileChange
+from tutorflow.modules.scheduling.domain.calendar import CalendarError, resolve_start
 
 
 @pytest.mark.br_002

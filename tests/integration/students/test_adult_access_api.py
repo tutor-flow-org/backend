@@ -8,19 +8,6 @@ import pytest
 from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.modules.identity.infrastructure.persistence.models import (
-    Account,
-    AccountRole,
-    LoginSession,
-)
-from app.modules.students.infrastructure.persistence.adult_models import (
-    AdultInvitation,
-)
-from app.modules.students.infrastructure.persistence.adult_repository import (
-    PostgresAdultAccessRepository,
-)
-from app.modules.students.infrastructure.persistence.models import Connection
-from app.modules.students.infrastructure.persistence.models import Connection as AdultConnection
 from tests.identity_testkit import PASSWORD
 from tests.students_testkit import accept_adult as accept
 from tests.students_testkit import adult_finish as finish
@@ -28,6 +15,21 @@ from tests.students_testkit import adult_invitation as issue
 from tests.students_testkit import adult_start as begin
 from tests.students_testkit import card, client_for, invitation, register_adult, signup, teacher
 from tests.students_testkit import preview_adult_invitation as preview
+from tutorflow.modules.identity.infrastructure.persistence.models import (
+    Account,
+    AccountRole,
+    LoginSession,
+)
+from tutorflow.modules.students.infrastructure.persistence.adult_models import (
+    AdultInvitation,
+)
+from tutorflow.modules.students.infrastructure.persistence.adult_repository import (
+    PostgresAdultAccessRepository,
+)
+from tutorflow.modules.students.infrastructure.persistence.models import Connection
+from tutorflow.modules.students.infrastructure.persistence.models import (
+    Connection as AdultConnection,
+)
 
 
 pytestmark = pytest.mark.anyio
@@ -574,9 +576,9 @@ async def test_expired_invitations_release_places_without_accumulating_rows(
 async def test_configured_lower_limit_and_single_connection_pool(database, inbox):
     from sqlalchemy.ext.asyncio import create_async_engine
 
-    from app.composition import build_services
-    from app.modules.students.domain.policies import AdultAccessPolicy
     from tests.identity_testkit import IDENTITY_SECRET
+    from tutorflow.composition import build_services
+    from tutorflow.modules.students.domain.policies import AdultAccessPolicy
 
 
     engine = create_async_engine(database.url, pool_size=1, max_overflow=0, pool_timeout=1)

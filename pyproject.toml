@@ -35,10 +35,10 @@ line-length = 100
 select = ["E", "F", "UP", "B"]
 
 [tool.ruff.lint.isort]
-known-first-party = ["app"]
+known-first-party = ["tutorflow"]
 
 [tool.pyright]
-include = ["app", "tests"]
+include = ["src", "tests"]
 venvPath = "."
 venv = ".venv"
 
@@ -50,7 +50,7 @@ markers = ["br_104: назначение работы", "br_107: назначе�
 
 [tool.coverage.run]
 branch = true
-source = ["app"]
+source = ["tutorflow"]
 
 [tool.coverage.report]
 show_missing = true
@@ -60,7 +60,7 @@ skip_covered = true
 executor = { type = "simple" }
 
 [tool.poe.tasks]
-lint = "ruff check app migrations tests scripts"
+lint = "ruff check src migrations tests scripts"
 types = "pyright"
 architecture = "python scripts/check-architecture.py"
 format = "python scripts/format-python.py write"
@@ -75,3 +75,10 @@ test-coverage = "pytest -q --durations=12 --cov --cov-report=term:skip-covered -
 test-smoke = "pytest -q tests/unit/system/test_health.py tests/unit/system/test_architecture.py"
 check = ["lint", "types", "architecture", "format-check", "openapi-check", "test-format", "test-coverage"]
 check-quick = ["lint", "types", "architecture", "format-check", "openapi-check", "test-format", "test-smoke"]
+
+[build-system]
+requires = ["uv_build>=0.12.7,<0.13"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "tutorflow"
