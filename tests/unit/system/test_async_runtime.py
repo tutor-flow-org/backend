@@ -2,7 +2,7 @@
 
 import asyncio
 import inspect
-import time
+from threading import Event
 from types import SimpleNamespace
 
 from fastapi.routing import APIRoute
@@ -37,35 +37,37 @@ def test_io_routes_are_coroutines():
 
 def test_password_hashing_does_not_block_event_loop(monkeypatch):
     passwords = ArgonPasswords()
-    events = []
+    entered = Event()
+    release = Event()
 
 
     def slow_hash(value):
-        time.sleep(0.05)
-        events.append("hashed")
+        entered.set()
+
+        if not release.wait(5):
+            raise RuntimeError("Event loop did not run while hashing")
 
         return "digest"
 
 
-    async def heartbeat():
-        await asyncio.sleep(0.01)
-        events.append("heartbeat")
-
-
     async def run():
-        result, _ = await asyncio.gather(passwords.hash("password"), heartbeat())
+        task = asyncio.create_task(passwords.hash("password"))
 
-        assert result == "digest"
+        try:
+            assert await asyncio.to_thread(entered.wait, 1)
+            assert not task.done()
+        finally:
+            release.set()
+
+        assert await task == "digest"
+        await passwords.aclose()
 
 
     monkeypatch.setattr(passwords, "hasher", SimpleNamespace(hash=slow_hash))
     asyncio.run(run())
-    assert events == ["heartbeat", "hashed"]
 
 
 def test_worker_close_drains_cancelled_calls_and_rejects_waiting_admission():
-    from threading import Event
-
     import pytest
 
     from tutorflow.runtime import BoundedWorker, WorkerBusy
@@ -117,5 +119,35 @@ def test_worker_close_drains_cancelled_calls_and_rejects_waiting_admission():
 
         await worker.aclose()
 
+
+    asyncio.run(run())
+
+
+def test_worker_releases_slot_after_failure_and_rejects_nonfinite_timeout():
+    import pytest
+
+    from tutorflow.runtime import BoundedWorker, WorkerBusy
+
+
+    def fail() -> None:
+        raise ValueError("operation failed")
+
+
+    async def run():
+        worker = BoundedWorker(1, 1)
+
+        with pytest.raises(ValueError, match="operation failed"):
+            await worker.run(fail)
+
+        assert await worker.run(lambda: 42) == 42
+        await worker.aclose()
+
+        with pytest.raises(WorkerBusy):
+            await worker.run(lambda: 43)
+
+
+    for timeout in (float("nan"), float("inf"), 0.0, -1.0):
+        with pytest.raises(ValueError):
+            BoundedWorker(1, timeout)
 
     asyncio.run(run())

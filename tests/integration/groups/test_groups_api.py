@@ -183,19 +183,16 @@ async def test_student_reads_only_own_participation_without_roster_or_private_pr
         own = await person.get(f"{BASE}/me/teachers/{student['id']}/groups")
 
         assert own.status_code == 200, own.text
-        assert set(own.json()["items"][0]) == {
-            "group_id",
-            "teacher_id",
-            "name",
-            "archived",
-            "card_id",
-            "price",
-        }
-        assert (
-            "Чужое имя" not in own.text
-            and "Личная заметка" not in own.text
-            and "999" not in own.text
-        )
+        assert own.json()["items"] == [
+            {
+                "group_id": item["id"],
+                "teacher_id": item["teacher_id"],
+                "name": item["name"],
+                "archived": False,
+                "card_id": student["id"],
+                "price": {"amount": "125.50", "currency": "RUB"},
+            }
+        ]
         assert (await person.get(f"{BASE}/groups/{item['id']}/members")).status_code == 403
         assert (await person.get(f"{BASE}/me/teachers/{other['id']}/groups")).status_code == 404
         assert (
@@ -281,8 +278,16 @@ async def test_adult_reads_only_linked_child_group_and_loses_access_after_discon
         response = await adult.get(path)
 
         assert response.status_code == 200, response.text
-        assert response.json()["items"][0]["price"]["amount"] == "125.50"
-        assert "notes" not in response.text and "999" not in response.text
+        assert response.json()["items"] == [
+            {
+                "group_id": item["id"],
+                "teacher_id": item["teacher_id"],
+                "name": item["name"],
+                "archived": False,
+                "card_id": student["id"],
+                "price": {"amount": "125.50", "currency": "RUB"},
+            }
+        ]
         assert (await adult.get(f"{BASE}/me/students/{other['id']}/groups")).status_code == 404
         assert (await adult.get(f"{BASE}/me/teachers/{student['id']}/groups")).status_code == 403
         assert (
