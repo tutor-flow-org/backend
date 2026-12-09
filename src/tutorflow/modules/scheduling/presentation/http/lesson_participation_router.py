@@ -7,6 +7,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, Query, Request
 from pydantic import AwareDatetime
 
+from tutorflow.http.request import RequestAccess, require_json
 from tutorflow.modules.identity import Actor
 from tutorflow.modules.scheduling.application.lesson_contracts import LessonCursor
 from tutorflow.modules.scheduling.application.services.lesson_collection import LessonServices
@@ -18,7 +19,6 @@ from tutorflow.modules.scheduling.presentation.http.lesson_schemas import (
     OwnLessonView,
     ReplyInput,
 )
-from tutorflow.shared.presentation.http import RequestAccess, require_json
 
 
 def lesson_cursor(start: AwareDatetime | None, identifier: UUID | None) -> LessonCursor | None:

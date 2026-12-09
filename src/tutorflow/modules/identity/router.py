@@ -5,8 +5,8 @@ from typing import Annotated, NoReturn
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, Response
 
-from tutorflow.shared.presentation.http import request_ip, require_json
-from tutorflow.shared.presentation.problems import ProblemResponse, problem_response, request_id
+from tutorflow.http.problems import ProblemResponse, problem_response, request_id
+from tutorflow.http.request import request_ip, require_json
 
 from . import Actor, InvitedSession, Principal, Role
 from .domain import Account, IdentityError, SignedIn

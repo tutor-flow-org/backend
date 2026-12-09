@@ -7,6 +7,7 @@ from datetime import UTC, datetime
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from tutorflow.config import Settings
+from tutorflow.database import postgres_engine
 from tutorflow.integrations.groups import build_groups
 from tutorflow.modules.assignments.application.services.assignments import AssignmentService
 from tutorflow.modules.assignments.application.services.tests import TestService
@@ -32,8 +33,7 @@ from tutorflow.modules.students.service import (
     AdultServices,
     StudentServices,
 )
-from tutorflow.shared.infrastructure.database import postgres_engine
-from tutorflow.shared.infrastructure.metrics import Metrics, process_metrics
+from tutorflow.observability.metrics import Metrics, process_metrics
 from tutorflow.wiring.assignments import build_assignments
 from tutorflow.wiring.identity import IdentityServices, build_identity
 from tutorflow.wiring.scheduling import build_scheduling

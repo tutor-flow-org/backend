@@ -6,9 +6,9 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, Request
 
+from tutorflow.http.problems import ProblemResponse, problem_response, request_id
+from tutorflow.http.request import RequestAccess, require_json
 from tutorflow.modules.identity import Actor
-from tutorflow.shared.presentation.http import RequestAccess, require_json
-from tutorflow.shared.presentation.problems import ProblemResponse, problem_response, request_id
 
 from .domain import GroupError
 from .schemas import (

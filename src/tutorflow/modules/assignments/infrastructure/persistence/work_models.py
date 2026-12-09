@@ -16,10 +16,10 @@ from sqlalchemy import (
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
-from tutorflow.modules.assignments.infrastructure.persistence.models import AssignmentsBase
+from tutorflow.database import Base
 
 
-class WorkRow(AssignmentsBase):
+class WorkRow(Base):
     __tablename__ = "assignments_works"
     __table_args__ = (
         UniqueConstraint("id", "teacher_id", name="uq_work_owner"),
@@ -55,7 +55,7 @@ class WorkRow(AssignmentsBase):
     cancelled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
-class WorkItemRow(AssignmentsBase):
+class WorkItemRow(Base):
     __tablename__ = "assignments_work_items"
     __table_args__ = (
         ForeignKeyConstraint(
@@ -77,7 +77,7 @@ class WorkItemRow(AssignmentsBase):
     started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
-class WorkFileRow(AssignmentsBase):
+class WorkFileRow(Base):
     __tablename__ = "assignments_work_files"
     __table_args__ = (
         ForeignKeyConstraint(

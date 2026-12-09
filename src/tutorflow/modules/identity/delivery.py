@@ -11,7 +11,7 @@ import structlog
 from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-from tutorflow.shared.infrastructure.metrics import Metrics
+from tutorflow.observability.metrics import Metrics
 
 from .domain import Contact, ContactKind
 from .service import CodeDelivery, DeliveryUnavailable

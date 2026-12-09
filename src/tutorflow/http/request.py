@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from fastapi import HTTPException, Request
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
-from tutorflow.shared.presentation.problems import problem_response, request_id
+from tutorflow.http.problems import problem_response, request_id
 
 
 @dataclass(frozen=True)
@@ -45,7 +45,8 @@ class RequestBodyLimit:
 
             return
 
-        body = bytearray()
+        chunks: list[bytes] = []
+        size = 0
         method, path = scope["method"], scope["path"]
         maximum = self.route_limits.get((method, path))
 
@@ -67,19 +68,25 @@ class RequestBodyLimit:
 
             chunk = message.get("body", b"")
 
-            if len(body) + len(chunk) > maximum:
+            size += len(chunk)
+
+            if size > maximum:
                 response = problem_response(request_id(Request(scope)), 413, "request_too_large")
 
                 await response(scope, receive, send)
 
                 return
 
-            body.extend(chunk)
+            if chunk:
+                chunks.append(chunk)
 
             if not message.get("more_body", False):
                 break
 
         pending = True
+        body = b"".join(chunks)
+
+        chunks.clear()
 
 
         async def replay_receive() -> Message:
@@ -88,7 +95,7 @@ class RequestBodyLimit:
             if pending:
                 pending = False
 
-                return {"type": "http.request", "body": bytes(body), "more_body": False}
+                return {"type": "http.request", "body": body, "more_body": False}
 
             return await receive()
 

@@ -17,16 +17,12 @@ from sqlalchemy import (
     UniqueConstraint,
     text,
 )
-from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column
 
-from tutorflow.shared.infrastructure.database import metadata
-
-
-class StudentsBase(DeclarativeBase):
-    metadata = metadata
+from tutorflow.database import Base
 
 
-class StudentCardModel(StudentsBase):
+class StudentCardModel(Base):
     __tablename__ = "students_cards"
     __table_args__ = (
         UniqueConstraint("id", "teacher_id", name="uq_students_card_owner"),
@@ -40,7 +36,7 @@ class StudentCardModel(StudentsBase):
     archived: Mapped[bool] = mapped_column(Boolean, server_default="false")
 
 
-class LearningProfileModel(StudentsBase):
+class LearningProfileModel(Base):
     __tablename__ = "students_learning_profiles"
     __table_args__ = (
         CheckConstraint(
@@ -61,7 +57,7 @@ class LearningProfileModel(StudentsBase):
     description: Mapped[str | None] = mapped_column(String(4000))
 
 
-class InvitationModel(StudentsBase):
+class InvitationModel(Base):
     __tablename__ = "students_invitations"
     __table_args__ = (
         CheckConstraint("expires_at > created_at", name="ck_students_invitation_expiry"),
@@ -77,7 +73,7 @@ class InvitationModel(StudentsBase):
     consumed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
-class ConnectionModel(StudentsBase):
+class ConnectionModel(Base):
     __tablename__ = "students_connections"
     __table_args__ = (
         ForeignKeyConstraint(
@@ -115,7 +111,7 @@ class ConnectionModel(StudentsBase):
     slot: Mapped[int] = mapped_column(SmallInteger, server_default="0")
 
 
-class CardResponsibilityModel(StudentsBase):
+class CardResponsibilityModel(Base):
     __tablename__ = "students_responsibilities"
     __table_args__ = (
         ForeignKeyConstraint(
@@ -131,7 +127,7 @@ class CardResponsibilityModel(StudentsBase):
     assigned_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
 
-class AdultInvitationModel(StudentsBase):
+class AdultInvitationModel(Base):
     __tablename__ = "students_adult_invitations"
     __table_args__ = (
         UniqueConstraint("card_id", "slot", name="uq_adult_invitation_slot"),

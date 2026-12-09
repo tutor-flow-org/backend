@@ -7,6 +7,7 @@ from uuid import UUID, uuid4
 from fastapi import APIRouter, Depends, Query, Request
 from pydantic import AwareDatetime
 
+from tutorflow.http.request import RequestAccess, require_json
 from tutorflow.modules.identity import Actor
 from tutorflow.modules.scheduling.application.series_contracts import SeriesResult
 from tutorflow.modules.scheduling.application.services.series_collection import SeriesServices
@@ -26,7 +27,6 @@ from tutorflow.modules.scheduling.presentation.http.series_schemas import (
     SeriesView,
     VersionInput,
 )
-from tutorflow.shared.presentation.http import RequestAccess, require_json
 
 
 def series_router(

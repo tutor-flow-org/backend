@@ -18,9 +18,16 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.responses import Response
 
 from tutorflow.api_v1 import PREFIX, router
-from tutorflow.composition import Services
+from tutorflow.bootstrap import Services
 from tutorflow.config import HttpSettings
 from tutorflow.dependencies import resolve_services
+from tutorflow.http.problems import (
+    PROBLEM_RESPONSES,
+    http_problem,
+    register_problem_schemas,
+    validation_problem,
+)
+from tutorflow.http.request import RequestBodyLimit
 from tutorflow.modules.assignments.domain.exceptions import AssignmentError
 from tutorflow.modules.assignments.infrastructure.settings import AssignmentSettings
 from tutorflow.modules.assignments.presentation.http.problems import assignment_problem
@@ -33,16 +40,9 @@ from tutorflow.modules.scheduling.presentation.http.lesson_problems import lesso
 from tutorflow.modules.students.domain import StudentError
 from tutorflow.modules.students.router import student_problem
 from tutorflow.monitoring import monitoring_router
-from tutorflow.shared.infrastructure.logging import configure_logging
-from tutorflow.shared.infrastructure.metrics import process_metrics
-from tutorflow.shared.presentation.http import RequestBodyLimit
-from tutorflow.shared.presentation.observability import RequestObservability
-from tutorflow.shared.presentation.problems import (
-    PROBLEM_RESPONSES,
-    http_problem,
-    register_problem_schemas,
-    validation_problem,
-)
+from tutorflow.observability.http import RequestObservability
+from tutorflow.observability.logging import configure_logging
+from tutorflow.observability.metrics import process_metrics
 
 
 # Pydantic qualifies colliding class names with their Python module. These
@@ -115,8 +115,13 @@ async def application_lifespan(application: FastAPI) -> AsyncIterator[None]:
     try:
         yield
     finally:
-        if application.state.owns_services and application.state.services is not None:
-            await application.state.services.engine.dispose()
+        if application.state.owns_services:
+            async with application.state.services_lock:
+                services = application.state.services
+                application.state.services = None
+
+                if services is not None:
+                    await services.engine.dispose()
 
 
 def create_app(services: Services | None = None) -> FastAPI:

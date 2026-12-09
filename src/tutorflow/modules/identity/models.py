@@ -4,16 +4,12 @@ from datetime import datetime
 from uuid import UUID
 
 from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Integer, String, UniqueConstraint
-from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from tutorflow.shared.infrastructure.database import metadata
-
-
-class IdentityBase(DeclarativeBase):
-    metadata = metadata
+from tutorflow.database import Base
 
 
-class AccountRoleModel(IdentityBase):
+class AccountRoleModel(Base):
     __tablename__ = "identity_account_roles"
     __table_args__ = (
         CheckConstraint(
@@ -27,7 +23,7 @@ class AccountRoleModel(IdentityBase):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
 
-class AccountModel(IdentityBase):
+class AccountModel(Base):
     __tablename__ = "identity_accounts"
     __table_args__ = (
         UniqueConstraint("contact_kind", "contact", name="uq_identity_account_contact"),
@@ -63,7 +59,7 @@ class AccountModel(IdentityBase):
     timezone: Mapped[str | None] = mapped_column(String(80))
 
 
-class RegistrationModel(IdentityBase):
+class RegistrationModel(Base):
     __tablename__ = "identity_registrations"
     __table_args__ = (
         CheckConstraint(
@@ -98,7 +94,7 @@ class RegistrationModel(IdentityBase):
     delivery_attempts: Mapped[int] = mapped_column(Integer, server_default="0")
 
 
-class LoginSessionModel(IdentityBase):
+class LoginSessionModel(Base):
     __tablename__ = "identity_sessions"
     token_digest: Mapped[str] = mapped_column(String(64), primary_key=True)
     account_id: Mapped[UUID] = mapped_column(
@@ -107,7 +103,7 @@ class LoginSessionModel(IdentityBase):
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
 
 
-class RateWindowModel(IdentityBase):
+class RateWindowModel(Base):
     __tablename__ = "identity_rate_windows"
     __table_args__ = (CheckConstraint("attempts > 0", name="ck_identity_rate_window_attempts"),)
     key: Mapped[str] = mapped_column(String(64), primary_key=True)

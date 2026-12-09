@@ -13,16 +13,12 @@ from sqlalchemy import (
     String,
     UniqueConstraint,
 )
-from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column
 
-from tutorflow.shared.infrastructure.database import metadata
-
-
-class GroupsBase(DeclarativeBase):
-    metadata = metadata
+from tutorflow.database import Base
 
 
-class GroupModel(GroupsBase):
+class GroupModel(Base):
     __tablename__ = "groups_groups"
     __table_args__ = (
         UniqueConstraint("id", "teacher_id", name="uq_group_owner"),
@@ -36,7 +32,7 @@ class GroupModel(GroupsBase):
     archived: Mapped[bool] = mapped_column(Boolean, server_default="false")
 
 
-class MembershipModel(GroupsBase):
+class MembershipModel(Base):
     __tablename__ = "groups_memberships"
     __table_args__ = (
         ForeignKeyConstraint(

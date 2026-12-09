@@ -145,6 +145,10 @@ def require_invited_role(role: Role) -> None:
         raise IdentityError("invalid_registration_role")
 
 
+def valid_account_roles(roles: frozenset[object]) -> bool:
+    return bool(roles) and all(isinstance(role, Role) for role in roles)
+
+
 @dataclass(frozen=True)
 class Account:
     id: UUID
@@ -157,13 +161,13 @@ class Account:
     pending_manager_id: UUID | None = None
 
     def __post_init__(self) -> None:
-        if not self.roles or any(not isinstance(role, Role) for role in self.roles):
+        if not valid_account_roles(self.roles):
             raise ValueError("У аккаунта должен быть непустой набор ролей")
 
         object.__setattr__(self, "roles", frozenset(self.roles))
 
         if self.manager_id is not None and (
-            self.contact.kind is not ContactKind.CHILD or self.roles != {Role.STUDENT}
+            self.contact.kind is not ContactKind.CHILD or self.roles != frozenset({Role.STUDENT})
         ):
             raise ValueError("Управляемый аккаунт должен быть детским аккаунтом ученика")
 

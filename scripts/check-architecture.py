@@ -9,7 +9,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 APP = ROOT / "src" / "tutorflow"
 MODULES = APP / "modules"
-SHARED = APP / "shared"
+SHARED_AREAS = {"http", "observability"}
 BLOCKING_IMPORTS = {
     "sqlalchemy.create_engine",
     "sqlalchemy.orm.Session",
@@ -99,10 +99,14 @@ def flat_forbidden(parts, owner, layer, module_import, local_module):
 
     if parts[0] == "tutorflow":
         if role in {"models", "repository", "delivery", "maintenance"}:
-            return parts[:3] != ["tutorflow", "shared", "infrastructure"]
+            return parts[:2] != ["tutorflow", "database"] and parts[:3] != [
+                "tutorflow",
+                "observability",
+                "metrics",
+            ]
 
         if role in {"schemas", "router"}:
-            return parts[:3] != ["tutorflow", "shared", "presentation"]
+            return parts[:2] != ["tutorflow", "http"]
 
         return True
 
@@ -249,7 +253,14 @@ def is_forbidden(name, owner, layer, *, flat=False, exports=None):
         and parts[0] == "tutorflow"
         and not module_import
     ):
-        return parts[:3] != ["tutorflow", "shared", layer]
+        if layer == "presentation":
+            return parts[:2] != ["tutorflow", "http"]
+
+        return parts[:2] != ["tutorflow", "database"] and parts[:3] != [
+            "tutorflow",
+            "observability",
+            "metrics",
+        ]
 
     if layer == "infrastructure" and local_module and target == ["presentation"]:
         return True
@@ -260,14 +271,22 @@ def is_forbidden(name, owner, layer, *, flat=False, exports=None):
 def violations(source, path, *, area="modules", exports=None):
     owner = path.parts[0]
     layer = path.parts[1].removesuffix(".py") if len(path.parts) > 1 else ""
-    package = ".".join(("tutorflow", area, *path.parts[:-1]))
+    package = (
+        ".".join(("tutorflow", *path.parts[:-1]))
+        if area == "shared"
+        else ".".join(("tutorflow", area, *path.parts[:-1]))
+    )
 
     for node in ast.walk(ast.parse(source, filename=str(path))):
         for name in imports(node, package):
             if area == "shared":
                 parts = name.split(".")
 
-                if parts[0] == "tutorflow" and parts[:3] != ["tutorflow", "shared", owner]:
+                if (
+                    parts[0] == "tutorflow"
+                    and parts[:2] != ["tutorflow", owner]
+                    and not (owner == "observability" and parts[:2] == ["tutorflow", "http"])
+                ):
                     yield node.lineno, name
             elif path.name == "__init__.py" and len(path.parts) > 2:
                 if name.split(".")[0] not in sys.stdlib_module_names:
@@ -335,8 +354,8 @@ def main():
             for line, name in violations(source, relative, exports=exports):
                 errors.append(f"{label}:{line}: недопустимый импорт {name}")
 
-        if file.is_relative_to(SHARED):
-            for line, name in violations(source, file.relative_to(SHARED), area="shared"):
+        if file.relative_to(APP).parts[0] in SHARED_AREAS:
+            for line, name in violations(source, file.relative_to(APP), area="shared"):
                 errors.append(f"{label}:{line}: недопустимый импорт {name}")
 
     if errors:

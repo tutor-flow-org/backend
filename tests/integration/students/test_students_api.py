@@ -653,7 +653,7 @@ async def test_invitation_flow_works_with_one_database_connection(database, inbo
     from sqlalchemy.ext.asyncio import create_async_engine
 
     from tests.identity_testkit import IDENTITY_SECRET
-    from tutorflow.composition import build_services
+    from tutorflow.bootstrap import build_services
 
 
     engine = create_async_engine(database.url, pool_size=1, max_overflow=0, pool_timeout=1)

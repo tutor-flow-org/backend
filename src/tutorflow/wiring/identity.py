@@ -25,7 +25,7 @@ from tutorflow.modules.identity.service import (
     RoleService,
     SessionService,
 )
-from tutorflow.shared.infrastructure.metrics import Metrics
+from tutorflow.observability.metrics import Metrics
 
 
 @dataclass(frozen=True)

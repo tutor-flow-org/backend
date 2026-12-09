@@ -14,16 +14,12 @@ from sqlalchemy import (
     UniqueConstraint,
 )
 from sqlalchemy.dialects.postgresql import ARRAY
-from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column
 
-from tutorflow.shared.infrastructure.database import metadata
-
-
-class AssignmentsBase(DeclarativeBase):
-    metadata = metadata
+from tutorflow.database import Base
 
 
-class AssignmentRow(AssignmentsBase):
+class AssignmentRow(Base):
     __tablename__ = "assignments_bank"
     __table_args__ = (
         UniqueConstraint("id", "teacher_id", name="uq_assignment_owner"),
@@ -39,7 +35,7 @@ class AssignmentRow(AssignmentsBase):
     tags: Mapped[list[str]] = mapped_column(ARRAY(String(60)))
 
 
-class CollectionRow(AssignmentsBase):
+class CollectionRow(Base):
     __tablename__ = "assignments_collections"
     __table_args__ = (
         UniqueConstraint("id", "teacher_id", name="uq_assignment_collection_owner"),
@@ -51,7 +47,7 @@ class CollectionRow(AssignmentsBase):
     title: Mapped[str] = mapped_column(String(120))
 
 
-class FileRow(AssignmentsBase):
+class FileRow(Base):
     __tablename__ = "assignments_files"
     __table_args__ = (
         UniqueConstraint("id", "teacher_id", name="uq_assignment_file_owner"),
@@ -66,7 +62,7 @@ class FileRow(AssignmentsBase):
     data: Mapped[bytes] = mapped_column(LargeBinary, deferred=True)
 
 
-class AssignmentFileRow(AssignmentsBase):
+class AssignmentFileRow(Base):
     __tablename__ = "assignments_bank_files"
     __table_args__ = (
         ForeignKeyConstraint(
@@ -87,7 +83,7 @@ class AssignmentFileRow(AssignmentsBase):
     position: Mapped[int] = mapped_column(Integer)
 
 
-class AssignmentCollectionRow(AssignmentsBase):
+class AssignmentCollectionRow(Base):
     __tablename__ = "assignments_bank_collections"
     __table_args__ = (
         ForeignKeyConstraint(

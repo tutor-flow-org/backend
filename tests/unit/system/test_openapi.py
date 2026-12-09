@@ -4,8 +4,8 @@ import json
 
 import pytest
 
+from tutorflow.http.problems import PROBLEM_RESPONSES, Problem, problem_response
 from tutorflow.main import create_app
-from tutorflow.shared.presentation.problems import PROBLEM_RESPONSES, Problem, problem_response
 
 
 def test_problem_schema_is_registered_once():

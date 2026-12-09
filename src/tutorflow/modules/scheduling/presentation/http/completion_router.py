@@ -7,6 +7,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, Query, Request
 from pydantic import AwareDatetime, Field
 
+from tutorflow.http.request import RequestAccess, require_json
 from tutorflow.modules.identity import Actor
 from tutorflow.modules.scheduling.application.services.lesson_collection import LessonServices
 from tutorflow.modules.scheduling.domain.completion import Attendance, LessonOutcome
@@ -17,7 +18,6 @@ from tutorflow.modules.scheduling.presentation.http.lesson_schemas import (
     LessonOperationView,
     LessonView,
 )
-from tutorflow.shared.presentation.http import RequestAccess, require_json
 
 
 class AttendanceInput(Input):

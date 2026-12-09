@@ -10,7 +10,7 @@ from httpx import ASGITransport, AsyncClient
 
 from tutorflow.dependencies import authentication_service, identity_session
 from tutorflow.main import create_app
-from tutorflow.shared.infrastructure.logging import configure_logging
+from tutorflow.observability.logging import configure_logging
 
 
 SECRET = "private-password-cookie-email@example.com"

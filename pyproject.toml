@@ -39,6 +39,7 @@ known-first-party = ["tutorflow"]
 
 [tool.pyright]
 include = ["src", "tests"]
+strict = ["src/tutorflow/modules/groups/domain.py", "src/tutorflow/modules/identity/domain.py", "src/tutorflow/modules/students/domain.py"]
 venvPath = "."
 venv = ".venv"
 

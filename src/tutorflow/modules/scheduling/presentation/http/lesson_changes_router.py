@@ -8,6 +8,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, Query, Request
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
 
+from tutorflow.http.request import RequestAccess, require_json
 from tutorflow.modules.identity import Actor
 from tutorflow.modules.scheduling.application.services.lesson_collection import LessonServices
 from tutorflow.modules.scheduling.domain.change_requests import (
@@ -17,7 +18,6 @@ from tutorflow.modules.scheduling.domain.change_requests import (
 )
 from tutorflow.modules.scheduling.domain.values import TEXT_MAX_LENGTH
 from tutorflow.modules.scheduling.presentation.http.lesson_schemas import Input, LessonOperationView
-from tutorflow.shared.presentation.http import RequestAccess, require_json
 
 
 class CancellationInput(Input):

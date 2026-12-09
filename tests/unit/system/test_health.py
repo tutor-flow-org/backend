@@ -17,3 +17,35 @@ def test_health_returns_service_status():
 
     assert response.status_code == 200
     assert response.json() == {"status": "ok"}
+
+
+def test_lifespan_releases_only_owned_services():
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock
+
+    from tutorflow.main import application_lifespan, create_app
+
+
+    async def run():
+        application = create_app()
+        engine = SimpleNamespace(dispose=AsyncMock())
+        services = SimpleNamespace(engine=engine)
+        application.state.services = services
+
+        async with application_lifespan(application):
+            assert application.state.services is services
+
+        engine.dispose.assert_awaited_once()
+        assert application.state.services is None
+
+        application.state.owns_services = False
+        application.state.services = services
+
+        async with application_lifespan(application):
+            pass
+
+        engine.dispose.assert_awaited_once()
+        assert application.state.services is services
+
+
+    asyncio.run(run())

@@ -3,7 +3,8 @@
 from fastapi import HTTPException, Request, Response
 from sqlalchemy.exc import ArgumentError
 
-from tutorflow.composition import Services, services_from_environment
+from tutorflow.bootstrap import Services, services_from_environment
+from tutorflow.http.request import RequestAccess
 from tutorflow.modules.assignments.application.services.assignments import AssignmentService
 from tutorflow.modules.assignments.application.services.tests import TestService
 from tutorflow.modules.assignments.application.services.work import WorkService
@@ -27,7 +28,6 @@ from tutorflow.modules.students.service import (
     AdultServices,
     StudentServices,
 )
-from tutorflow.shared.presentation.http import RequestAccess
 
 
 async def resolve_services(request: Request) -> Services:

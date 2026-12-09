@@ -3,7 +3,7 @@
 from httpx import ASGITransport, AsyncClient
 
 from tests.identity_testkit import PASSWORD, Inbox, register
-from tutorflow.composition import Services
+from tutorflow.bootstrap import Services
 from tutorflow.main import create_app
 
 

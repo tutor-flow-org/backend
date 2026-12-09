@@ -2,11 +2,12 @@
 
 from fastapi import Request
 
+from tutorflow.http.problems import ProblemResponse, problem_response, request_id
 from tutorflow.modules.assignments.domain.exceptions import AssignmentError
-from tutorflow.shared.presentation.problems import ProblemResponse, problem_response, request_id
 
 
 ASSIGNMENT_STATUSES = {
+    "assignment_busy": 503,
     "assignment_not_found": 404,
     "assignment_collection_not_found": 404,
     "assignment_file_not_found": 404,

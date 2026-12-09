@@ -8,7 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 
 from tests.identity_testkit import IDENTITY_SECRET, Inbox
 from tests.postgres_testkit import migrated_schema, postgres_cluster
-from tutorflow.composition import Services, build_services
+from tutorflow.bootstrap import Services, build_services
 from tutorflow.main import create_app
 
 

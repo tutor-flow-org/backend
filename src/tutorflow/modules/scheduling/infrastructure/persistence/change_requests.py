@@ -17,16 +17,16 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Mapped, mapped_column
 
+from tutorflow.database import Base
 from tutorflow.modules.scheduling.domain.change_requests import (
     ChangeKind,
     ChangeState,
     LessonChangeRequest,
 )
 from tutorflow.modules.scheduling.domain.exceptions import LessonError
-from tutorflow.modules.scheduling.infrastructure.persistence.lesson_models import LessonsBase
 
 
-class LessonChangeRequestRow(LessonsBase):
+class LessonChangeRequestRow(Base):
     __tablename__ = "scheduling_change_requests"
     __table_args__ = (
         ForeignKeyConstraint(
