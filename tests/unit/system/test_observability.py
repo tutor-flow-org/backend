@@ -57,11 +57,21 @@ def test_http_problems_and_logs_do_not_disclose_secrets():
     try:
         identifier = asyncio.run(requests())
 
-        logging.getLogger("sqlalchemy").error("SQL %s", SECRET, extra={"password": SECRET})
+        # Синтетическая запись стороннего логгера: проверяем выходной formatter,
+        # а не создаём обычный вызов логирования с чувствительными данными.
+        record = logging.LogRecord(
+            "sqlalchemy", logging.ERROR, __file__, 0, "SQL %s", (SECRET,), None
+        )
+        record.password = SECRET
+
+        logging.getLogger(record.name).handle(record)
 
         logs = [json.loads(line) for line in stream.getvalue().splitlines()]
 
         assert SECRET not in stream.getvalue()
+        assert any(
+            line["event"] == "external_log" and line["logger"] == "sqlalchemy" for line in logs
+        )
 
         failures = [line for line in logs if line["event"] == "http_request_failed"]
 
