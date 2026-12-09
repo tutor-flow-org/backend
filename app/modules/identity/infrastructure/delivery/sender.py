@@ -38,7 +38,7 @@ class ConfiguredDelivery:
             raise DeliveryUnavailable from error
 
     async def _email(self, recipient: str, code: str, local: bool) -> None:
-        host = "127.0.0.1" if local else self.settings.smtp_host
+        host = self.settings.local_mailpit_host if local else self.settings.smtp_host
 
         if not host:
             raise DeliveryUnavailable

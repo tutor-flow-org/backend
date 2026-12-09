@@ -5,6 +5,7 @@ from datetime import UTC, datetime, timedelta
 from uuid import uuid4
 
 import pytest
+
 from tests.students_testkit import card, client_for, invitation, signup, teacher
 from tests.test_lessons_api import BASE, create_lesson, lesson_body
 

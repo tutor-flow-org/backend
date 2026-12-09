@@ -7,14 +7,14 @@ import pytest
 from sqlalchemy import delete, insert, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
-from tests.identity_testkit import seed_account
-from tests.postgres_testkit import check_schema, migrate, migrated_schema
 
 from app.modules.students.infrastructure.persistence.models import (
     CardResponsibility,
     Connection,
     StudentCard,
 )
+from tests.identity_testkit import seed_account
+from tests.postgres_testkit import check_schema, migrate, migrated_schema
 
 
 pytestmark = [pytest.mark.anyio, pytest.mark.br_033, pytest.mark.br_098]

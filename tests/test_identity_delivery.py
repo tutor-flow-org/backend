@@ -106,3 +106,20 @@ async def test_sms_timeout_becomes_a_retryable_delivery_failure(monkeypatch):
         await ConfiguredDelivery(settings).send(
             Contact(ContactKind.PHONE, "+15551234567"), "12345678"
         )
+
+
+@pytest.mark.anyio
+async def test_local_mailpit_can_use_the_isolated_compose_service():
+    delivery = ConfiguredDelivery(
+        DeliverySettings(local_mailpit=True, local_mailpit_host="mailpit")
+    )
+
+    with patch(
+        "app.modules.identity.infrastructure.delivery.sender.aiosmtplib.send",
+        new_callable=AsyncMock,
+        return_value=({}, ""),
+    ) as smtp:
+        await delivery.send(Contact(ContactKind.EMAIL, "teacher@example.com"), "12345678")
+
+    assert smtp.call_args.kwargs["hostname"] == "mailpit"
+    assert smtp.call_args.kwargs["use_tls"] is False

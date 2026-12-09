@@ -5,6 +5,9 @@ from datetime import UTC, datetime, timedelta
 from uuid import uuid4
 
 import pytest
+
+from app.composition import build_services
+from app.modules.scheduling.domain.availability_policy import AvailabilityPolicy
 from tests.identity_testkit import IDENTITY_SECRET
 from tests.students_testkit import (
     adult_invitation,
@@ -16,9 +19,6 @@ from tests.students_testkit import (
     teacher,
 )
 from tests.test_lessons_api import BASE, create_lesson, lesson_body
-
-from app.composition import build_services
-from app.modules.scheduling.domain.availability_policy import AvailabilityPolicy
 
 
 pytestmark = [
@@ -535,11 +535,10 @@ async def test_publication_change_invalidates_reservation_and_stale_versions(
 async def test_booking_audit_failure_rolls_back_claim_and_lesson(
     client, inbox, services, monkeypatch, database
 ):
-    from tests.postgres_testkit import check_schema
-
     from app.modules.scheduling.infrastructure.persistence.lesson_repository import (
         PostgresLessonsRepository,
     )
+    from tests.postgres_testkit import check_schema
 
 
     headers = await teacher(client, inbox, "teacher@example.com")

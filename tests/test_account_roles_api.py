@@ -5,6 +5,13 @@ from asyncio import gather
 import pytest
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.modules.identity.infrastructure.persistence.models import Account, AccountRole
+from app.modules.students.infrastructure.persistence.adult_repository import (
+    PostgresAdultAccessRepository,
+)
+from app.modules.students.infrastructure.persistence.models import Connection
+from app.modules.students.infrastructure.persistence.repository import PostgresStudentsRepository
 from tests.identity_testkit import PASSWORD
 from tests.students_testkit import (
     accept_adult as accept,
@@ -20,13 +27,6 @@ from tests.students_testkit import (
     signup,
     teacher,
 )
-
-from app.modules.identity.infrastructure.persistence.models import Account, AccountRole
-from app.modules.students.infrastructure.persistence.adult_repository import (
-    PostgresAdultAccessRepository,
-)
-from app.modules.students.infrastructure.persistence.models import Connection
-from app.modules.students.infrastructure.persistence.repository import PostgresStudentsRepository
 
 
 pytestmark = [pytest.mark.anyio, pytest.mark.br_087, pytest.mark.br_088, pytest.mark.br_089]

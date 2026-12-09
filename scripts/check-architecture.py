@@ -6,8 +6,8 @@ from importlib.util import resolve_name
 from pathlib import Path
 
 
-ROOT = Path(__file__).resolve().parents[2]
-APP = ROOT / "backend/app"
+ROOT = Path(__file__).resolve().parents[1]
+APP = ROOT / "app"
 MODULES = APP / "modules"
 SHARED = APP / "shared"
 BLOCKING_IMPORTS = {

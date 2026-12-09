@@ -6,12 +6,12 @@ from uuid import uuid4
 import pytest
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
-from tests.identity_testkit import PASSWORD, finish, start
 
 from app.modules.identity.domain.exceptions import IdentityError
 from app.modules.identity.infrastructure.persistence.models import Account, LoginSession
 from app.modules.identity.infrastructure.persistence.repository import PostgresIdentityRepository
 from app.modules.identity.public import Role
+from tests.identity_testkit import PASSWORD, finish, start
 
 
 pytestmark = pytest.mark.anyio
@@ -77,6 +77,7 @@ async def test_expiry_after_account_insert_rolls_back_teacher_and_session(
 @pytest.mark.br_079
 async def test_public_profile_queries_do_not_load_credentials(client, inbox, services, database):
     from sqlalchemy import event
+
     from tests.identity_testkit import register
 
 

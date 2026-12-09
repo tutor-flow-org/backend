@@ -5,11 +5,11 @@ from datetime import UTC, datetime, timedelta
 from uuid import uuid4
 
 import pytest
+
+from app.composition import build_services
 from tests.identity_testkit import IDENTITY_SECRET
 from tests.students_testkit import card, client_for, invitation, signup, teacher
 from tests.test_lessons_api import BASE, create_lesson, lesson_body
-
-from app.composition import build_services
 
 
 pytestmark = [
@@ -113,11 +113,10 @@ async def test_completion_is_manual_private_versioned_and_correctable(database, 
 async def test_completion_failure_rolls_back_and_rejects_foreign_attendance(
     database, inbox, monkeypatch
 ):
-    from tests.postgres_testkit import check_schema
-
     from app.modules.scheduling.infrastructure.persistence.lesson_repository import (
         PostgresLessonsRepository,
     )
+    from tests.postgres_testkit import check_schema
 
 
     clock = [datetime.now(UTC)]

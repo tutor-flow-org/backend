@@ -5,8 +5,6 @@ from decimal import Decimal
 from uuid import UUID, uuid4
 
 import pytest
-from tests.postgres_testkit import check_schema
-from tests.students_testkit import card, teacher
 
 from app.modules.identity.public import Actor, Role
 from app.modules.scheduling.application.lesson_contracts import (
@@ -16,6 +14,8 @@ from app.modules.scheduling.application.lesson_contracts import (
 )
 from app.modules.scheduling.domain.exceptions import LessonError
 from app.modules.scheduling.domain.values import LessonPrice
+from tests.postgres_testkit import check_schema
+from tests.students_testkit import card, teacher
 
 
 pytestmark = [

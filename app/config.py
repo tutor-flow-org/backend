@@ -12,7 +12,7 @@ from app.modules.identity.infrastructure.security.settings import PasswordHashin
 from app.modules.identity.infrastructure.security.tokens import MINIMUM_SECRET_BYTES
 
 
-DEFAULT_METRICS_DIRECTORY = Path(__file__).resolve().parents[2] / ".artifacts" / "metrics"
+DEFAULT_METRICS_DIRECTORY = Path(__file__).resolve().parents[1] / ".artifacts" / "metrics"
 
 
 class DatabaseSettings(BaseSettings):

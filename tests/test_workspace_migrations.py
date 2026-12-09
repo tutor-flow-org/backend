@@ -6,12 +6,9 @@ from uuid import uuid4
 import pytest
 from httpx import ASGITransport, AsyncClient
 from prometheus_client.parser import text_string_to_metric_families
-from scripts.maintenance import Maintenance, main
 from sqlalchemy import delete, insert, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession as Session
-from tests.identity_testkit import seed_account
-from tests.postgres_testkit import check_schema, migrate, migrated_schema, postgres_cluster
 
 from app.composition import build_services
 from app.main import create_app
@@ -26,6 +23,9 @@ from app.modules.identity.infrastructure.persistence.retention import IdentityRe
 from app.modules.scheduling.infrastructure.models import BlockRequest, CalendarBlock
 from app.modules.scheduling.infrastructure.repository import PostgresCalendarRepository
 from app.shared.infrastructure.metrics import MaintenanceMetrics
+from scripts.maintenance import Maintenance, main
+from tests.identity_testkit import seed_account
+from tests.postgres_testkit import check_schema, migrate, migrated_schema, postgres_cluster
 
 
 pytestmark = pytest.mark.anyio

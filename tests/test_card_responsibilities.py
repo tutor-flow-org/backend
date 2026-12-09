@@ -1,6 +1,7 @@
 """Проверки первоначального назначения и отзыва ответственного за расписание."""
 
 import pytest
+
 from tests.students_testkit import (
     adult_invitation,
     card,

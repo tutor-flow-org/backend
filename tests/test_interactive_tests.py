@@ -7,6 +7,16 @@ from uuid import UUID, uuid4
 import pytest
 from sqlalchemy import insert, select
 from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.modules.assignments.domain.exceptions import AssignmentError
+from app.modules.assignments.domain.tests import AnswerType, QuestionSpec
+from app.modules.assignments.domain.values import MaterialContent
+from app.modules.assignments.infrastructure.persistence.models import AssignmentRow
+from app.modules.assignments.infrastructure.persistence.test_repository import (
+    decode_test_snapshot,
+    encode_test_snapshot,
+)
+from app.modules.identity.public import Actor, Role
 from tests.identity_testkit import seed_account
 from tests.postgres_testkit import check_schema, migrate, migrated_schema
 from tests.students_testkit import (
@@ -18,16 +28,6 @@ from tests.students_testkit import (
     signup,
     teacher,
 )
-
-from app.modules.assignments.domain.exceptions import AssignmentError
-from app.modules.assignments.domain.tests import AnswerType, QuestionSpec
-from app.modules.assignments.domain.values import MaterialContent
-from app.modules.assignments.infrastructure.persistence.models import AssignmentRow
-from app.modules.assignments.infrastructure.persistence.test_repository import (
-    decode_test_snapshot,
-    encode_test_snapshot,
-)
-from app.modules.identity.public import Actor, Role
 
 
 pytestmark = pytest.mark.anyio

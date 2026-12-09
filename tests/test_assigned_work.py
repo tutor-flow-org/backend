@@ -6,6 +6,9 @@ from uuid import UUID
 import pytest
 from sqlalchemy import update
 from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.composition import build_services
+from app.modules.assignments.infrastructure.persistence.work_models import WorkItemRow
 from tests.identity_testkit import IDENTITY_SECRET
 from tests.postgres_testkit import check_schema, migrate, migrated_schema
 from tests.students_testkit import (
@@ -21,9 +24,6 @@ from tests.test_assignments import upload
 from tests.test_groups_api import add_member, group
 from tests.test_interactive_tests import create_test
 from tests.test_lessons_api import create_lesson, lesson_body
-
-from app.composition import build_services
-from app.modules.assignments.infrastructure.persistence.work_models import WorkItemRow
 
 
 pytestmark = pytest.mark.anyio

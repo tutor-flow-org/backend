@@ -8,15 +8,6 @@ import pytest
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession as Session
-from tests.identity_testkit import (
-    EMAIL,
-    IDENTITY_SECRET,
-    PASSWORD,
-    PHONE,
-    finish,
-    register,
-    start,
-)
 
 from app.composition import build_services
 from app.main import app, create_app
@@ -28,6 +19,15 @@ from app.modules.identity.infrastructure.persistence.models import (
     Account,
     LoginSession,
     Registration,
+)
+from tests.identity_testkit import (
+    EMAIL,
+    IDENTITY_SECRET,
+    PASSWORD,
+    PHONE,
+    finish,
+    register,
+    start,
 )
 
 

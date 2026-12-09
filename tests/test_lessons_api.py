@@ -5,6 +5,7 @@ from datetime import UTC, datetime, timedelta
 from uuid import uuid4
 
 import pytest
+
 from tests.students_testkit import (
     adult_invitation,
     card,
@@ -367,10 +368,9 @@ async def test_concurrent_edits_and_logical_deletion_keep_ordered_history(client
 @pytest.mark.br_096
 @pytest.mark.br_099
 async def test_confirmation_expiry_and_configured_limits_are_enforced(database, inbox):
-    from tests.identity_testkit import IDENTITY_SECRET
-
     from app.composition import build_services
     from app.modules.scheduling.domain.policies import LessonPolicy
+    from tests.identity_testkit import IDENTITY_SECRET
 
 
     clock = [datetime.now(UTC)]

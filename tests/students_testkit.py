@@ -1,10 +1,10 @@
 """Повторно используемые HTTP-шаги карточек и приглашённой регистрации."""
 
 from httpx import ASGITransport, AsyncClient
-from tests.identity_testkit import PASSWORD, Inbox, register
 
 from app.composition import Services
 from app.main import create_app
+from tests.identity_testkit import PASSWORD, Inbox, register
 
 
 BASE = "/api/v1"

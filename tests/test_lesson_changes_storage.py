@@ -9,8 +9,6 @@ import pytest
 from sqlalchemy import insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
-from tests.identity_testkit import seed_account
-from tests.postgres_testkit import check_schema, migrate, migrated_schema
 
 from app.modules.scheduling.domain.change_requests import ChangeKind, LessonChangeRequest
 from app.modules.scheduling.domain.lessons import Lesson, LessonConditions, LessonParticipant
@@ -25,6 +23,8 @@ from app.modules.scheduling.infrastructure.persistence.lesson_repository import 
     PostgresLessonsRepository,
 )
 from app.modules.scheduling.infrastructure.persistence.lesson_snapshots import lesson_snapshot
+from tests.identity_testkit import seed_account
+from tests.postgres_testkit import check_schema, migrate, migrated_schema
 
 
 pytestmark = [pytest.mark.anyio, pytest.mark.br_044, pytest.mark.br_045, pytest.mark.br_048]

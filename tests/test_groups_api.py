@@ -3,6 +3,8 @@
 from asyncio import gather
 
 import pytest
+
+from app.modules.groups.infrastructure.persistence.repository import PostgresGroupsRepository
 from tests.students_testkit import (
     adult_invitation,
     card,
@@ -12,8 +14,6 @@ from tests.students_testkit import (
     signup,
     teacher,
 )
-
-from app.modules.groups.infrastructure.persistence.repository import PostgresGroupsRepository
 
 
 pytestmark = pytest.mark.anyio

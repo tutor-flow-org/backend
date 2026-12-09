@@ -1,15 +1,16 @@
 """Локальный сервер Playwright с отдельной БД и тестовым приёмником кодов."""
 
 import asyncio
+import os
 import secrets
 
 import uvicorn
 from fastapi import HTTPException
-from tests.postgres_testkit import migrated_schema, postgres_cluster
 
 from app.composition import build_services
 from app.main import create_app
 from app.modules.identity.domain.values import Contact, ContactKind
+from tests.postgres_testkit import migrated_schema, postgres_cluster
 
 
 class Inbox:
@@ -21,6 +22,11 @@ class Inbox:
 
 
 async def main():
+    port = int(os.environ.get("TUTORFLOW_E2E_API_PORT", "8865"))
+
+    if not 1024 <= port <= 65535:
+        raise ValueError("Недопустимый порт E2E API")
+
     inbox = Inbox()
 
     async with postgres_cluster() as cluster, migrated_schema(cluster) as database:
@@ -40,7 +46,7 @@ async def main():
             return {"code": code}
 
 
-        await uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=8865)).serve()
+        await uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=port)).serve()
 
 
 if __name__ == "__main__":

@@ -5,11 +5,11 @@ from collections.abc import AsyncIterator
 import pytest
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy.ext.asyncio import AsyncEngine
-from tests.identity_testkit import IDENTITY_SECRET, Inbox
-from tests.postgres_testkit import migrated_schema, postgres_cluster
 
 from app.composition import Services, build_services
 from app.main import create_app
+from tests.identity_testkit import IDENTITY_SECRET, Inbox
+from tests.postgres_testkit import migrated_schema, postgres_cluster
 
 
 @pytest.fixture(scope="session")
