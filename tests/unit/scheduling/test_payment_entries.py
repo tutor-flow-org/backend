@@ -60,6 +60,9 @@ def test_partial_balance_and_revision_checked_receipt_correction():
 
     assert changed.revision == 2
 
+    with pytest.raises(LessonError, match="lesson_payment_date_required"):
+        changed.record_amount(amount, None, 2)
+
     with pytest.raises(LessonError, match="lesson_payment_conflict"):
         changed.record_amount(amount, day, 1)
 
@@ -69,3 +72,11 @@ def test_partial_balance_and_revision_checked_receipt_correction():
 
     with pytest.raises(LessonError, match="lesson_payment_conflict"):
         deleted.record_amount(changed.received, day, None)
+
+
+def test_legacy_payment_amount_correction_does_not_invent_date():
+    legacy = LessonPayment(uuid4(), uuid4(), uuid4(), "Ученик", NOW, PRICE)
+    corrected = legacy.record_amount(LessonPrice(Decimal("500")), None, 1)
+
+    assert corrected.received_on is None
+    assert corrected.received.amount == Decimal("500.00")

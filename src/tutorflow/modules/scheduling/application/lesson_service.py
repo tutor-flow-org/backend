@@ -1252,6 +1252,9 @@ class LessonPaymentService:
             if draft.expected_revision is not None:
                 raise LessonError("lesson_payment_not_found")
 
+            if draft.received_on is None:
+                raise LessonError("lesson_payment_date_required")
+
             participant = lesson.charge_participant(card_id)
             payment = LessonPayment(
                 payment_id,

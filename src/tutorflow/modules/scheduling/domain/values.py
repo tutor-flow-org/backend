@@ -104,10 +104,13 @@ class LessonPayment:
             raise LessonError("invalid_lesson_price")
 
     def record_amount(
-        self, amount: LessonPrice, received_on: date, expected_revision: int | None
+        self, amount: LessonPrice, received_on: date | None, expected_revision: int | None
     ) -> LessonPayment:
         if self.deleted:
             raise LessonError("lesson_payment_conflict")
+
+        if not self.legacy and received_on is None:
+            raise LessonError("lesson_payment_date_required")
 
         if self.received == amount and self.received_on == received_on:
             return self

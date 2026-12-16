@@ -47,6 +47,7 @@ LESSON_STATUSES = {
     "lesson_not_chargeable": 409,
     "lesson_payment_conflict": 409,
     "lesson_payment_not_found": 404,
+    "lesson_payment_date_required": 422,
     "lesson_request_conflict": 409,
     "lesson_already_started": 409,
     "lesson_reply_not_requested": 409,

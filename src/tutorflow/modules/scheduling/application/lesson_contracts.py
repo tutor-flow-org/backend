@@ -123,7 +123,7 @@ class LessonSources:
 @dataclass(frozen=True)
 class PaymentEntryDraft:
     amount: LessonPrice
-    received_on: date
+    received_on: date | None
     expected_revision: int | None
 
 
