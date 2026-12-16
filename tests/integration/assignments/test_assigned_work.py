@@ -890,6 +890,16 @@ async def test_review_publication_restricts_results_and_preserves_snapshot(clien
         assert (await pupil.get(path)).json()["items"][0]["result"] is None
         assert (await adult.get(result_path)).json()["items"] == []
 
+        notifications = f"{BASE}/me/notifications"
+
+        for account, role in ((pupil, "student"), (adult, "adult")):
+            feed = await account.get(notifications, params={"role": role})
+
+            assert feed.status_code == 200, feed.text
+            assert [(notice["kind"], notice["work_id"]) for notice in feed.json()] == [
+                ("work_assigned", work_id)
+            ]
+
         command = {
             "revision": 0,
             "manual_points": {text_id: 2},
@@ -908,6 +918,18 @@ async def test_review_publication_restricts_results_and_preserves_snapshot(clien
 
         assert published.status_code == 200, published.text
         assert published.json()["published"]["points"] == 3
+        assert (await client.put(review_path, json=command, headers=headers)).status_code == 409
+
+        for account, role in ((pupil, "student"), (adult, "adult")):
+            feed = (await account.get(notifications, params={"role": role})).json()
+
+            assert [(notice["kind"], notice["work_id"]) for notice in feed] == [
+                ("result_published", work_id),
+                ("work_assigned", work_id),
+            ]
+            assert "Мой ответ" not in str(feed) and "correct_indices" not in str(feed)
+            assert (await account.get(notifications, params={"role": role})).json() == feed
+
         assert (await client.get(f"{BASE}/work-reviews")).json()["items"] == []
 
         response = await pupil.get(path)
