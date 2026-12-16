@@ -116,6 +116,7 @@ class TeacherView(BaseModel):
     teacher_id: UUID
     teacher_name: str | None
     archived: bool
+    can_manage_schedule: bool
 
 
 class PublicProfileView(BaseModel):
@@ -151,6 +152,7 @@ class AdultStudentView(BaseModel):
     teacher_id: UUID
     teacher_name: str | None
     archived: bool
+    can_manage_schedule: bool
 
 
 class AdultProfileView(BaseModel):

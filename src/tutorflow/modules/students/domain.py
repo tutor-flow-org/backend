@@ -149,6 +149,7 @@ class TeacherConnection:
     teacher_id: UUID
     teacher_name: str | None
     archived: bool
+    can_manage_schedule: bool
 
 
 @dataclass(frozen=True)

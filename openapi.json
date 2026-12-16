@@ -143,6 +143,10 @@
             "title": "Archived",
             "type": "boolean"
           },
+          "can_manage_schedule": {
+            "title": "Can Manage Schedule",
+            "type": "boolean"
+          },
           "card_id": {
             "format": "uuid",
             "title": "Card Id",
@@ -174,7 +178,8 @@
           "student_name",
           "teacher_id",
           "teacher_name",
-          "archived"
+          "archived",
+          "can_manage_schedule"
         ],
         "title": "AdultStudentView",
         "type": "object"
@@ -6555,6 +6560,10 @@
             "title": "Archived",
             "type": "boolean"
           },
+          "can_manage_schedule": {
+            "title": "Can Manage Schedule",
+            "type": "boolean"
+          },
           "card_id": {
             "format": "uuid",
             "title": "Card Id",
@@ -6581,7 +6590,8 @@
           "card_id",
           "teacher_id",
           "teacher_name",
-          "archived"
+          "archived",
+          "can_manage_schedule"
         ],
         "title": "TeacherView",
         "type": "object"
