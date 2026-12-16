@@ -41,6 +41,20 @@ class TestAttemptData(TypedDict):
     submitted_at: str | None
 
 
+class PublishedReviewData(TypedDict):
+    points: dict[str, int]
+    comment: str | None
+    published_at: str
+    revision: int
+
+
+class TestReviewData(TypedDict):
+    manual_points: dict[str, int]
+    comment: str | None
+    revision: int
+    published: PublishedReviewData | None
+
+
 class WorkRow(Base):
     __tablename__ = "assignments_works"
     __table_args__ = (
@@ -93,6 +107,9 @@ class WorkItemRow(Base):
             "test_attempt IS NULL OR (kind = 'test' AND started_at IS NOT NULL)",
             name="ck_work_item_test_attempt",
         ),
+        CheckConstraint(
+            "test_review IS NULL OR test_attempt IS NOT NULL", name="ck_work_item_test_review"
+        ),
     )
     work_id: Mapped[UUID] = mapped_column(primary_key=True)
     item_id: Mapped[UUID] = mapped_column(primary_key=True)
@@ -102,6 +119,7 @@ class WorkItemRow(Base):
     snapshot: Mapped[WorkItemData] = mapped_column(JSONB)
     started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     test_attempt: Mapped[TestAttemptData | None] = mapped_column(JSONB(none_as_null=True))
+    test_review: Mapped[TestReviewData | None] = mapped_column(JSONB(none_as_null=True))
 
 
 class WorkFileRow(Base):

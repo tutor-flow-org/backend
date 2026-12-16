@@ -794,7 +794,131 @@ async def test_test_attempt_keeps_snapshot_partial_answers_and_expected_receipt(
         assert submit.json()["question_order"] == attempt["question_order"]
         assert submit.json()["submitted_at"] is not None
 
+        replay = await student.post(
+            f"{attempt_path}/submit",
+            json={"revision": 1},
+            headers=student_headers,
+        )
+
+        assert replay.status_code == 200
+        assert {k: v for k, v in replay.json().items() if k != "observed_at"} == {
+            k: v for k, v in submit.json().items() if k != "observed_at"
+        }
+
     received = (await detail(client, work_id))["items"][0]["submission"]
 
     assert received["answers"] == {question_id: [0]}
     assert received["automatic_points"] == {question_id: 1}
+
+
+async def test_review_publication_restricts_results_and_preserves_snapshot(client, services, inbox):
+    headers = await teacher(client, inbox, "review-teacher@example.com")
+    recipient = await card(client, headers)
+    student_token = await invitation(client, headers, recipient["id"])
+    adult_token = (await adult_invitation(client, headers, recipient["id"]))["token"]
+    test = await create_test(
+        client,
+        headers,
+        items=[
+            {
+                "question": {
+                    "text": "Выберите",
+                    "answer_type": "single",
+                    "options": ["Да", "Нет"],
+                    "correct_indices": [0],
+                    "private_note": "ЗАКРЫТО",
+                }
+            },
+            {"question": {"text": "Поясните", "points": 3, "explanation": "Пример ответа"}},
+        ],
+    )
+    source = {"test_id": test["id"], "test_version": test["content_version"]}
+    batch = await assign(client, headers, card_ids=[recipient["id"]], items=[source])
+    work_id = batch["works"][0]["id"]
+    item_id = batch["item_ids"][0]
+    path = f"{BASE}/me/teachers/{recipient['id']}/works/{work_id}"
+    attempt_path = f"{path}/items/{item_id}/test-attempt"
+    result_path = f"{BASE}/me/students/{recipient['id']}/work-results"
+    review_path = f"{BASE}/works/{work_id}/items/{item_id}/review"
+    choice_id, text_id = [item["id"] for item in test["items"]]
+    edit = await client.put(
+        f"{BASE}/assignment-tests/{test['id']}",
+        json={"title": "Новая версия", "items": [{"item_id": choice_id}, {"item_id": text_id}]},
+        headers=headers,
+    )
+
+    assert edit.status_code == 200, edit.text
+
+    stale = await client.post(
+        f"{BASE}/works", json={"card_ids": [recipient["id"]], "items": [source]}, headers=headers
+    )
+
+    assert stale.status_code == 409 and stale.json()["code"] == "assignment_test_version_conflict"
+    assert (await detail(client, work_id))["items"][0]["test"]["content_version"] == test[
+        "content_version"
+    ]
+
+    async with (
+        client_for(services) as pupil,
+        client_for(services) as adult,
+        client_for(services) as stranger,
+    ):
+        pupil_headers = await signup(pupil, inbox, student_token, "review-pupil@example.com")
+        adult_headers = await register_adult(adult, inbox, adult_token, "review-adult@example.com")
+        stranger_headers = await teacher(stranger, inbox, "review-stranger@example.com")
+        attempt = (await pupil.post(attempt_path, headers=pupil_headers)).json()
+
+        for question_id, answer in ((choice_id, [0]), (text_id, "Мой ответ")):
+            saved = await pupil.put(
+                f"{attempt_path}/answers/{question_id}",
+                json={"revision": attempt["revision"], "answer": answer},
+                headers=pupil_headers,
+            )
+
+            assert saved.status_code == 200, saved.text
+
+            attempt = saved.json()
+
+        assert (
+            await pupil.post(
+                f"{attempt_path}/submit",
+                json={"revision": attempt["revision"]},
+                headers=pupil_headers,
+            )
+        ).status_code == 200
+        assert (await client.get(f"{BASE}/work-reviews")).json()["items"][0]["id"] == work_id
+        assert (await pupil.get(path)).json()["items"][0]["result"] is None
+        assert (await adult.get(result_path)).json()["items"] == []
+
+        command = {
+            "revision": 0,
+            "manual_points": {text_id: 2},
+            "comment": "Разберите пример",
+            "publish": True,
+        }
+
+        assert (
+            await stranger.put(review_path, json=command, headers=stranger_headers)
+        ).status_code == 404
+        assert (
+            await adult.put(review_path, json=command, headers=adult_headers)
+        ).status_code == 403
+
+        published = await client.put(review_path, json=command, headers=headers)
+
+        assert published.status_code == 200, published.text
+        assert published.json()["published"]["points"] == 3
+        assert (await client.get(f"{BASE}/work-reviews")).json()["items"] == []
+
+        response = await pupil.get(path)
+        result = response.json()["items"][0]["result"]
+
+        assert result["points"] == 3 and result["maximum_points"] == 4
+        assert result["keys"][choice_id]["correct_indices"] == [0]
+        assert result["keys"][text_id]["explanation"] == "Пример ответа"
+        assert "ЗАКРЫТО" not in response.text
+
+        observer = await adult.get(result_path)
+
+        assert observer.json()["items"][0]["results"][0]["points"] == 3
+        assert "Мой ответ" not in observer.text and "correct_indices" not in observer.text

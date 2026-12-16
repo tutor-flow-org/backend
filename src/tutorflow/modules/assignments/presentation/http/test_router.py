@@ -35,6 +35,7 @@ def attachment(download: Download) -> Response:
         media_type="application/octet-stream",
         headers={
             "Content-Disposition": f"attachment; filename*=UTF-8''{filename}",
+            "X-Assignment-Media-Type": download.file.media_type,
             "X-Content-Type-Options": "nosniff",
             "Cache-Control": "no-store",
         },
@@ -204,8 +205,13 @@ def tests_router(
         test_id: UUID,
         actor: Annotated[Actor, Depends(teacher.read)],
         service: Annotated[TestService, Depends(get_service)],
+        test_version: Annotated[str | None, Query(pattern="^[a-f0-9]{64}$")] = None,
     ) -> TestPreview:
-        return TestPreview.from_test(await service.get_test(actor, test_id))
+        test = await service.get_test(actor, test_id)
+
+        test.require_version(test_version)
+
+        return TestPreview.from_test(test)
 
 
     @router.post("/assignment-tests/{test_id}/copy", status_code=201)

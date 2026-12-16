@@ -5,7 +5,7 @@ from datetime import datetime
 from uuid import UUID
 
 from .exceptions import AssignmentError
-from .tests import AnswerType, TestItem
+from .tests import AnswerType, InteractiveTest, TestItem
 from .values import DESCRIPTION_MAX_LENGTH, clean_text
 
 
@@ -20,6 +20,18 @@ class TestAttempt:
     answers: dict[UUID, TestAnswer]
     revision: int = 1
     submitted_at: datetime | None = None
+
+    def automatic_points(self, test: InteractiveTest) -> dict[UUID, int]:
+        points: dict[UUID, int] = {}
+
+        for question in test.items:
+            answer = self.answers.get(question.id)
+            score = question.spec.automatic_points(answer if isinstance(answer, tuple) else ())
+
+            if score is not None:
+                points[question.id] = score
+
+        return points
 
     def submission_time(self, now: datetime, cancelled_at: datetime | None) -> datetime | None:
         if self.submitted_at is not None:

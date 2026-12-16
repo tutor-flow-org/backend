@@ -212,6 +212,7 @@ class TestPreview(BaseModel):
 
 class TestView(BaseModel):
     id: UUID
+    content_version: str
     title: str
     items: tuple[QuestionView, ...]
     time_limit_seconds: int | None
@@ -222,6 +223,7 @@ class TestView(BaseModel):
     def from_test(cls, test: InteractiveTest) -> Self:
         return cls(
             id=test.id,
+            content_version=test.content_version,
             title=test.title,
             items=tuple(QuestionView.from_spec(item.id, item.spec) for item in test.items),
             time_limit_seconds=test.time_limit_seconds,

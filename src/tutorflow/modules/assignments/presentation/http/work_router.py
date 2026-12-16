@@ -12,6 +12,7 @@ from tutorflow.modules.assignments.domain.values import DEFAULT_PAGE_SIZE
 from tutorflow.modules.assignments.presentation.http.schemas import Page, PageSize
 from tutorflow.modules.assignments.presentation.http.test_router import attachment
 from tutorflow.modules.assignments.presentation.http.work_schemas import (
+    AdultWorkResults,
     CorrectionInput,
     DeadlineInput,
     LessonRecipientView,
@@ -24,6 +25,8 @@ from tutorflow.modules.assignments.presentation.http.work_schemas import (
     TestAnswerInput,
     TestAttemptRevision,
     TestAttemptView,
+    TestReviewInput,
+    TestReviewView,
     WorkBatchView,
     WorkCancelView,
     WorkChangeView,
@@ -36,6 +39,7 @@ def work_router(
     get_service: Callable[[Request], Awaitable[WorkService]],
     teacher: RequestAccess[Actor],
     student: RequestAccess[Actor],
+    adult: RequestAccess[Actor],
 ) -> APIRouter:
     router = APIRouter(tags=["Учебные работы"])
 
@@ -89,6 +93,57 @@ def work_router(
         service: Annotated[WorkService, Depends(get_service)],
     ) -> TeacherWorkDetail:
         return TeacherWorkDetail.from_detail(await service.teacher_detail(actor, work_id))
+
+
+    @router.get("/work-reviews")
+    async def review_queue(
+        actor: Annotated[Actor, Depends(teacher.read)],
+        service: Annotated[WorkService, Depends(get_service)],
+        limit: PageSize = DEFAULT_PAGE_SIZE,
+        after_id: UUID | None = None,
+        pending: bool = True,
+    ) -> Page[TeacherWorkSummary]:
+        rows = await service.review_queue(actor, after_id, limit, pending)
+
+        return Page(
+            items=[TeacherWorkSummary.from_work(row) for row in rows[:limit]],
+            next_after=rows[limit - 1].id if len(rows) > limit else None,
+        )
+
+
+    @router.put("/works/{work_id}/items/{item_id}/review")
+    async def save_review(
+        work_id: UUID,
+        item_id: UUID,
+        command: TestReviewInput,
+        request: Request,
+        actor: Annotated[Actor, Depends(teacher.write)],
+        service: Annotated[WorkService, Depends(get_service)],
+    ) -> TestReviewView:
+        require_json(request)
+
+        item = await service.save_review(actor, work_id, item_id, command.to_draft())
+        review = TestReviewView.from_item(item)
+
+        assert review is not None
+
+        return review
+
+
+    @router.get("/me/students/{card_id}/work-results")
+    async def adult_results(
+        card_id: UUID,
+        actor: Annotated[Actor, Depends(adult.read)],
+        service: Annotated[WorkService, Depends(get_service)],
+        limit: PageSize = DEFAULT_PAGE_SIZE,
+        after_id: UUID | None = None,
+    ) -> Page[AdultWorkResults]:
+        rows = await service.adult_results(actor, card_id, after_id, limit)
+
+        return Page(
+            items=[AdultWorkResults.from_work(row) for row in rows[:limit]],
+            next_after=rows[limit - 1].id if len(rows) > limit else None,
+        )
 
 
     @router.patch("/work-batches/{batch_id}/deadline")

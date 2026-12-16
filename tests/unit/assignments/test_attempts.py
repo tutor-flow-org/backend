@@ -7,7 +7,8 @@ import pytest
 
 from tutorflow.modules.assignments.domain.attempts import TestAttempt as Attempt
 from tutorflow.modules.assignments.domain.exceptions import AssignmentError
-from tutorflow.modules.assignments.domain.tests import AnswerType, QuestionSpec
+from tutorflow.modules.assignments.domain.reviews import review_test
+from tutorflow.modules.assignments.domain.tests import AnswerType, InteractiveTest, QuestionSpec
 from tutorflow.modules.assignments.domain.tests import TestItem as Item
 from tutorflow.modules.assignments.domain.values import MaterialContent
 
@@ -56,3 +57,48 @@ def test_answer_can_be_removed_and_invalid_choice_is_rejected():
 
     assert sent.answers == {}
     assert sent.submission_time(now + timedelta(minutes=2), None) == now
+
+
+def test_review_requires_manual_scores_and_preserves_published_result_until_republication():
+    now = datetime(2026, 12, 17, tzinfo=UTC)
+    choice = Item(
+        uuid4(),
+        QuestionSpec(MaterialContent("Выберите"), AnswerType.MULTIPLE, ("А", "Б", "В"), (0, 2), 3),
+    )
+    text = Item(uuid4(), QuestionSpec(MaterialContent("Объясните"), points=4))
+    skipped = Item(uuid4(), QuestionSpec(MaterialContent("Необязательно"), points=2))
+    test = InteractiveTest(uuid4(), uuid4(), "Тест", (choice, text, skipped))
+    attempt = Attempt(
+        uuid4(),
+        (text.id, choice.id, skipped.id),
+        None,
+        {choice.id: (2, 0), text.id: "Доказательство"},
+    )
+
+    with pytest.raises(AssignmentError, match="work_review_incomplete"):
+        review_test(test, attempt, None, 0, {}, None, now)
+
+    with pytest.raises(AssignmentError, match="invalid_work_review"):
+        review_test(test, attempt, None, 0, {choice.id: 1}, None, None)
+
+    with pytest.raises(AssignmentError, match="invalid_work_review"):
+        review_test(test, attempt, None, 0, {text.id: 5}, None, None)
+
+    published = review_test(test, attempt, None, 0, {text.id: 2}, "Комментарий", now)
+
+    assert published.published is not None
+    assert published.published.points == {choice.id: 3, text.id: 2, skipped.id: 0}
+
+    draft = review_test(test, attempt, published, 1, {text.id: 4}, "Исправление", None)
+
+    assert draft.published == published.published
+    assert draft.manual_points == {text.id: 4}
+
+    with pytest.raises(AssignmentError, match="work_conflict"):
+        review_test(test, attempt, draft, 1, {text.id: 2}, None, now)
+
+    corrected = review_test(test, attempt, draft, 2, {text.id: 4}, "Исправление", now)
+
+    assert corrected.published is not None
+    assert corrected.published.points == {choice.id: 3, text.id: 4, skipped.id: 0}
+    assert attempt.answers[text.id] == "Доказательство"
