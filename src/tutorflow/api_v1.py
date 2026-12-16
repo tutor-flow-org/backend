@@ -14,6 +14,8 @@ from tutorflow.dependencies import (
     group_service,
     identity_session,
     lesson_services,
+    notification_actor,
+    notification_feed,
     previous_session,
     principal_access,
     profile_service,
@@ -32,6 +34,7 @@ from tutorflow.modules.assignments.presentation.http.test_router import tests_ro
 from tutorflow.modules.assignments.presentation.http.work_router import work_router
 from tutorflow.modules.groups.router import groups_router
 from tutorflow.modules.identity.router import identity_router
+from tutorflow.modules.notifications.router import notifications_router
 from tutorflow.modules.scheduling.presentation.http.availability_router import availability_router
 from tutorflow.modules.scheduling.presentation.http.lesson_router import lessons_router
 from tutorflow.modules.scheduling.presentation.http.series_router import series_router
@@ -107,3 +110,5 @@ router.include_router(assignments_router(assignment_service, teacher_access))
 router.include_router(tests_router(test_service, teacher_access))
 
 router.include_router(work_router(work_service, teacher_access, student_access, adult_access))
+
+router.include_router(notifications_router(notification_feed, notification_actor))

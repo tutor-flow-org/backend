@@ -17,6 +17,7 @@ from tutorflow.modules.identity.router import (
     IdentityHttpSession,
 )
 from tutorflow.modules.identity.service import AuthenticationService, ProfileService, RoleService
+from tutorflow.modules.notifications.service import NotificationFeed
 from tutorflow.modules.scheduling.application.availability_service import (
     AvailabilityServices,
 )
@@ -165,3 +166,11 @@ async def test_service(request: Request) -> TestService:
 
 async def work_service(request: Request) -> WorkService:
     return (await resolve_services(request)).works
+
+
+async def notification_feed(request: Request) -> NotificationFeed:
+    return (await resolve_services(request)).notifications
+
+
+async def notification_actor(request: Request, role: Role) -> Actor:
+    return await (await authenticated_session(request)).actor(request, role=role)

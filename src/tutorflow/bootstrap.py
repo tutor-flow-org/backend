@@ -4,13 +4,14 @@ from asyncio import TaskGroup
 from collections.abc import Callable
 from contextlib import AsyncExitStack
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 from sqlalchemy.ext.asyncio import AsyncEngine
 
-from tutorflow.config import Settings
+from tutorflow.config import NotificationSettings, Settings
 from tutorflow.database import postgres_engine
 from tutorflow.integrations.groups import build_groups
+from tutorflow.integrations.notifications import PostgresNotificationFeed
 from tutorflow.modules.assignments.application.bank import AssignmentService
 from tutorflow.modules.assignments.application.tests import TestService
 from tutorflow.modules.assignments.application.work import WorkService
@@ -60,6 +61,7 @@ class Services:
     assignments: AssignmentService
     tests: TestService
     works: WorkService
+    notifications: PostgresNotificationFeed
     passwords: ArgonPasswords
     file_validator: SafeFileValidator
 
@@ -145,6 +147,11 @@ async def build_services(
             assignments=assignments,
             tests=tests,
             works=works,
+            notifications=PostgresNotificationFeed(
+                engine,
+                lesson_clock or now_utc,
+                timedelta(hours=NotificationSettings().reminder_hours),
+            ),
             passwords=passwords,
             file_validator=validator,
         )

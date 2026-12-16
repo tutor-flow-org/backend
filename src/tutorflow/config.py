@@ -39,6 +39,11 @@ class MonitoringSettings(BaseSettings):
     directory: Path = DEFAULT_METRICS_DIRECTORY
 
 
+class NotificationSettings(BaseSettings):
+    model_config = SettingsConfigDict(env_prefix="TUTORFLOW_NOTIFICATIONS_", frozen=True)
+    reminder_hours: Annotated[int, Field(ge=1, le=168)] = 24
+
+
 class Settings(DatabaseSettings):
     identity_secret: Annotated[
         SecretBytes, Field(min_length=MINIMUM_SECRET_BYTES, validation_alias="IDENTITY_SECRET")
