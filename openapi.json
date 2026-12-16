@@ -4485,9 +4485,16 @@
             "title": "Expected Revision"
           },
           "received_on": {
-            "format": "date",
-            "title": "Received On",
-            "type": "string"
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Received On"
           }
         },
         "required": [

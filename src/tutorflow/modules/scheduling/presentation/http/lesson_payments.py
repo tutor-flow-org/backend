@@ -57,7 +57,7 @@ class LessonPaymentPage(BaseModel):
 
 
 class PaymentEntryInput(Price):
-    received_on: date
+    received_on: date | None
     expected_revision: Annotated[int | None, Field(ge=1)] = None
 
     def to_draft(self) -> PaymentEntryDraft:
