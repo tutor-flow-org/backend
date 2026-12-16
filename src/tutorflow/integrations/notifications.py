@@ -4,7 +4,7 @@ from collections.abc import Callable
 from datetime import datetime, timedelta
 from uuid import UUID
 
-from sqlalchemy import DateTime, and_, cast, func, select, true
+from sqlalchemy import DateTime, Uuid, and_, cast, func, literal, select, true
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
 from tutorflow.modules.assignments.infrastructure.persistence.work_models import (
@@ -52,7 +52,7 @@ class PostgresNotificationFeed:
 
     async def _lessons(self, db: AsyncSession, actor: Actor, now: datetime) -> list[Notification]:
         visible = _lesson_recipients(actor)
-        reminders = (
+        reminder_lessons = (
             select(visible)
             .where(
                 visible.c.starts_at > now,
@@ -62,7 +62,14 @@ class PostgresNotificationFeed:
                 ~visible.c.participation_cancelled,
                 visible.c.outcome == "unrecorded",
             )
-            .order_by(visible.c.starts_at, visible.c.lesson_id, visible.c.card_id)
+            .distinct(visible.c.lesson_id)
+            .order_by(visible.c.lesson_id, visible.c.card_id.desc())
+            .subquery()
+        )
+        reminders = (
+            select(reminder_lessons)
+            .order_by(reminder_lessons.c.starts_at.desc(), reminder_lessons.c.lesson_id.desc())
+            .limit(FEED_LIMIT)
         )
         items = [
             Notification(
@@ -70,7 +77,7 @@ class PostgresNotificationFeed:
                 NotificationKind.LESSON_REMINDER,
                 row.title or row.subject or "Занятие",
                 row.starts_at - self.reminder_lead,
-                None if actor.role is Role.TEACHER else row.card_id,
+                row.card_id,
                 row.lesson_id,
                 row.starts_at,
             )
@@ -90,38 +97,55 @@ class PostgresNotificationFeed:
             .lateral()
         )
         revisions = (
-            select(visible.c.card_id, revision, previous.c.snapshot)
+            select(
+                visible.c.card_id,
+                revision.id,
+                revision.lesson_id,
+                revision.happened_at,
+                revision.snapshot,
+                previous.c.snapshot,
+            )
             .select_from(visible)
             .join(revision, revision.lesson_id == visible.c.lesson_id)
             .join(previous, true())
             .where(
-                revision.happened_at >= now - HISTORY_WINDOW,
+                revision.happened_at.between(now - HISTORY_WINDOW, now),
                 revision.kind.in_(("updated", "cancelled", "deleted")),
             )
+            .order_by(revision.happened_at.desc(), revision.id.desc(), visible.c.card_id.desc())
+            .execution_options(yield_per=FEED_LIMIT)
         )
+        changes: set[UUID] = set()
+        history = await db.stream(revisions)
 
-        for card, row, before in await db.execute(revisions):
-            after = row.snapshot
-            card_id = None if actor.role is Role.TEACHER else card
+        try:
+            async for card_id, revision_id, lesson_id, happened_at, after, before in history:
+                if revision_id in changes or not (
+                    _includes(before, card_id) and _includes(after, card_id)
+                ):
+                    continue
 
-            if not (_includes(before, card_id) and _includes(after, card_id)):
-                continue
+                conditions = after["conditions"]
+                change = lesson_change(
+                    revision_id=revision_id,
+                    lesson_id=lesson_id,
+                    card_id=card_id,
+                    happened_at=happened_at,
+                    title=conditions["title"] or conditions["subject"] or "Занятие",
+                    previous_start=datetime.fromisoformat(before["conditions"]["starts_at"]),
+                    starts_at=datetime.fromisoformat(conditions["starts_at"]),
+                    was_cancelled=_cancelled(before, card_id),
+                    cancelled=_cancelled(after, card_id),
+                )
 
-            conditions = after["conditions"]
-            change = lesson_change(
-                revision_id=row.id,
-                lesson_id=row.lesson_id,
-                card_id=card_id,
-                happened_at=row.happened_at,
-                title=conditions["title"] or conditions["subject"] or "Занятие",
-                previous_start=datetime.fromisoformat(before["conditions"]["starts_at"]),
-                starts_at=datetime.fromisoformat(conditions["starts_at"]),
-                was_cancelled=_cancelled(before, card_id),
-                cancelled=_cancelled(after, card_id),
-            )
+                if change is not None:
+                    items.append(change)
+                    changes.add(revision_id)
 
-            if change is not None:
-                items.append(change)
+                    if len(changes) == FEED_LIMIT:
+                        break
+        finally:
+            await history.close()
 
         return items
 
@@ -149,7 +173,7 @@ class PostgresNotificationFeed:
         issued = (
             select(visible)
             .where(visible.c.available_at >= since, visible.c.available_at <= now)
-            .order_by(visible.c.available_at.desc(), visible.c.id)
+            .order_by(visible.c.available_at.desc(), visible.c.id.desc())
             .limit(FEED_LIMIT)
         )
         items = [
@@ -177,7 +201,7 @@ class PostgresNotificationFeed:
             .select_from(visible)
             .join(WorkItemRow, visible.c.id == WorkItemRow.work_id)
             .where(review >= since, review <= now)
-            .order_by(review.desc(), visible.c.id, WorkItemRow.item_id)
+            .order_by(review.desc(), visible.c.id.desc(), WorkItemRow.item_id.desc())
             .limit(FEED_LIMIT)
         )
 
@@ -208,14 +232,29 @@ def _lesson_recipients(actor: Actor):
         LessonRow.cancelled,
         LessonRow.outcome,
     )
+
+    if actor.role is Role.TEACHER:
+        active = (
+            select(LessonParticipantRow.lesson_id)
+            .where(LessonParticipantRow.lesson_id == LessonRow.id, ~LessonParticipantRow.cancelled)
+            .exists()
+        )
+
+        return (
+            select(
+                *columns,
+                literal(None, type_=Uuid).label("card_id"),
+                (~active).label("participation_cancelled"),
+            )
+            .where(LessonRow.teacher_id == actor.account_id)
+            .subquery()
+        )
+
     recipients = select(
         *columns,
         LessonParticipantRow.card_id,
         LessonParticipantRow.cancelled.label("participation_cancelled"),
     ).join(LessonParticipantRow, LessonParticipantRow.lesson_id == LessonRow.id)
-
-    if actor.role is Role.TEACHER:
-        return recipients.where(LessonRow.teacher_id == actor.account_id).subquery()
 
     return (
         recipients.join(StudentCardModel, StudentCardModel.id == LessonParticipantRow.card_id)
