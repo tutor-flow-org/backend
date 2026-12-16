@@ -249,6 +249,7 @@ async def test_identity_constraints_upgrade_preserves_existing_records():
 async def test_identity_constraints_upgrade_rejects_invalid_data_without_deleting_it():
     from sqlalchemy import text
 
+
     now = datetime.now(UTC)
     identifier = uuid4()
 

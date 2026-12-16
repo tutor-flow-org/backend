@@ -15,6 +15,7 @@ def notifications_router(
 ) -> APIRouter:
     router = APIRouter()
 
+
     @router.get("/me/notifications")
     async def inbox(
         role: Role,
@@ -22,5 +23,6 @@ def notifications_router(
         feed: Annotated[NotificationFeed, Depends(get_feed)],
     ) -> list[Notification]:
         return await feed.list(await read_actor(request, role))
+
 
     return router

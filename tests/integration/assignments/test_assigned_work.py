@@ -56,8 +56,10 @@ async def test_work_creation_batches_recipients_items_and_shared_file(client, in
     file_id = uploaded.json()["id"]
     statements: list[str] = []
 
+
     def observe(conn, cursor, statement, parameters, context, executemany):
         statements.append(statement)
+
 
     async def create(count):
         statements.clear()
@@ -73,6 +75,7 @@ async def test_work_creation_batches_recipients_items_and_shared_file(client, in
         )
 
         return batch, len(statements)
+
 
     event.listen(database.sync_engine, "before_cursor_execute", observe)
 
@@ -199,6 +202,7 @@ async def test_batch_and_bank_copy_roll_back_after_work_rows_are_written(
         PostgresWorkRepository,
     )
 
+
     headers = await teacher(client, inbox, "work-rollback@example.com")
     recipients = [await card(client, headers) for _ in range(2)]
     uploaded = await upload(client, headers, "task.txt", b"work", "text/plain")
@@ -217,6 +221,7 @@ async def test_batch_and_bank_copy_roll_back_after_work_rows_are_written(
     original = PostgresWorkRepository.add_works
     reached = False
 
+
     async def fail(self, works):
         nonlocal reached
         await original(self, works)
@@ -224,6 +229,7 @@ async def test_batch_and_bank_copy_roll_back_after_work_rows_are_written(
         reached = True
 
         raise RuntimeError("work storage failed")
+
 
     with monkeypatch.context() as patch:
         patch.setattr(PostgresWorkRepository, "add_works", fail)
@@ -326,6 +332,7 @@ async def test_group_recipients_are_rechecked_before_assignment(client, inbox, m
 
     from tutorflow.integrations.scheduling import PostgresLessonGroups
 
+
     headers = await teacher(client, inbox, "work-group-race@example.com")
     first, second = await card(client, headers), await card(client, headers)
     recipients = await group(client, headers, "Группа")
@@ -335,6 +342,7 @@ async def test_group_recipients_are_rechecked_before_assignment(client, inbox, m
     entered, release = Event(), Event()
     original = PostgresLessonGroups.recipient_groups
 
+
     async def pause(self, group_ids, teacher_id, limit, *, lock):
         result = await original(self, group_ids, teacher_id, limit, lock=lock)
 
@@ -343,6 +351,7 @@ async def test_group_recipients_are_rechecked_before_assignment(client, inbox, m
             await release.wait()
 
         return result
+
 
     body = {"group_ids": [recipients["id"]], "items": [{"material": {"text": "Task"}}]}
 
