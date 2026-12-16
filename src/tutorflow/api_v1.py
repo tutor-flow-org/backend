@@ -106,4 +106,4 @@ router.include_router(assignments_router(assignment_service, teacher_access))
 
 router.include_router(tests_router(test_service, teacher_access))
 
-router.include_router(work_router(work_service, teacher_access, student_access))
+router.include_router(work_router(work_service, teacher_access, student_access, adult_access))

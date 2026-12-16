@@ -12,6 +12,7 @@ from tutorflow.modules.assignments.application.work_contracts import (
     AttemptProgress,
     HistorySource,
     InlineMaterialSource,
+    ReviewDraft,
     TestSource,
     WorkDetail,
     WorkDraft,
@@ -19,7 +20,12 @@ from tutorflow.modules.assignments.application.work_contracts import (
 )
 from tutorflow.modules.assignments.domain.attempts import TestAnswer
 from tutorflow.modules.assignments.domain.exceptions import AssignmentError
-from tutorflow.modules.assignments.domain.tests import MAX_OPTIONS, InteractiveTest
+from tutorflow.modules.assignments.domain.tests import (
+    MAX_OPTIONS,
+    MAX_POINTS,
+    MAX_QUESTIONS,
+    InteractiveTest,
+)
 from tutorflow.modules.assignments.domain.values import DESCRIPTION_MAX_LENGTH
 from tutorflow.modules.assignments.domain.work import (
     MAX_WORK_ITEMS,
@@ -60,6 +66,7 @@ class InlineMaterial(Input):
 class SourceInput(Input):
     assignment_id: UUID | None = None
     test_id: UUID | None = None
+    test_version: Annotated[str | None, Field(pattern="^[a-f0-9]{64}$")] = None
     material: InlineMaterial | None = None
     history_work_id: UUID | None = None
     history_item_id: UUID | None = None
@@ -82,6 +89,8 @@ class SourceInput(Input):
             or self.save_to_bank
             and self.material is None
             and not history
+            or self.test_version is not None
+            and self.test_id is None
         ):
             raise AssignmentError("invalid_work")
 
@@ -89,7 +98,7 @@ class SourceInput(Input):
             return AssignmentSource(self.assignment_id)
 
         if self.test_id is not None:
-            return TestSource(self.test_id)
+            return TestSource(self.test_id, self.test_version)
 
         if self.material is not None:
             return InlineMaterialSource(self.material.to_draft(), self.save_to_bank)
@@ -196,6 +205,7 @@ class TestAttemptView(BaseModel):
 
 class TestSubmission(BaseModel):
     submitted_at: datetime
+    question_order: tuple[UUID, ...]
     answers: dict[UUID, TestAnswer]
     automatic_points: dict[UUID, int]
 
@@ -212,16 +222,109 @@ class TestSubmission(BaseModel):
         if submitted_at is None:
             return None
 
-        points: dict[UUID, int] = {}
+        return cls(
+            submitted_at=submitted_at,
+            question_order=attempt.question_order,
+            answers=attempt.answers,
+            automatic_points=attempt.automatic_points(test),
+        )
 
-        for question in test.items:
-            answer = attempt.answers.get(question.id)
-            score = question.spec.automatic_points(answer if isinstance(answer, tuple) else ())
 
-            if score is not None:
-                points[question.id] = score
+class TestReviewInput(Input):
+    revision: Annotated[int, Field(ge=0)]
+    manual_points: Annotated[
+        dict[UUID, Annotated[StrictInt, Field(ge=0, le=MAX_POINTS)]],
+        Field(max_length=MAX_QUESTIONS),
+    ]
+    comment: Description | None = None
+    publish: bool = False
 
-        return cls(submitted_at=submitted_at, answers=attempt.answers, automatic_points=points)
+    def to_draft(self) -> ReviewDraft:
+        return ReviewDraft(self.revision, self.manual_points, self.comment, self.publish)
+
+
+class PublishedScore(BaseModel):
+    title: str
+    points: int
+    maximum_points: int
+    comment: str | None
+    published_at: datetime
+
+    @classmethod
+    def from_item(cls, item: WorkItem) -> Self | None:
+        published = item.review.published if item.review else None
+        test = item.snapshot
+
+        if published is None or not isinstance(test, InteractiveTest):
+            return None
+
+        return cls(
+            title=test.title,
+            points=sum(published.points.values()),
+            maximum_points=sum(question.spec.points for question in test.items),
+            comment=published.comment,
+            published_at=published.published_at,
+        )
+
+
+class PublishedAnswerKey(BaseModel):
+    correct_indices: tuple[int, ...]
+    explanation: str | None
+
+
+class PublishedTestResult(PublishedScore):
+    question_points: dict[UUID, int]
+    keys: dict[UUID, PublishedAnswerKey]
+
+    @classmethod
+    def from_test_result(cls, item: WorkItem) -> Self | None:
+        score = PublishedScore.from_item(item)
+        review = item.review
+        test = item.snapshot
+
+        if (
+            score is None
+            or review is None
+            or review.published is None
+            or not isinstance(test, InteractiveTest)
+        ):
+            return None
+
+        return cls(
+            **score.model_dump(),
+            question_points=review.published.points,
+            keys={
+                question.id: PublishedAnswerKey(
+                    correct_indices=question.spec.correct_indices,
+                    explanation=question.spec.explanation,
+                )
+                for question in test.items
+            },
+        )
+
+
+class TestReviewView(BaseModel):
+    revision: int
+    manual_points: dict[UUID, int]
+    comment: str | None
+    published: PublishedScore | None
+    has_unpublished_changes: bool
+
+    @classmethod
+    def from_item(cls, item: WorkItem) -> Self | None:
+        review = item.review
+
+        if review is None:
+            return None
+
+        return cls(
+            revision=review.revision,
+            manual_points=review.manual_points,
+            comment=review.comment,
+            published=PublishedScore.from_item(item),
+            has_unpublished_changes=review.published is None
+            or review.published.revision != review.revision,
+        )
 
 
 class TeacherItemView(BaseModel):
@@ -230,6 +333,7 @@ class TeacherItemView(BaseModel):
     material: MaterialView | None = None
     test: TestView | None = None
     submission: TestSubmission | None = None
+    review: TestReviewView | None = None
 
     @classmethod
     def from_item(cls, item: WorkItem, detail: WorkDetail) -> Self:
@@ -239,6 +343,7 @@ class TeacherItemView(BaseModel):
                 started_at=item.started_at,
                 test=TestView.from_test(item.snapshot),
                 submission=TestSubmission.from_item(item, detail),
+                review=TestReviewView.from_item(item),
             )
 
         return cls(
@@ -255,6 +360,7 @@ class StudentItemView(BaseModel):
     test: TestPreview | None = None
     attempt: TestAttemptView | None = None
     attempt_available: bool = True
+    result: PublishedTestResult | None = None
 
     @classmethod
     def from_item(cls, item: WorkItem, detail: WorkDetail) -> Self:
@@ -282,6 +388,7 @@ class StudentItemView(BaseModel):
                 test=TestPreview.from_test(item.snapshot),
                 attempt=attempt,
                 attempt_available=item.attempt is None or current is not None,
+                result=PublishedTestResult.from_test_result(item) if current else None,
             )
 
         return cls(
@@ -323,6 +430,24 @@ class TeacherWorkSummary(WorkSummary):
     @classmethod
     def from_work(cls, work: Work) -> Self:
         return cls(**WorkSummary.from_work(work).model_dump(), batch_id=work.batch_id)
+
+
+class AdultWorkResults(BaseModel):
+    id: UUID
+    title: str
+    results: tuple[PublishedScore, ...]
+
+    @classmethod
+    def from_work(cls, work: Work) -> Self:
+        return cls(
+            id=work.id,
+            title=work.title,
+            results=tuple(
+                score
+                for item in work.items
+                if (score := PublishedScore.from_item(item)) is not None
+            ),
+        )
 
 
 class TeacherWorkDetail(TeacherWorkSummary):

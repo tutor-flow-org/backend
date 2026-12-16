@@ -13,6 +13,7 @@ from tutorflow.modules.assignments.application.work_contracts import (
     AttemptProgress,
     InlineMaterialSource,
     LessonRecipient,
+    ReviewDraft,
     SavedMaterial,
     TestSource,
     WorkCancelResult,
@@ -27,6 +28,7 @@ from tutorflow.modules.assignments.application.work_contracts import (
 from tutorflow.modules.assignments.domain.attempts import TestAnswer, TestAttempt
 from tutorflow.modules.assignments.domain.entities import Assignment, MaterialFile
 from tutorflow.modules.assignments.domain.exceptions import AssignmentError
+from tutorflow.modules.assignments.domain.reviews import review_test
 from tutorflow.modules.assignments.domain.tests import InteractiveTest
 from tutorflow.modules.assignments.domain.values import MaterialContent
 from tutorflow.modules.assignments.domain.work import (
@@ -207,6 +209,7 @@ async def resolve_source(
         if test is None:
             raise AssignmentError("assignment_test_not_found")
 
+        test.require_version(source.content_version)
         test.require_ready()
 
         return test
@@ -413,6 +416,71 @@ class WorkService:
             now = self.clock()
 
             return [WorkDetail(work, card.archived, work.is_open(now), now) for work in rows]
+
+    async def review_queue(
+        self, actor: Actor, after_id: UUID | None, limit: int, pending: bool
+    ) -> list[Work]:
+        require_teacher(actor)
+        require_page_size(limit)
+
+        async with self.persistence.transaction() as unit:
+            return await unit.works.list_for_review(
+                actor.account_id, after_id, limit + 1, self.clock(), pending
+            )
+
+    async def adult_results(
+        self, actor: Actor, card_id: UUID, after_id: UUID | None, limit: int
+    ) -> list[Work]:
+        require_page_size(limit)
+
+        if actor.role is not Role.ADULT:
+            raise AssignmentError("adult_required")
+
+        async with self.persistence.transaction() as unit:
+            card = await unit.cards.find_accessible(card_id, actor, include_archived=True)
+
+            if card is None:
+                raise AssignmentError("student_card_not_found")
+
+            return await unit.works.list_published_results(
+                card.teacher_id, card_id, after_id, limit + 1
+            )
+
+    async def save_review(
+        self, actor: Actor, work_id: UUID, item_id: UUID, draft: ReviewDraft
+    ) -> WorkItem:
+        require_teacher(actor)
+
+        async with self.persistence.transaction() as unit:
+            work = await unit.works.find_work(actor.account_id, work_id, lock=True)
+
+            if work is None:
+                raise AssignmentError("work_not_found")
+
+            item = work.get_item(item_id)
+            now = self.clock()
+            attempt = item.attempt
+
+            if not isinstance(item.snapshot, InteractiveTest):
+                raise AssignmentError("work_item_not_found")
+
+            if attempt is None or attempt.submission_time(now, work.cancelled_at) is None:
+                raise AssignmentError("work_not_submitted")
+
+            review = review_test(
+                item.snapshot,
+                attempt,
+                item.review,
+                draft.revision,
+                draft.manual_points,
+                draft.comment,
+                now if draft.publish else None,
+            )
+            updated = replace(item, review=review)
+
+            await unit.works.save_test_review(work, updated)
+
+            return updated
 
     async def teacher_detail(self, actor: Actor, work_id: UUID) -> WorkDetail:
         require_teacher(actor)
