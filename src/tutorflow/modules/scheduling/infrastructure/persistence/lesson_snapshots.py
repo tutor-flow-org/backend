@@ -60,6 +60,7 @@ class LessonSnapshot(TypedDict):
     cancellation_reason: NotRequired[str | None]
     outcome: NotRequired[str]
     completion_notes: NotRequired[str | None]
+    meeting_url: NotRequired[str | None]
 
 
 def lesson_snapshot(lesson: Lesson) -> LessonSnapshot:
@@ -105,6 +106,7 @@ def lesson_snapshot(lesson: Lesson) -> LessonSnapshot:
         "cancellation_reason": lesson.cancellation_reason,
         "outcome": lesson.outcome.value,
         "completion_notes": lesson.completion_notes,
+        "meeting_url": lesson.meeting_url,
     }
 
 
@@ -154,4 +156,5 @@ def lesson_from_snapshot(value: LessonSnapshot) -> Lesson:
         value.get("cancellation_reason"),
         LessonOutcome(value.get("outcome", "unrecorded")),
         value.get("completion_notes"),
+        value.get("meeting_url"),
     )

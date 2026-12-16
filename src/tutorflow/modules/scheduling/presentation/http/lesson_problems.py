@@ -54,6 +54,8 @@ LESSON_STATUSES = {
     "lesson_duplicate_participant": 422,
     "lesson_participant_limit": 422,
     "invalid_lesson_data": 422,
+    "invalid_lesson_meeting_url": 422,
+    "lesson_ended": 409,
     "invalid_lesson_time": 422,
     "invalid_lesson_duration": 422,
     "invalid_lesson_price": 422,
