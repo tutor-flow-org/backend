@@ -222,7 +222,9 @@ async def test_identity_constraints_upgrade_preserves_existing_records():
     async with postgres_cluster() as cluster, migrated_schema(cluster, "0003") as engine:
         async with Session(engine) as db, db.begin():
             await db.execute(
-                insert(RegistrationModel).values(
+                insert(RegistrationModel)
+                .inline()
+                .values(
                     id=identifier,
                     contact_kind="email",
                     contact="existing@example.com",
@@ -237,7 +239,7 @@ async def test_identity_constraints_upgrade_preserves_existing_records():
         await check_schema(engine)
 
         async with Session(engine) as db:
-            registration = await db.get(RegistrationModel, ("email", "existing@example.com"))
+            registration = await db.get(RegistrationModel, ("email", "existing@example.com", False))
 
             assert registration is not None
             assert registration.id == identifier
@@ -247,14 +249,15 @@ async def test_identity_constraints_upgrade_preserves_existing_records():
 async def test_identity_constraints_upgrade_rejects_invalid_data_without_deleting_it():
     from sqlalchemy import text
 
-
     now = datetime.now(UTC)
     identifier = uuid4()
 
     async with postgres_cluster() as cluster, migrated_schema(cluster, "0003") as engine:
         async with Session(engine) as db, db.begin():
             await db.execute(
-                insert(RegistrationModel).values(
+                insert(RegistrationModel)
+                .inline()
+                .values(
                     id=identifier,
                     contact_kind="email",
                     contact="invalid@example.com",

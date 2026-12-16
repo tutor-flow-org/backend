@@ -113,7 +113,9 @@ async def test_upgrade_preserves_teacher_and_student_confirmations(cluster):
         async with AsyncSession(engine) as db, db.begin():
             for role, invitation in [("teacher", None), ("student", student_invitation)]:
                 await db.execute(
-                    insert(RegistrationModel).values(
+                    insert(RegistrationModel)
+                    .inline()
+                    .values(
                         id=uuid4(),
                         role=role,
                         invitation_id=invitation,

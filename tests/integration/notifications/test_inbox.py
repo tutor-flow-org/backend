@@ -60,7 +60,7 @@ async def test_lesson_reminder_follows_current_start_and_cancelled_lesson_does_n
         response = await child.get(child_url)
 
         assert response.status_code == 200, response.text
-        assert response.headers["cache-control"] == "private, no-store"
+        assert response.headers["cache-control"] == "no-store"
         assert [(row["id"], row["title"]) for row in response.json()] == [
             (reminder_id, "Свой урок")
         ]
