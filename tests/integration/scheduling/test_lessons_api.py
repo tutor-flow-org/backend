@@ -39,6 +39,58 @@ async def create_lesson(client, headers, body):
     return response.json()
 
 
+async def test_meeting_link_is_versioned_and_shared_with_authorized_viewers(
+    client, inbox, services
+):
+    headers = await teacher(client, inbox, "teacher@example.com")
+    item = await card(client, headers, "Ученик")
+    student_token = await invitation(client, headers, item["id"])
+    adult_token = (await adult_invitation(client, headers, item["id"]))["token"]
+
+    async with client_for(services) as student, client_for(services) as adult:
+        student_headers = await signup(student, inbox, student_token, "student@example.com")
+        adult_headers = await register_adult(adult, inbox, adult_token, "adult@example.com")
+        saved = await create_lesson(client, headers, lesson_body([item["id"]], confirmation=True))
+        path = f"{BASE}/lessons/{saved['id']}"
+        student_path = f"{BASE}/me/teachers/{item['id']}/lessons/{saved['id']}"
+        adult_path = f"{BASE}/me/students/{item['id']}/lessons/{saved['id']}"
+        url = "https://meet.example.org/lesson?room=abc#join"
+        command = {"expected_version": 1, "meeting_url": url}
+
+        assert saved["meeting_url"] is None
+        assert (
+            await adult.put(f"{path}/meeting-link", json=command, headers=adult_headers)
+        ).status_code == 403
+
+        response = await client.put(f"{path}/meeting-link", json=command, headers=headers)
+
+        assert response.status_code == 200, response.text
+        assert response.json()["meeting_url"] == url
+        assert (
+            await student.post(
+                f"{student_path}/reply",
+                json={"answer": "accepted", "expected_version": 2},
+                headers=student_headers,
+            )
+        ).status_code == 200
+        assert (await student.get(student_path)).json()["meeting_url"] == url
+
+        observed = (await adult.get(adult_path)).json()
+
+        assert observed["meeting_url"] == url and not observed["can_reply"]
+        assert (
+            await client.put(f"{path}/meeting-link", json=command, headers=headers)
+        ).status_code == 409
+
+        cancelled = await client.post(
+            f"{path}/cancellation", json={"expected_version": 2, "cancelled": True}, headers=headers
+        )
+
+        assert cancelled.status_code == 200, cancelled.text
+        assert (await student.get(student_path)).json()["meeting_url"] is None
+        assert (await adult.get(adult_path)).json()["meeting_url"] is None
+
+
 @pytest.mark.br_028
 @pytest.mark.br_029
 @pytest.mark.br_030

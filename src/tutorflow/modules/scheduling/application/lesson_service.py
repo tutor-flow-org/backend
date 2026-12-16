@@ -500,6 +500,22 @@ class LessonChangeService:
 
         return await with_warnings(unit, changed, self.policy, self.clock())
 
+    async def set_meeting_url(
+        self, actor: Actor, lesson_id: UUID, expected_version: int, meeting_url: str | None
+    ) -> LessonResult:
+        async with self.persistence.transaction() as unit:
+            current = await owned_lesson(unit, actor, lesson_id, lock=True)
+            now = self.clock()
+            changed = current.change_meeting_url(meeting_url, now, expected_version)
+
+            if changed is not current:
+                await unit.lessons.save(changed)
+                await unit.lessons.append_revision(
+                    LessonRevision(uuid4(), actor.account_id, now, RevisionKind.UPDATED, changed)
+                )
+
+            return LessonResult(changed, now)
+
     async def remove(self, actor: Actor, lesson_id: UUID, expected_version: int) -> None:
         async with self.persistence.transaction() as unit:
             initial = await owned_lesson(unit, actor, lesson_id)
@@ -783,7 +799,7 @@ class LessonQueryService:
             and lesson.conditions.starts_at > now
         )
 
-        return OwnLesson(lesson, card.id, can_reply, now)
+        return OwnLesson(lesson, card.id, can_reply, now, card_archived=card.archived)
 
     async def get_own(self, actor: Actor, card_id: UUID, lesson_id: UUID) -> OwnLesson:
         if actor.role not in {Role.STUDENT, Role.ADULT}:

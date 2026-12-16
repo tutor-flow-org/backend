@@ -103,6 +103,7 @@ class OwnLesson:
     card_id: UUID
     can_reply: bool
     now: datetime
+    card_archived: bool = False
 
 
 @dataclass(frozen=True)

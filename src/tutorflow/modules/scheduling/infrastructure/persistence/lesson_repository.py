@@ -68,6 +68,7 @@ def lesson_values(lesson: Lesson) -> dict[str, object]:
         cancellation_reason=lesson.cancellation_reason,
         outcome=lesson.outcome,
         completion_notes=lesson.completion_notes,
+        meeting_url=lesson.meeting_url,
     )
 
 
@@ -165,6 +166,7 @@ class PostgresLessonsRepository:
                 row.cancellation_reason,
                 LessonOutcome(row.outcome),
                 row.completion_notes,
+                row.meeting_url,
             )
             for row in rows
         ]

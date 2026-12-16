@@ -10,6 +10,7 @@ from tutorflow.modules.scheduling.domain.exceptions import LessonError
 from tutorflow.modules.scheduling.domain.values import (
     TITLE_MAX_LENGTH,
     LessonPrice,
+    lesson_meeting_url,
     lesson_text,
     utc_start,
 )
@@ -98,6 +99,7 @@ class Lesson:
 
     outcome: LessonOutcome = LessonOutcome.UNRECORDED
     completion_notes: str | None = None
+    meeting_url: str | None = None
 
     def __post_init__(self) -> None:
         if (self.group_id is None) != (self.group_name is None):
@@ -220,6 +222,23 @@ class Lesson:
             confirmation=confirmation,
             version=self.version + 1,
         )
+
+    def change_meeting_url(self, value: str | None, now: datetime, expected_version: int) -> Lesson:
+        if self.deleted or self.version != expected_version:
+            raise LessonError("lesson_conflict")
+
+        if self.cancelled:
+            raise LessonError("lesson_cancelled")
+
+        if self.outcome is not LessonOutcome.UNRECORDED or self.conditions.ends_at <= now:
+            raise LessonError("lesson_ended")
+
+        url = lesson_meeting_url(value)
+
+        if url == self.meeting_url:
+            return self
+
+        return replace(self, meeting_url=url, version=self.version + 1)
 
     def complete(
         self,

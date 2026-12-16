@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from decimal import Decimal
 from enum import StrEnum
+from urllib.parse import urlsplit
 from uuid import UUID
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
@@ -15,6 +16,33 @@ MAX_PRICE = Decimal("9999999999.99")
 TEXT_MAX_LENGTH = 4000
 TITLE_MAX_LENGTH = 200
 TIMEZONE_MAX_LENGTH = 80
+MEETING_URL_MAX_LENGTH = 2048
+
+
+def lesson_meeting_url(value: str | None) -> str | None:
+    if value is None:
+        return None
+
+    value = value.strip()
+
+    if not value:
+        return None
+
+    try:
+        if len(value) > MEETING_URL_MAX_LENGTH or any(
+            char.isspace() or not char.isprintable() or char == "\\" for char in value
+        ):
+            raise ValueError
+
+        url = urlsplit(value)
+        _ = url.port
+
+        if url.scheme not in {"http", "https"} or not url.hostname or "@" in url.netloc:
+            raise ValueError
+
+        return value
+    except ValueError as error:
+        raise LessonError("invalid_lesson_meeting_url") from error
 
 
 def lesson_text(value: str | None, maximum: int = TEXT_MAX_LENGTH) -> str | None:

@@ -27,6 +27,7 @@ from tutorflow.modules.scheduling.presentation.http.lesson_schemas import (
     LessonPage,
     LessonUpdate,
     LessonView,
+    MeetingUrlInput,
     PreferencesInput,
     PreferencesView,
     RevisionView,
@@ -110,6 +111,23 @@ def lessons_router(
 
         return LessonOperationView.from_result(
             await services.changes.update(actor, lesson_id, command.to_command())
+        )
+
+
+    @router.put("/lessons/{lesson_id}/meeting-link")
+    async def set_meeting_url(
+        lesson_id: UUID,
+        command: MeetingUrlInput,
+        request: Request,
+        actor: Annotated[Actor, Depends(teacher.write)],
+        services: Annotated[LessonServices, Depends(get_services)],
+    ) -> LessonOperationView:
+        require_json(request)
+
+        return LessonOperationView.from_result(
+            await services.changes.set_meeting_url(
+                actor, lesson_id, command.expected_version, command.meeting_url
+            )
         )
 
 

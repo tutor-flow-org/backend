@@ -466,7 +466,7 @@ class SeriesCreationService:
                     previous=source,
                     reset=True,
                 )
-                template = replace(source, participants=parts)
+                template = replace(source, participants=parts, meeting_url=None)
 
             rule = (
                 command.rule.resolve(template.conditions)

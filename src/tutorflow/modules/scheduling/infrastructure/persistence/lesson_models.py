@@ -70,6 +70,7 @@ class LessonRow(Base):
     cancellation_reason: Mapped[str | None] = mapped_column(String(4000))
     outcome: Mapped[str] = mapped_column(String(16), server_default="unrecorded")
     completion_notes: Mapped[str | None] = mapped_column(String(4000))
+    meeting_url: Mapped[str | None] = mapped_column(String(2048))
     request_id: Mapped[UUID | None] = mapped_column()
     fingerprint: Mapped[str] = mapped_column(String(64))
 
