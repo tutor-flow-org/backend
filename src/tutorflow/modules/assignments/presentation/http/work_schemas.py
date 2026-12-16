@@ -468,13 +468,29 @@ class TeacherWorkDetail(TeacherWorkSummary):
 class StudentWorkSummary(WorkSummary):
     archived: bool
     content_visible: bool
+    tests_submitted: int = 0
+    tests_published: int = 0
 
     @classmethod
     def from_detail(cls, detail: WorkDetail) -> Self:
+        submitted = [
+            item
+            for item in detail.work.items
+            if detail.content_visible
+            and item.attempt is not None
+            and item.attempt.student_id == detail.student_id
+            and item.attempt.submission_time(detail.observed_at, detail.work.cancelled_at)
+            is not None
+        ]
+
         return cls(
             **WorkSummary.from_work(detail.work).model_dump(),
             archived=detail.archived,
             content_visible=detail.content_visible,
+            tests_submitted=len(submitted),
+            tests_published=sum(
+                item.review is not None and item.review.published is not None for item in submitted
+            ),
         )
 
 

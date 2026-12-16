@@ -6675,6 +6675,16 @@
             "title": "Opens At",
             "type": "string"
           },
+          "tests_published": {
+            "default": 0,
+            "title": "Tests Published",
+            "type": "integer"
+          },
+          "tests_submitted": {
+            "default": 0,
+            "title": "Tests Submitted",
+            "type": "integer"
+          },
           "title": {
             "title": "Title",
             "type": "string"
@@ -6767,6 +6777,16 @@
             "format": "date-time",
             "title": "Opens At",
             "type": "string"
+          },
+          "tests_published": {
+            "default": 0,
+            "title": "Tests Published",
+            "type": "integer"
+          },
+          "tests_submitted": {
+            "default": 0,
+            "title": "Tests Submitted",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
