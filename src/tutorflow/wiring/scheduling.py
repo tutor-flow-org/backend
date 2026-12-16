@@ -23,6 +23,7 @@ from tutorflow.modules.scheduling.application.lesson_service import (
     LessonChangeService,
     LessonCompletionService,
     LessonCreationService,
+    LessonPaymentService,
     LessonQueryService,
     LessonReplyService,
     LessonRequestService,
@@ -89,6 +90,7 @@ def build_scheduling(
             lesson_persistence, lesson_policy, lesson_clock, changes, cancellation
         ),
         LessonCompletionService(lesson_persistence, lesson_policy, lesson_clock, series.calendar),
+        LessonPaymentService(lesson_persistence, lesson_policy),
     )
 
     availability_runtime = AvailabilityRuntime(

@@ -4,7 +4,9 @@ from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from uuid import UUID
 
+from tutorflow.modules.assignments.domain.attempts import TestAttempt
 from tutorflow.modules.assignments.domain.exceptions import AssignmentError
+from tutorflow.modules.assignments.domain.reviews import TestReview
 from tutorflow.modules.assignments.domain.tests import InteractiveTest
 from tutorflow.modules.assignments.domain.values import (
     DESCRIPTION_MAX_LENGTH,
@@ -51,6 +53,8 @@ class WorkItem:
     id: UUID
     snapshot: MaterialSnapshot | InteractiveTest
     started_at: datetime | None = None
+    attempt: TestAttempt | None = None
+    review: TestReview | None = None
 
     def __post_init__(self) -> None:
         if isinstance(self.snapshot, InteractiveTest):

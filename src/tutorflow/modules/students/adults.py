@@ -216,6 +216,9 @@ class AdultService:
         async with self.persistence.transaction() as unit:
             cards = await unit.adults.list_student_cards(actor.account_id, after_id, limit + 1)
             teachers = await unit.accounts.profiles([card.teacher_id for card in cards])
+            responsible = await unit.students.scheduling_responsibilities(
+                actor.account_id, [card.id for card in cards if not card.archived]
+            )
 
         return [
             AdultStudent(
@@ -224,6 +227,7 @@ class AdultService:
                 card.teacher_id,
                 teachers[card.teacher_id].display_name if card.teacher_id in teachers else None,
                 card.archived,
+                card.id in responsible,
             )
             for card in cards
         ]

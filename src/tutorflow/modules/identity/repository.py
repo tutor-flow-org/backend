@@ -97,6 +97,13 @@ class IdentityRepository:
             )
         )
 
+    async def find_account_id_by_contact(self, contact: Contact) -> UUID | None:
+        return await self.db.scalar(
+            select(AccountModel.id).where(
+                AccountModel.contact_kind == contact.kind, AccountModel.contact == contact.value
+            )
+        )
+
     async def add_account(self, account: Account) -> bool:
         statement = (
             insert(AccountModel)
@@ -187,6 +194,7 @@ class IdentityRepository:
             "id": registration.id,
             "role": registration.role,
             "invitation_id": registration.invitation_id,
+            "reset_account_id": registration.reset_account_id,
             "code_digest": registration.code_digest,
             "sent_at": registration.sent_at,
             "expires_at": registration.expires_at,
@@ -202,10 +210,17 @@ class IdentityRepository:
         statement = (
             insert(RegistrationModel)
             .values(
-                contact_kind=registration.contact.kind, contact=registration.contact.value, **values
+                contact_kind=registration.contact.kind,
+                contact=registration.contact.value,
+                password_reset=registration.password_reset,
+                **values,
             )
             .on_conflict_do_update(
-                index_elements=[RegistrationModel.contact_kind, RegistrationModel.contact],
+                index_elements=[
+                    RegistrationModel.contact_kind,
+                    RegistrationModel.contact,
+                    RegistrationModel.password_reset,
+                ],
                 set_=updates,
             )
             .returning(RegistrationModel.id)
@@ -273,6 +288,8 @@ class IdentityRepository:
             row.remaining_attempts,
             Role(row.role),
             row.invitation_id,
+            row.password_reset,
+            row.reset_account_id,
         )
 
     async def save_attempts(self, registration: Registration) -> None:

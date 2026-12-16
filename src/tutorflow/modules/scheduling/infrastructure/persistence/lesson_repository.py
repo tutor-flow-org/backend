@@ -1,10 +1,24 @@
 """Транзакционные PostgreSQL-операции занятий, снимков, ответов и истории."""
 
-from datetime import datetime
+from datetime import date, datetime
+from decimal import Decimal
 from itertools import batched
 from uuid import UUID
 
-from sqlalchemy import delete, literal, select, text, tuple_, union_all, update
+from sqlalchemy import (
+    Date,
+    Numeric,
+    Select,
+    delete,
+    func,
+    literal,
+    select,
+    text,
+    tuple_,
+    type_coerce,
+    union_all,
+    update,
+)
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -15,7 +29,12 @@ from tutorflow.modules.scheduling.application.lesson_contracts import (
     SavedLessonRequest,
     TeachingPreferences,
 )
-from tutorflow.modules.scheduling.domain.completion import Attendance, LessonOutcome
+from tutorflow.modules.scheduling.domain.completion import (
+    CHARGEABLE_OUTCOME,
+    NON_CHARGEABLE_ATTENDANCE,
+    Attendance,
+    LessonOutcome,
+)
 from tutorflow.modules.scheduling.domain.exceptions import LessonError
 from tutorflow.modules.scheduling.domain.lessons import (
     Lesson,
@@ -23,7 +42,12 @@ from tutorflow.modules.scheduling.domain.lessons import (
     LessonParticipant,
     ReplyState,
 )
-from tutorflow.modules.scheduling.domain.values import LessonPrice, RevisionKind
+from tutorflow.modules.scheduling.domain.values import (
+    LessonPayment,
+    LessonPrice,
+    LessonReceivable,
+    RevisionKind,
+)
 from tutorflow.modules.scheduling.infrastructure.calendar_lock import lock_calendar
 from tutorflow.modules.scheduling.infrastructure.models import CalendarBlock
 from tutorflow.modules.scheduling.infrastructure.persistence.change_requests import (
@@ -31,6 +55,7 @@ from tutorflow.modules.scheduling.infrastructure.persistence.change_requests imp
 )
 from tutorflow.modules.scheduling.infrastructure.persistence.lesson_models import (
     LessonParticipantRow,
+    LessonPaymentRow,
     LessonRevisionRow,
     LessonRow,
     TeachingPreferencesRow,
@@ -43,6 +68,24 @@ from tutorflow.modules.scheduling.infrastructure.persistence.series_models impor
     SeriesOccurrenceRow,
     SeriesResponseOverrideRow,
 )
+
+
+def payment_from_row(
+    row: LessonPaymentRow, starts_at: datetime, title: str | None
+) -> LessonPayment:
+    return LessonPayment(
+        row.id,
+        row.lesson_id,
+        row.card_id,
+        row.participant_name,
+        starts_at,
+        LessonPrice(row.received),
+        row.received_on,
+        row.revision,
+        row.legacy,
+        row.deleted,
+        title,
+    )
 
 
 def lesson_values(lesson: Lesson) -> dict[str, object]:
@@ -67,6 +110,7 @@ def lesson_values(lesson: Lesson) -> dict[str, object]:
         cancellation_reason=lesson.cancellation_reason,
         outcome=lesson.outcome,
         completion_notes=lesson.completion_notes,
+        meeting_url=lesson.meeting_url,
     )
 
 
@@ -164,6 +208,7 @@ class PostgresLessonsRepository:
                 row.cancellation_reason,
                 LessonOutcome(row.outcome),
                 row.completion_notes,
+                row.meeting_url,
             )
             for row in rows
         ]
@@ -194,6 +239,258 @@ class PostgresLessonsRepository:
         row = await self.db.scalar(query)
 
         return (await self.hydrate([row]))[0] if row is not None else None
+
+    @staticmethod
+    def _payment_query() -> Select[LessonPaymentRow, datetime, str | None, str | None]:
+        return select(
+            LessonPaymentRow,
+            LessonRow.starts_at,
+            LessonRow.title,
+            LessonRow.subject,
+        ).join(LessonRow, LessonPaymentRow.lesson_id == LessonRow.id)
+
+    async def list_payments(
+        self,
+        teacher_id: UUID,
+        start: datetime | None,
+        end: datetime | None,
+        after_id: UUID | None,
+        limit: int,
+        lesson_id: UUID | None = None,
+    ) -> list[LessonPayment]:
+        query = self._payment_query().where(
+            LessonRow.teacher_id == teacher_id, ~LessonPaymentRow.deleted
+        )
+
+        if start is not None and end is not None:
+            query = query.where(LessonRow.starts_at >= start, LessonRow.starts_at < end)
+
+        if after_id is not None:
+            query = query.where(LessonPaymentRow.id > after_id)
+
+        if lesson_id is not None:
+            query = query.where(LessonPaymentRow.lesson_id == lesson_id)
+
+        rows = await self.db.execute(query.order_by(LessonPaymentRow.id).limit(limit))
+
+        return [
+            payment_from_row(row, starts_at, title or subject)
+            for row, starts_at, title, subject in rows
+        ]
+
+    async def list_payment_history(
+        self, teacher_id: UUID, start: date, end: date, after_id: UUID | None, limit: int
+    ) -> list[LessonPayment]:
+        # У старых записей хранится только урок, дату поступления определить нельзя.
+        history_day = func.coalesce(
+            LessonPaymentRow.received_on,
+            func.timezone(LessonRow.timezone, LessonRow.starts_at).cast(Date),
+        )
+        query = self._payment_query().where(
+            LessonRow.teacher_id == teacher_id,
+            ~LessonPaymentRow.deleted,
+            history_day >= start,
+            history_day < end,
+        )
+
+        if after_id is not None:
+            query = query.where(LessonPaymentRow.id > after_id)
+
+        rows = await self.db.execute(query.order_by(LessonPaymentRow.id).limit(limit))
+
+        return [
+            payment_from_row(row, starts_at, title or subject)
+            for row, starts_at, title, subject in rows
+        ]
+
+    async def find_payment(self, lesson_id: UUID, card_id: UUID) -> LessonPayment | None:
+        result = (
+            await self.db.execute(
+                self._payment_query().where(
+                    LessonPaymentRow.lesson_id == lesson_id,
+                    LessonPaymentRow.card_id == card_id,
+                    LessonPaymentRow.legacy,
+                )
+            )
+        ).one_or_none()
+
+        if result is None:
+            return None
+
+        row, starts_at, title, subject = result
+
+        return payment_from_row(row, starts_at, title or subject)
+
+    async def find_payment_entry(
+        self, lesson_id: UUID, card_id: UUID, payment_id: UUID
+    ) -> LessonPayment | None:
+        result = (
+            await self.db.execute(
+                self._payment_query().where(
+                    LessonPaymentRow.lesson_id == lesson_id,
+                    LessonPaymentRow.card_id == card_id,
+                    LessonPaymentRow.id == payment_id,
+                )
+            )
+        ).one_or_none()
+
+        if result is None:
+            return None
+
+        row, starts_at, title, subject = result
+
+        return payment_from_row(row, starts_at, title or subject)
+
+    async def save_payment(self, payment: LessonPayment) -> None:
+        statement = insert(LessonPaymentRow).values(
+            id=payment.id,
+            lesson_id=payment.lesson_id,
+            card_id=payment.card_id,
+            participant_name=payment.participant_name,
+            received=payment.received.amount,
+            revision=payment.revision,
+        )
+
+        await self.db.execute(
+            statement.on_conflict_do_update(
+                index_elements=[LessonPaymentRow.lesson_id, LessonPaymentRow.card_id],
+                index_where=text("legacy"),
+                set_={
+                    "received": payment.received.amount,
+                    "revision": payment.revision,
+                    "deleted": False,
+                },
+            )
+        )
+
+    async def add_payment_entry(self, payment: LessonPayment) -> bool:
+        statement = (
+            insert(LessonPaymentRow)
+            .values(
+                id=payment.id,
+                lesson_id=payment.lesson_id,
+                card_id=payment.card_id,
+                participant_name=payment.participant_name,
+                received=payment.received.amount,
+                received_on=payment.received_on,
+                legacy=False,
+            )
+            .on_conflict_do_nothing(index_elements=[LessonPaymentRow.id])
+            .returning(LessonPaymentRow.id)
+        )
+
+        return await self.db.scalar(statement) is not None
+
+    async def save_payment_entry(self, payment: LessonPayment) -> None:
+        await self.db.execute(
+            update(LessonPaymentRow)
+            .where(LessonPaymentRow.id == payment.id)
+            .values(
+                received=payment.received.amount,
+                received_on=payment.received_on,
+                revision=payment.revision,
+                deleted=payment.deleted,
+            )
+        )
+
+    async def remove_payment(self, lesson_id: UUID, card_id: UUID) -> None:
+        await self.db.execute(
+            delete(LessonPaymentRow).where(
+                LessonPaymentRow.lesson_id == lesson_id,
+                LessonPaymentRow.card_id == card_id,
+                LessonPaymentRow.legacy,
+            )
+        )
+
+    @staticmethod
+    def _receivable_query(
+        teacher_id: UUID, lesson_id: UUID | None
+    ) -> Select[UUID, UUID, str, str | None, str | None, datetime, Decimal, Decimal]:
+        per_participant = (
+            select(
+                LessonPaymentRow.lesson_id,
+                LessonPaymentRow.card_id,
+                func.sum(LessonPaymentRow.received).label("paid"),
+            )
+            .join(LessonRow, LessonRow.id == LessonPaymentRow.lesson_id)
+            .where(LessonRow.teacher_id == teacher_id, ~LessonPaymentRow.deleted)
+            .group_by(LessonPaymentRow.lesson_id, LessonPaymentRow.card_id)
+        )
+
+        if lesson_id is not None:
+            per_participant = per_participant.where(LessonPaymentRow.lesson_id == lesson_id)
+
+        totals = per_participant.subquery()
+        received = type_coerce(func.coalesce(totals.c.paid, Decimal("0.00")), Numeric())
+        query = (
+            select(
+                LessonRow.id,
+                LessonParticipantRow.card_id,
+                LessonParticipantRow.name,
+                LessonRow.title,
+                LessonRow.subject,
+                LessonRow.starts_at,
+                LessonParticipantRow.amount,
+                received.label("received"),
+            )
+            .join(LessonParticipantRow, LessonParticipantRow.lesson_id == LessonRow.id)
+            .outerjoin(
+                totals,
+                (totals.c.lesson_id == LessonRow.id)
+                & (totals.c.card_id == LessonParticipantRow.card_id),
+            )
+            .where(
+                LessonRow.teacher_id == teacher_id,
+                ~LessonRow.deleted,
+                ~LessonRow.cancelled,
+                LessonRow.outcome == CHARGEABLE_OUTCOME,
+                ~LessonParticipantRow.cancelled,
+                LessonParticipantRow.attendance != NON_CHARGEABLE_ATTENDANCE,
+                LessonParticipantRow.amount > 0,
+            )
+        )
+
+        if lesson_id is not None:
+            return query.where(LessonRow.id == lesson_id)
+
+        return query.where(LessonParticipantRow.amount > received)
+
+    async def list_receivables(
+        self,
+        teacher_id: UUID,
+        after: tuple[datetime, UUID, UUID] | None,
+        limit: int,
+        lesson_id: UUID | None = None,
+    ) -> list[LessonReceivable]:
+        query = self._receivable_query(teacher_id, lesson_id)
+
+        if after is not None:
+            query = query.where(
+                tuple_(LessonRow.starts_at, LessonRow.id, LessonParticipantRow.card_id) > after
+            )
+
+        rows = await self.db.execute(
+            query.order_by(LessonRow.starts_at, LessonRow.id, LessonParticipantRow.card_id).limit(
+                limit
+            )
+        )
+
+        return [
+            LessonReceivable(
+                lesson, card, name, title or subject, starts_at, LessonPrice(charged), received
+            )
+            for lesson, card, name, title, subject, starts_at, charged, received in rows
+        ]
+
+    async def count_unpaid_lessons(self, teacher_id: UUID) -> int:
+        unpaid = (
+            self._receivable_query(teacher_id, None)
+            .with_only_columns(LessonRow.id)
+            .distinct()
+            .subquery()
+        )
+
+        return (await self.db.scalar(select(func.count()).select_from(unpaid))) or 0
 
     async def find_request(self, teacher_id: UUID, request_id: UUID) -> SavedLessonRequest | None:
         row = await self.db.scalar(

@@ -47,6 +47,7 @@ def test_lesson_snapshot_preserves_stored_json_and_reads_legacy_defaults():
         original_date=date(2030, 1, 1),
         outcome=LessonOutcome.HELD,
         completion_notes="Проведено",
+        meeting_url="https://meet.example.org/lesson",
     )
 
 
@@ -69,6 +70,7 @@ def test_lesson_snapshot_preserves_stored_json_and_reads_legacy_defaults():
         "cancellation_reason",
         "outcome",
         "completion_notes",
+        "meeting_url",
     ):
         del historical[key]
 
@@ -81,5 +83,6 @@ def test_lesson_snapshot_preserves_stored_json_and_reads_legacy_defaults():
         original_date=None,
         outcome=LessonOutcome.UNRECORDED,
         completion_notes=None,
+        meeting_url=None,
         participants=(replace(participant, attendance=Attendance.UNMARKED),),
     )

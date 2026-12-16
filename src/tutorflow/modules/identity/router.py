@@ -200,6 +200,42 @@ def identity_router(
         return session_view(response, session, result)
 
 
+    @router.post("/auth/password-resets", status_code=202)
+    async def start_password_reset(
+        command: StartRegistration,
+        request: Request,
+        background: BackgroundTasks,
+        registration: Annotated[RegistrationService, Depends(get_registration)],
+    ) -> RegistrationView:
+        require_json(request)
+
+        challenge_id = await registration.start_password_reset(
+            command.login_contact.to_input(), request_ip(request)
+        )
+
+        background.add_task(registration.deliver_pending, challenge_id)
+
+        return RegistrationView(challenge_id=challenge_id)
+
+
+    @router.post("/auth/password-resets/complete", status_code=204)
+    async def complete_password_reset(
+        command: CompleteRegistration,
+        request: Request,
+        registration: Annotated[RegistrationService, Depends(get_registration)],
+    ) -> Response:
+        require_json(request)
+
+        await registration.complete_password_reset(
+            command.challenge_id,
+            command.code,
+            command.password.get_secret_value(),
+            request_ip(request),
+        )
+
+        return Response(status_code=204)
+
+
     @router.post("/auth/login")
     async def login(
         command: Login,

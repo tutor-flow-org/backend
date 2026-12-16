@@ -73,6 +73,7 @@ async def test_adult_registers_views_price_and_updates_only_own_profile(
             "teacher_id",
             "teacher_name",
             "archived",
+            "can_manage_schedule",
         }
 
         prices = await adult.get(f"{BASE}/me/students/{item['id']}/profiles")

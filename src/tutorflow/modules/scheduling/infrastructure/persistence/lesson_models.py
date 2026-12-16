@@ -1,6 +1,6 @@
 """Таблицы самостоятельных занятий, ответов, настроек и неизменяемой истории."""
 
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
 from uuid import UUID
 
@@ -70,6 +70,7 @@ class LessonRow(Base):
     cancellation_reason: Mapped[str | None] = mapped_column(String(4000))
     outcome: Mapped[str] = mapped_column(String(16), server_default="unrecorded")
     completion_notes: Mapped[str | None] = mapped_column(String(4000))
+    meeting_url: Mapped[str | None] = mapped_column(String(2048))
     request_id: Mapped[UUID | None] = mapped_column()
     fingerprint: Mapped[str] = mapped_column(String(64))
 
@@ -109,6 +110,40 @@ class LessonParticipantRow(Base):
     cancelled: Mapped[bool] = mapped_column(Boolean, server_default="false")
     cancellation_reason: Mapped[str | None] = mapped_column(String(4000))
     attendance: Mapped[str] = mapped_column(String(16), server_default="unmarked")
+
+
+class LessonPaymentRow(Base):
+    __tablename__ = "scheduling_lesson_payments"
+    __table_args__ = (
+        Index(
+            "uq_lesson_payment_legacy",
+            "lesson_id",
+            "card_id",
+            unique=True,
+            postgresql_where=text("legacy"),
+        ),
+        Index(
+            "ix_lesson_payment_participant",
+            "lesson_id",
+            "card_id",
+            postgresql_where=text("NOT deleted"),
+        ),
+        CheckConstraint(
+            "received > 0 AND received <> 'NaN'::numeric", name="ck_lesson_payment_amount"
+        ),
+        CheckConstraint(
+            "revision >= 1 AND (legacy OR received_on IS NOT NULL)", name="ck_lesson_payment_entry"
+        ),
+    )
+    id: Mapped[UUID] = mapped_column(primary_key=True)
+    lesson_id: Mapped[UUID] = mapped_column(ForeignKey("scheduling_lessons.id", ondelete="CASCADE"))
+    card_id: Mapped[UUID] = mapped_column()
+    participant_name: Mapped[str] = mapped_column(String(120))
+    received: Mapped[Decimal] = mapped_column(Numeric(12, 2))
+    received_on: Mapped[date | None] = mapped_column()
+    revision: Mapped[int] = mapped_column(Integer, server_default="1")
+    legacy: Mapped[bool] = mapped_column(Boolean, server_default="true")
+    deleted: Mapped[bool] = mapped_column(Boolean, server_default="false")
 
 
 class LessonRevisionRow(Base):

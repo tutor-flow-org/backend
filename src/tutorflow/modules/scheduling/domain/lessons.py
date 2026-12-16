@@ -5,11 +5,17 @@ from datetime import date, datetime, timedelta
 from enum import StrEnum
 from uuid import UUID, uuid4
 
-from tutorflow.modules.scheduling.domain.completion import Attendance, LessonOutcome
+from tutorflow.modules.scheduling.domain.completion import (
+    CHARGEABLE_OUTCOME,
+    NON_CHARGEABLE_ATTENDANCE,
+    Attendance,
+    LessonOutcome,
+)
 from tutorflow.modules.scheduling.domain.exceptions import LessonError
 from tutorflow.modules.scheduling.domain.values import (
     TITLE_MAX_LENGTH,
     LessonPrice,
+    lesson_meeting_url,
     lesson_text,
     utc_start,
 )
@@ -98,6 +104,7 @@ class Lesson:
 
     outcome: LessonOutcome = LessonOutcome.UNRECORDED
     completion_notes: str | None = None
+    meeting_url: str | None = None
 
     def __post_init__(self) -> None:
         if (self.group_id is None) != (self.group_name is None):
@@ -138,6 +145,24 @@ class Lesson:
     @property
     def collective(self) -> bool:
         return self.group_id is not None or len(self.participants) > 1
+
+    def charge_participant(self, card_id: UUID) -> LessonParticipant:
+        participant = next((part for part in self.participants if part.card_id == card_id), None)
+
+        if participant is None:
+            raise LessonError("lesson_not_found")
+
+        if (
+            self.deleted
+            or self.cancelled
+            or self.outcome is not CHARGEABLE_OUTCOME
+            or participant.cancelled
+            or participant.attendance is NON_CHARGEABLE_ATTENDANCE
+            or participant.price.amount == 0
+        ):
+            raise LessonError("lesson_not_chargeable")
+
+        return participant
 
     def require_future_version(self, now: datetime, expected_version: int) -> None:
         if self.deleted or self.version != expected_version:
@@ -220,6 +245,23 @@ class Lesson:
             confirmation=confirmation,
             version=self.version + 1,
         )
+
+    def change_meeting_url(self, value: str | None, now: datetime, expected_version: int) -> Lesson:
+        if self.deleted or self.version != expected_version:
+            raise LessonError("lesson_conflict")
+
+        if self.cancelled:
+            raise LessonError("lesson_cancelled")
+
+        if self.outcome is not LessonOutcome.UNRECORDED or self.conditions.ends_at <= now:
+            raise LessonError("lesson_ended")
+
+        url = lesson_meeting_url(value)
+
+        if url == self.meeting_url:
+            return self
+
+        return replace(self, meeting_url=url, version=self.version + 1)
 
     def complete(
         self,

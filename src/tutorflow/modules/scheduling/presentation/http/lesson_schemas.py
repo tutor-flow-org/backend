@@ -19,6 +19,7 @@ from tutorflow.modules.scheduling.application.lesson_contracts import (
 from tutorflow.modules.scheduling.domain.completion import Attendance, LessonOutcome
 from tutorflow.modules.scheduling.domain.lessons import Lesson, LessonParticipant, ReplyState
 from tutorflow.modules.scheduling.domain.values import (
+    MEETING_URL_MAX_LENGTH,
     PRICE_QUANTUM,
     TEXT_MAX_LENGTH,
     TIMEZONE_MAX_LENGTH,
@@ -109,6 +110,11 @@ class LessonUpdate(TextInput):
             self.confirmation,
             self.reset_confirmations,
         )
+
+
+class MeetingUrlInput(Input):
+    expected_version: Annotated[int, Field(ge=1)]
+    meeting_url: Annotated[str | None, Field(max_length=MEETING_URL_MAX_LENGTH)]
 
 
 class PreferencesInput(Input):
@@ -203,6 +209,7 @@ class LessonDetails(BaseModel):
     title: str | None
     subject: str | None
     delivery_format: str | None
+    meeting_url: str | None = None
     group: GroupSnapshotView | None
     version: int
     outcome: LessonOutcome
@@ -224,6 +231,7 @@ def common_fields(lesson: Lesson) -> dict[str, object]:
         title=conditions.title,
         subject=conditions.subject,
         delivery_format=conditions.delivery_format,
+        meeting_url=lesson.meeting_url,
         group=GroupSnapshotView(id=lesson.group_id, name=lesson.group_name)
         if lesson.group_id and lesson.group_name
         else None,
@@ -305,16 +313,27 @@ class OwnLessonView(LessonDetails):
 
     @classmethod
     def from_result(cls, result: OwnLesson) -> OwnLessonView:
-        part = next(item for item in result.lesson.participants if item.card_id == result.card_id)
+        lesson = result.lesson
+        part = next(item for item in lesson.participants if item.card_id == result.card_id)
+        state = part.effective_state(result.now)
+        can_join = (
+            not result.card_archived
+            and not lesson.cancelled
+            and not part.cancelled
+            and state is not ReplyState.DECLINED
+            and lesson.outcome is LessonOutcome.UNRECORDED
+            and result.now < lesson.conditions.ends_at
+        )
 
         return cls.model_validate(
-            common_fields(result.lesson)
+            common_fields(lesson)
             | dict(
                 card_id=result.card_id,
+                meeting_url=lesson.meeting_url if can_join else None,
                 price=Price(amount=part.price.amount),
                 profile_subject=part.profile_subject,
                 confirmation=ConfirmationView(
-                    state=part.effective_state(result.now),
+                    state=state,
                     deadline=part.deadline,
                     replied_at=part.replied_at,
                 ),

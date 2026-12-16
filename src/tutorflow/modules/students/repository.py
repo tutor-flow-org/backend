@@ -314,6 +314,22 @@ class StudentRepository:
 
         return Role(role) if role else None
 
+    async def scheduling_responsibilities(
+        self, account_id: UUID, card_ids: list[UUID]
+    ) -> set[UUID]:
+        if not card_ids:
+            return set()
+
+        return set(
+            await self.db.scalars(
+                select(CardResponsibilityModel.card_id).where(
+                    CardResponsibilityModel.card_id.in_(card_ids),
+                    CardResponsibilityModel.category == SCHEDULING_RESPONSIBILITY,
+                    CardResponsibilityModel.account_id == account_id,
+                )
+            )
+        )
+
     async def find_responsibility(self, card_id: UUID) -> Responsibility | None:
         row = await self.db.get(CardResponsibilityModel, (card_id, SCHEDULING_RESPONSIBILITY))
 

@@ -206,6 +206,8 @@ class Registration:
     remaining_attempts: int
     role: Role = Role.TEACHER
     invitation_id: UUID | None = None
+    password_reset: bool = False
+    reset_account_id: UUID | None = None
 
     def __post_init__(self) -> None:
         if self.contact.kind is ContactKind.CHILD:
@@ -218,6 +220,12 @@ class Registration:
             and self.invitation_id is not None
         ):
             raise ValueError("Некорректное назначение регистрации")
+
+        if self.password_reset and self.role is not Role.TEACHER:
+            raise ValueError("Для восстановления пароля приглашение не применяется")
+
+        if not self.password_reset and self.reset_account_id is not None:
+            raise ValueError("Аккаунт восстановления допустим только при сбросе пароля")
 
         if self.remaining_attempts < 0 or self.expires_at <= self.sent_at:
             raise ValueError("Некорректный срок или количество попыток подтверждения")

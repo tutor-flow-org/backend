@@ -24,6 +24,7 @@ class AssignmentSource:
 @dataclass(frozen=True)
 class TestSource:
     test_id: UUID
+    content_version: str | None = None
     save_to_bank: ClassVar[bool] = False
 
 
@@ -69,7 +70,24 @@ class WorkDetail:
     work: Work
     archived: bool
     content_visible: bool
+    observed_at: datetime
+    student_id: UUID | None = None
     files: tuple[MaterialFile, ...] = ()
+
+
+@dataclass(frozen=True)
+class AttemptProgress:
+    item: WorkItem
+    effective_submission: datetime | None
+    observed_at: datetime
+
+
+@dataclass(frozen=True)
+class ReviewDraft:
+    revision: int
+    manual_points: dict[UUID, int]
+    comment: str | None
+    publish: bool
 
 
 @dataclass(frozen=True)
@@ -112,6 +130,14 @@ class WorkRepository(TestsRepository, Protocol):
         batch_id: UUID | None,
     ) -> list[Work]: ...
 
+    async def list_for_review(
+        self, teacher_id: UUID, after_id: UUID | None, limit: int, now: datetime, pending: bool
+    ) -> list[Work]: ...
+
+    async def list_published_results(
+        self, teacher_id: UUID, card_id: UUID, after_id: UUID | None, limit: int
+    ) -> list[Work]: ...
+
     async def batch_cards(self, teacher_id: UUID, batch_id: UUID) -> tuple[UUID, ...]: ...
 
     async def lock_batch(
@@ -121,6 +147,10 @@ class WorkRepository(TestsRepository, Protocol):
     async def save_work_deadline(self, work: Work) -> None: ...
 
     async def save_work_item(self, work: Work, item: WorkItem) -> None: ...
+
+    async def save_test_attempt(self, work: Work, item: WorkItem) -> None: ...
+
+    async def save_test_review(self, work: Work, item: WorkItem) -> None: ...
 
     async def cancel_work(self, work: Work) -> None: ...
 

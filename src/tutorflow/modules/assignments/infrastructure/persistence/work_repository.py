@@ -2,13 +2,16 @@
 
 from collections import defaultdict
 from collections.abc import Iterator, Sequence
+from datetime import datetime
 from itertools import batched
 from uuid import UUID
 
-from sqlalchemy import delete, insert, select, update
+from sqlalchemy import DateTime, delete, insert, or_, select, update
 
 from tutorflow.modules.assignments.application.contracts import Download
+from tutorflow.modules.assignments.domain.attempts import TestAttempt
 from tutorflow.modules.assignments.domain.exceptions import AssignmentError
+from tutorflow.modules.assignments.domain.reviews import PublishedReview, TestReview
 from tutorflow.modules.assignments.domain.tests import InteractiveTest
 from tutorflow.modules.assignments.domain.values import MaterialContent
 from tutorflow.modules.assignments.domain.work import MaterialSnapshot, Work, WorkItem
@@ -21,6 +24,8 @@ from tutorflow.modules.assignments.infrastructure.persistence.test_repository im
 )
 from tutorflow.modules.assignments.infrastructure.persistence.work_models import (
     MaterialData,
+    TestAttemptData,
+    TestReviewData,
     WorkFileRow,
     WorkItemData,
     WorkItemRow,
@@ -49,6 +54,47 @@ def encode_item(item: WorkItem) -> tuple[str, WorkItemData]:
     return "material", material
 
 
+def decode_attempt(data: TestAttemptData | None) -> TestAttempt | None:
+    if data is None:
+        return None
+
+    return TestAttempt(
+        UUID(data["student_id"]),
+        tuple(UUID(value) for value in data["question_order"]),
+        datetime.fromisoformat(data["expires_at"]) if data["expires_at"] is not None else None,
+        {
+            UUID(key): value if isinstance(value, str) else tuple(value)
+            for key, value in data["answers"].items()
+        },
+        data["revision"],
+        datetime.fromisoformat(data["submitted_at"]) if data["submitted_at"] is not None else None,
+    )
+
+
+def decode_review(data: TestReviewData | None) -> TestReview | None:
+    if data is None:
+        return None
+
+    saved = data["published"]
+    published = (
+        PublishedReview(
+            {UUID(key): points for key, points in saved["points"].items()},
+            saved["comment"],
+            datetime.fromisoformat(saved["published_at"]),
+            saved["revision"],
+        )
+        if saved is not None
+        else None
+    )
+
+    return TestReview(
+        {UUID(key): points for key, points in data["manual_points"].items()},
+        data["comment"],
+        data["revision"],
+        published,
+    )
+
+
 def decode_item(row: WorkItemRow) -> WorkItem:
     data = row.snapshot
 
@@ -56,7 +102,13 @@ def decode_item(row: WorkItemRow) -> WorkItem:
         if row.kind != "test":
             raise ValueError("Неверный тип снимка работы")
 
-        return WorkItem(row.item_id, decode_test_snapshot(data), row.started_at)
+        return WorkItem(
+            row.item_id,
+            decode_test_snapshot(data),
+            row.started_at,
+            decode_attempt(row.test_attempt),
+            decode_review(row.test_review),
+        )
 
     if row.kind != "material":
         raise ValueError("Неверный тип снимка работы")
@@ -219,6 +271,57 @@ class PostgresWorkRepository(PostgresTestsRepository):
 
         return await self._works(rows)
 
+    async def list_for_review(
+        self, teacher_id: UUID, after_id: UUID | None, limit: int, now: datetime, pending: bool
+    ) -> list[Work]:
+        attempt = WorkItemRow.test_attempt
+        expiry = attempt["expires_at"].as_string().cast(DateTime(timezone=True))
+        submitted = or_(
+            attempt["submitted_at"].as_string().is_not(None),
+            (expiry <= now) & (WorkRow.cancelled_at.is_(None) | (expiry <= WorkRow.cancelled_at)),
+        )
+        review = WorkItemRow.test_review
+        published_revision = review["published"]["revision"].as_integer()
+        candidates = select(WorkItemRow.item_id).where(
+            WorkItemRow.work_id == WorkRow.id,
+            WorkItemRow.teacher_id == teacher_id,
+            submitted,
+        )
+
+        if pending:
+            candidates = candidates.where(
+                published_revision.is_(None)
+                | (published_revision != review["revision"].as_integer())
+            )
+
+        query = select(WorkRow).where(WorkRow.teacher_id == teacher_id, candidates.exists())
+
+        if after_id is not None:
+            query = query.where(WorkRow.id > after_id)
+
+        rows = (await self.db.scalars(query.order_by(WorkRow.id).limit(limit))).all()
+
+        return await self._works(rows)
+
+    async def list_published_results(
+        self, teacher_id: UUID, card_id: UUID, after_id: UUID | None, limit: int
+    ) -> list[Work]:
+        published = select(WorkItemRow.item_id).where(
+            WorkItemRow.work_id == WorkRow.id,
+            WorkItemRow.teacher_id == teacher_id,
+            WorkItemRow.test_review["published"]["revision"].as_integer().is_not(None),
+        )
+        query = select(WorkRow).where(
+            WorkRow.teacher_id == teacher_id, WorkRow.card_id == card_id, published.exists()
+        )
+
+        if after_id is not None:
+            query = query.where(WorkRow.id > after_id)
+
+        rows = (await self.db.scalars(query.order_by(WorkRow.id).limit(limit))).all()
+
+        return await self._works(rows)
+
     async def batch_cards(self, teacher_id: UUID, batch_id: UUID) -> tuple[UUID, ...]:
         return tuple(
             await self.db.scalars(
@@ -291,6 +394,63 @@ class PostgresWorkRepository(PostgresTestsRepository):
                     for file_id in item.file_ids
                 ],
             )
+
+    async def save_test_attempt(self, work: Work, item: WorkItem) -> None:
+        attempt = item.attempt
+
+        assert attempt is not None
+
+        data: TestAttemptData = {
+            "student_id": str(attempt.student_id),
+            "question_order": [str(question_id) for question_id in attempt.question_order],
+            "expires_at": attempt.expires_at.isoformat() if attempt.expires_at else None,
+            "answers": {
+                str(key): answer if isinstance(answer, str) else list(answer)
+                for key, answer in attempt.answers.items()
+            },
+            "revision": attempt.revision,
+            "submitted_at": attempt.submitted_at.isoformat() if attempt.submitted_at else None,
+        }
+
+        await self.db.execute(
+            update(WorkItemRow)
+            .where(
+                WorkItemRow.work_id == work.id,
+                WorkItemRow.item_id == item.id,
+                WorkItemRow.teacher_id == work.teacher_id,
+            )
+            .values(started_at=item.started_at, test_attempt=data)
+        )
+
+    async def save_test_review(self, work: Work, item: WorkItem) -> None:
+        review = item.review
+
+        assert review is not None
+
+        published = review.published
+        data: TestReviewData = {
+            "manual_points": {str(key): points for key, points in review.manual_points.items()},
+            "comment": review.comment,
+            "revision": review.revision,
+            "published": {
+                "points": {str(key): points for key, points in published.points.items()},
+                "comment": published.comment,
+                "published_at": published.published_at.isoformat(),
+                "revision": published.revision,
+            }
+            if published is not None
+            else None,
+        }
+
+        await self.db.execute(
+            update(WorkItemRow)
+            .where(
+                WorkItemRow.work_id == work.id,
+                WorkItemRow.item_id == item.id,
+                WorkItemRow.teacher_id == work.teacher_id,
+            )
+            .values(test_review=data)
+        )
 
     async def cancel_work(self, work: Work) -> None:
         await self.db.execute(

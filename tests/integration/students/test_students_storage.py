@@ -30,7 +30,9 @@ async def test_upgrade_keeps_existing_teacher_confirmation_scope(cluster):
     async with migrated_schema(cluster, "0004") as engine:
         async with AsyncSession(engine) as db, db.begin():
             await db.execute(
-                insert(RegistrationModel).values(
+                insert(RegistrationModel)
+                .inline()
+                .values(
                     id=identifier,
                     contact_kind="email",
                     contact="pending@example.com",

@@ -39,6 +39,58 @@ async def create_lesson(client, headers, body):
     return response.json()
 
 
+async def test_meeting_link_is_versioned_and_shared_with_authorized_viewers(
+    client, inbox, services
+):
+    headers = await teacher(client, inbox, "teacher@example.com")
+    item = await card(client, headers, "Ученик")
+    student_token = await invitation(client, headers, item["id"])
+    adult_token = (await adult_invitation(client, headers, item["id"]))["token"]
+
+    async with client_for(services) as student, client_for(services) as adult:
+        student_headers = await signup(student, inbox, student_token, "student@example.com")
+        adult_headers = await register_adult(adult, inbox, adult_token, "adult@example.com")
+        saved = await create_lesson(client, headers, lesson_body([item["id"]], confirmation=True))
+        path = f"{BASE}/lessons/{saved['id']}"
+        student_path = f"{BASE}/me/teachers/{item['id']}/lessons/{saved['id']}"
+        adult_path = f"{BASE}/me/students/{item['id']}/lessons/{saved['id']}"
+        url = "https://meet.example.org/lesson?room=abc#join"
+        command = {"expected_version": 1, "meeting_url": url}
+
+        assert saved["meeting_url"] is None
+        assert (
+            await adult.put(f"{path}/meeting-link", json=command, headers=adult_headers)
+        ).status_code == 403
+
+        response = await client.put(f"{path}/meeting-link", json=command, headers=headers)
+
+        assert response.status_code == 200, response.text
+        assert response.json()["meeting_url"] == url
+        assert (
+            await student.post(
+                f"{student_path}/reply",
+                json={"answer": "accepted", "expected_version": 2},
+                headers=student_headers,
+            )
+        ).status_code == 200
+        assert (await student.get(student_path)).json()["meeting_url"] == url
+
+        observed = (await adult.get(adult_path)).json()
+
+        assert observed["meeting_url"] == url and not observed["can_reply"]
+        assert (
+            await client.put(f"{path}/meeting-link", json=command, headers=headers)
+        ).status_code == 409
+
+        cancelled = await client.post(
+            f"{path}/cancellation", json={"expected_version": 2, "cancelled": True}, headers=headers
+        )
+
+        assert cancelled.status_code == 200, cancelled.text
+        assert (await student.get(student_path)).json()["meeting_url"] is None
+        assert (await adult.get(adult_path)).json()["meeting_url"] is None
+
+
 @pytest.mark.br_028
 @pytest.mark.br_029
 @pytest.mark.br_030
@@ -855,3 +907,41 @@ async def test_every_lesson_operation_checks_owner_role_and_csrf(client, inbox, 
 
     assert (await client.get(path)).json()["version"] == 1
     assert len((await client.get(f"{path}/history")).json()["items"]) == 1
+
+
+async def test_manual_payments_are_per_participant_owned_and_correctable(client, services, inbox):
+    headers = await teacher(client, inbox, "payments-owner@example.com")
+    first = await card(client, headers, "Первый")
+    second = await card(client, headers, "Второй")
+    lesson = await create_lesson(client, headers, lesson_body([first["id"], second["id"]]))
+    path = f"{BASE}/lessons/{lesson['id']}/payments"
+
+    async with client_for(services) as other:
+        other_headers = await teacher(other, inbox, "payments-other@example.com")
+
+        assert (await other.get(path)).status_code == 404
+        assert (
+            await other.put(f"{path}/{first['id']}", json={"amount": "80"}, headers=other_headers)
+        ).status_code == 404
+
+    for recipient, amount in [(first, "80.00"), (second, "120.00"), (first, "81.25")]:
+        written = await client.put(
+            f"{path}/{recipient['id']}", json={"amount": amount}, headers=headers
+        )
+
+        assert written.status_code == 200, written.text
+        assert written.json()["received"] == {"amount": amount, "currency": "RUB"}
+
+    result = (await client.get(path)).json()
+
+    assert {row["card_id"]: row["received"]["amount"] for row in result["items"]} == {
+        first["id"]: "81.25",
+        second["id"]: "120.00",
+    }
+
+    assert (await client.delete(f"{path}/{first['id']}", headers=headers)).status_code == 204
+    assert [row["card_id"] for row in (await client.get(path)).json()["items"]] == [second["id"]]
+
+    scheduled = (await client.get(f"{BASE}/lessons/{lesson['id']}")).json()
+
+    assert [part["price"]["amount"] for part in scheduled["participants"]] == ["100.00", "100.00"]

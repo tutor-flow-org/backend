@@ -2,7 +2,7 @@
 
 from contextlib import AbstractAsyncContextManager
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
 from typing import Protocol
 from uuid import UUID
@@ -11,7 +11,12 @@ from tutorflow.modules.groups import LessonGroup, LessonGroups
 from tutorflow.modules.identity import Actor
 from tutorflow.modules.scheduling.domain.change_requests import LessonChangeRequest
 from tutorflow.modules.scheduling.domain.lessons import Lesson
-from tutorflow.modules.scheduling.domain.values import LessonPrice, RevisionKind
+from tutorflow.modules.scheduling.domain.values import (
+    LessonPayment,
+    LessonPrice,
+    LessonReceivable,
+    RevisionKind,
+)
 from tutorflow.modules.students import CardReference, LessonCards
 
 
@@ -103,6 +108,7 @@ class OwnLesson:
     card_id: UUID
     can_reply: bool
     now: datetime
+    card_archived: bool = False
 
 
 @dataclass(frozen=True)
@@ -112,6 +118,13 @@ class LessonSources:
     group: LessonGroup | None
     group_prices: dict[UUID, Decimal]
     preserve_snapshot: bool = False
+
+
+@dataclass(frozen=True)
+class PaymentEntryDraft:
+    amount: LessonPrice
+    received_on: date | None
+    expected_revision: int | None
 
 
 class LessonsRepository(Protocol):
@@ -125,6 +138,44 @@ class LessonsRepository(Protocol):
         lock: bool = False,
         include_deleted: bool = False,
     ) -> Lesson | None: ...
+
+    async def list_payments(
+        self,
+        teacher_id: UUID,
+        start: datetime | None,
+        end: datetime | None,
+        after_id: UUID | None,
+        limit: int,
+        lesson_id: UUID | None = None,
+    ) -> list[LessonPayment]: ...
+
+    async def find_payment(self, lesson_id: UUID, card_id: UUID) -> LessonPayment | None: ...
+
+    async def save_payment(self, payment: LessonPayment) -> None: ...
+
+    async def remove_payment(self, lesson_id: UUID, card_id: UUID) -> None: ...
+
+    async def list_payment_history(
+        self, teacher_id: UUID, start: date, end: date, after_id: UUID | None, limit: int
+    ) -> list[LessonPayment]: ...
+
+    async def find_payment_entry(
+        self, lesson_id: UUID, card_id: UUID, payment_id: UUID
+    ) -> LessonPayment | None: ...
+
+    async def add_payment_entry(self, payment: LessonPayment) -> bool: ...
+
+    async def save_payment_entry(self, payment: LessonPayment) -> None: ...
+
+    async def list_receivables(
+        self,
+        teacher_id: UUID,
+        after: tuple[datetime, UUID, UUID] | None,
+        limit: int,
+        lesson_id: UUID | None = None,
+    ) -> list[LessonReceivable]: ...
+
+    async def count_unpaid_lessons(self, teacher_id: UUID) -> int: ...
 
     async def find_request(
         self, teacher_id: UUID, request_id: UUID

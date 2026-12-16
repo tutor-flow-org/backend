@@ -40,10 +40,22 @@ async def test_first_adult_remains_responsible_when_student_joins_and_teacher_ca
         student_id = (await student.get(f"{BASE}/me")).json()["id"]
 
         assert (await client.get(path)).json()["account_id"] == adult_id
+        assert (await adult.get(f"{BASE}/me/students")).json()["items"][0][
+            "can_manage_schedule"
+        ] is True
+        assert (await student.get(f"{BASE}/me/teachers")).json()["items"][0][
+            "can_manage_schedule"
+        ] is False
         assert (
             await client.put(path, json={"account_id": student_id}, headers=headers)
         ).status_code == 200
         assert (await client.get(path)).json()["account_id"] == student_id
+        assert (await student.get(f"{BASE}/me/teachers")).json()["items"][0][
+            "can_manage_schedule"
+        ] is True
+        assert (await adult.get(f"{BASE}/me/students")).json()["items"][0][
+            "can_manage_schedule"
+        ] is False
         assert (
             await adult.put(path, json={"account_id": adult_id}, headers=adult_headers)
         ).status_code == 403

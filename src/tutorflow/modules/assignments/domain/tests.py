@@ -1,7 +1,9 @@
 """Карточки вопросов, снимки и готовность интерактивного теста."""
 
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from enum import StrEnum
+from hashlib import sha256
+from json import dumps
 from uuid import UUID
 
 from tutorflow.modules.assignments.domain.exceptions import AssignmentError
@@ -158,6 +160,16 @@ class InteractiveTest:
     @property
     def ready(self) -> bool:
         return bool(self.items) and all(item.spec.ready for item in self.items)
+
+    @property
+    def content_version(self) -> str:
+        canonical = dumps(asdict(self), default=str, sort_keys=True, separators=(",", ":"))
+
+        return sha256(canonical.encode()).hexdigest()
+
+    def require_version(self, expected: str | None) -> None:
+        if expected is not None and expected != self.content_version:
+            raise AssignmentError("assignment_test_version_conflict")
 
     def require_ready(self) -> None:
         if not self.ready:

@@ -200,6 +200,9 @@ class InvitationService:
         async with self.persistence.transaction() as unit:
             rows = await unit.students.list_connections(actor.account_id, after_id, limit + 1)
             teachers = await unit.accounts.profiles([row.teacher_id for row, _ in rows])
+            responsible = await unit.students.scheduling_responsibilities(
+                actor.account_id, [row.card_id for row, archived in rows if not archived]
+            )
 
         return [
             TeacherConnection(
@@ -207,6 +210,7 @@ class InvitationService:
                 row.teacher_id,
                 teachers[row.teacher_id].display_name if row.teacher_id in teachers else None,
                 archived,
+                row.card_id in responsible,
             )
             for row, archived in rows
         ]

@@ -54,6 +54,7 @@ class AdultStudent:
     teacher_id: UUID
     teacher_name: str | None
     archived: bool
+    can_manage_schedule: bool
 
 
 @dataclass(frozen=True)
@@ -89,6 +90,10 @@ class StudentsRepository(Protocol):
     async def count_participants(self, card_id: UUID) -> int: ...
 
     async def find_participant_role(self, card_id: UUID, account_id: UUID) -> Role | None: ...
+
+    async def scheduling_responsibilities(
+        self, account_id: UUID, card_ids: list[UUID]
+    ) -> set[UUID]: ...
 
     async def find_responsibility(self, card_id: UUID) -> Responsibility | None: ...
 
