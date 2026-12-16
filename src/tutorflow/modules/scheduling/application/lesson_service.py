@@ -3,7 +3,7 @@
 import json
 from collections.abc import Callable
 from dataclasses import asdict, dataclass, replace
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from hashlib import sha256
 from uuid import UUID, uuid4
@@ -21,6 +21,7 @@ from tutorflow.modules.scheduling.application.lesson_contracts import (
     LessonTransaction,
     OwnLesson,
     ParticipantDraft,
+    PaymentEntryDraft,
     PreferencesPatch,
     TeachingPreferences,
 )
@@ -38,7 +39,12 @@ from tutorflow.modules.scheduling.domain.lessons import (
     ReplyState,
 )
 from tutorflow.modules.scheduling.domain.policies import LessonPolicy
-from tutorflow.modules.scheduling.domain.values import LessonPayment, LessonPrice, RevisionKind
+from tutorflow.modules.scheduling.domain.values import (
+    LessonPayment,
+    LessonPrice,
+    LessonReceivable,
+    RevisionKind,
+)
 from tutorflow.modules.students import CardReference, ConfirmationRecipient
 
 
@@ -1150,7 +1156,12 @@ class LessonPaymentService:
             existing = await unit.lessons.find_payment(lesson_id, card_id)
 
             if existing is not None:
-                payment = replace(existing, received=received)
+                if not existing.deleted and existing.received == received:
+                    return existing
+
+                payment = replace(
+                    existing, received=received, revision=existing.revision + 1, deleted=False
+                )
             else:
                 participant = next(
                     (part for part in lesson.participants if part.card_id == card_id), None
@@ -1166,6 +1177,7 @@ class LessonPaymentService:
                     participant.name,
                     lesson.conditions.starts_at,
                     received,
+                    lesson_title=lesson.conditions.title or lesson.conditions.subject,
                 )
 
             await unit.lessons.save_payment(payment)
@@ -1177,6 +1189,100 @@ class LessonPaymentService:
             await owned_lesson(unit, actor, lesson_id, lock=True, include_deleted=True)
 
             await unit.lessons.remove_payment(lesson_id, card_id)
+
+    async def history(
+        self, actor: Actor, start: date, end: date, after_id: UUID | None, limit: int
+    ) -> list[LessonPayment]:
+        require_teacher(actor)
+        require_limit(limit, self.policy)
+
+        if not 0 < (end - start).days <= self.policy.max_range_days:
+            raise LessonError("invalid_lesson_range")
+
+        async with self.persistence.transaction() as unit:
+            return await unit.lessons.list_payment_history(
+                actor.account_id, start, end, after_id, limit + 1
+            )
+
+    async def outstanding(
+        self, actor: Actor, after: tuple[datetime, UUID, UUID] | None, limit: int
+    ) -> list[LessonReceivable]:
+        require_teacher(actor)
+        require_limit(limit, self.policy)
+
+        async with self.persistence.transaction() as unit:
+            return await unit.lessons.list_receivables(actor.account_id, after, limit + 1)
+
+    async def unpaid_lesson_count(self, actor: Actor) -> int:
+        require_teacher(actor)
+
+        async with self.persistence.transaction() as unit:
+            return await unit.lessons.count_unpaid_lessons(actor.account_id)
+
+    async def lesson_balances(self, actor: Actor, lesson_id: UUID) -> list[LessonReceivable]:
+        async with self.persistence.transaction() as unit:
+            await owned_lesson(unit, actor, lesson_id, include_deleted=True)
+
+            return await unit.lessons.list_receivables(
+                actor.account_id, None, self.policy.max_participants, lesson_id
+            )
+
+    async def record_entry(
+        self,
+        actor: Actor,
+        lesson_id: UUID,
+        card_id: UUID,
+        payment_id: UUID,
+        draft: PaymentEntryDraft,
+    ) -> LessonPayment:
+        async with self.persistence.transaction() as unit:
+            lesson = await owned_lesson(unit, actor, lesson_id, lock=True, include_deleted=True)
+            existing = await unit.lessons.find_payment_entry(lesson_id, card_id, payment_id)
+
+            if existing is not None:
+                changed = existing.record_amount(
+                    draft.amount, draft.received_on, draft.expected_revision
+                )
+
+                if changed is not existing:
+                    await unit.lessons.save_payment_entry(changed)
+
+                return changed
+
+            if draft.expected_revision is not None:
+                raise LessonError("lesson_payment_not_found")
+
+            participant = lesson.charge_participant(card_id)
+            payment = LessonPayment(
+                payment_id,
+                lesson_id,
+                card_id,
+                participant.name,
+                lesson.conditions.starts_at,
+                draft.amount,
+                draft.received_on,
+                legacy=False,
+                lesson_title=lesson.conditions.title or lesson.conditions.subject,
+            )
+
+            if not await unit.lessons.add_payment_entry(payment):
+                raise LessonError("lesson_payment_conflict")
+
+            return payment
+
+    async def remove_entry(
+        self, actor: Actor, lesson_id: UUID, card_id: UUID, payment_id: UUID, expected_revision: int
+    ) -> None:
+        async with self.persistence.transaction() as unit:
+            await owned_lesson(unit, actor, lesson_id, lock=True, include_deleted=True)
+
+            existing = await unit.lessons.find_payment_entry(lesson_id, card_id, payment_id)
+
+            if existing is not None:
+                removed = existing.remove(expected_revision)
+
+                if removed is not existing:
+                    await unit.lessons.save_payment_entry(removed)
 
 
 @dataclass(frozen=True)
