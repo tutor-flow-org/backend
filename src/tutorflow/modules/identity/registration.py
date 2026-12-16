@@ -102,8 +102,14 @@ class RegistrationService:
         code = self.security.registration_code(challenge_id)
 
         async with self.transaction() as repository:
-            account = await repository.find_account_by_contact(normalized)
-            deliver = account is not None if password_reset else account is None
+            reset_account_id = None
+
+            if password_reset:
+                reset_account_id = await repository.find_account_id_by_contact(normalized)
+                deliver = reset_account_id is not None
+            else:
+                deliver = await repository.find_account_by_contact(normalized) is None
+
             registration = Registration(
                 challenge_id,
                 normalized,
@@ -114,7 +120,7 @@ class RegistrationService:
                 role,
                 invitation_id,
                 password_reset,
-                account.id if password_reset and account else None,
+                reset_account_id,
             )
 
             stored_id = await repository.save_registration(
@@ -251,11 +257,12 @@ class RegistrationService:
             challenge.role is not role
             or challenge.invitation_id != invitation_id
             or challenge.password_reset != password_reset
-            or (password_reset and challenge.reset_account_id is None)
         ):
             return None
 
-        if challenge.matches(self.security.registration_digest(challenge_id, code)):
+        valid = challenge.matches(self.security.registration_digest(challenge_id, code))
+
+        if valid and (not password_reset or challenge.reset_account_id is not None):
             return challenge
 
         await repository.save_attempts(challenge.reject_code())

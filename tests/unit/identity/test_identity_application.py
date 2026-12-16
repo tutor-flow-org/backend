@@ -427,7 +427,7 @@ async def test_password_reset_request_only_delivers_to_an_existing_contact(ident
     repository = identity_case.repository
     contact = Contact(ContactKind.EMAIL, "teacher@example.com")
     account = Account(uuid4(), contact, frozenset({Role.TEACHER}), "old-hash", service.clock())
-    repository.find_account_by_contact.return_value = account if known else None
+    repository.find_account_id_by_contact.return_value = account.id if known else None
     repository.save_registration.side_effect = lambda value, *args, **kwargs: value.id
 
     challenge_id = await service.start_password_reset(
@@ -468,6 +468,15 @@ async def test_password_reset_consumes_only_its_own_code_and_revokes_sessions(id
         )
 
     identity_case.passwords.hash.assert_not_awaited()
+
+    repository.find_registration_for_update.return_value = replace(challenge, password_reset=True)
+
+    with pytest.raises(IdentityError, match="challenge_invalid"):
+        await service.complete_password_reset(
+            challenge_id, code, "a new secure password", "127.0.0.1"
+        )
+
+    assert repository.save_attempts.call_args.args[0].remaining_attempts == 4
 
     repository.find_registration_for_update.return_value = replace(
         challenge, password_reset=True, reset_account_id=account.id

@@ -97,6 +97,13 @@ class IdentityRepository:
             )
         )
 
+    async def find_account_id_by_contact(self, contact: Contact) -> UUID | None:
+        return await self.db.scalar(
+            select(AccountModel.id).where(
+                AccountModel.contact_kind == contact.kind, AccountModel.contact == contact.value
+            )
+        )
+
     async def add_account(self, account: Account) -> bool:
         statement = (
             insert(AccountModel)
