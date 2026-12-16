@@ -415,7 +415,10 @@ class WorkService:
             )
             now = self.clock()
 
-            return [WorkDetail(work, card.archived, work.is_open(now), now) for work in rows]
+            return [
+                WorkDetail(work, card.archived, work.is_open(now), now, student_id=actor.account_id)
+                for work in rows
+            ]
 
     async def review_queue(
         self, actor: Actor, after_id: UUID | None, limit: int, pending: bool
