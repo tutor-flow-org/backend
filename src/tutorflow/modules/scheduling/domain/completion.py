@@ -13,3 +13,7 @@ class Attendance(StrEnum):
     UNMARKED = "unmarked"
     PRESENT = "present"
     ABSENT = "absent"
+
+
+CHARGEABLE_OUTCOME = LessonOutcome.HELD
+NON_CHARGEABLE_ATTENDANCE = Attendance.ABSENT

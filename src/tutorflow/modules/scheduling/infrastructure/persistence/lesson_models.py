@@ -1,6 +1,6 @@
 """Таблицы самостоятельных занятий, ответов, настроек и неизменяемой истории."""
 
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
 from uuid import UUID
 
@@ -115,9 +115,24 @@ class LessonParticipantRow(Base):
 class LessonPaymentRow(Base):
     __tablename__ = "scheduling_lesson_payments"
     __table_args__ = (
-        UniqueConstraint("lesson_id", "card_id", name="uq_lesson_payment_participant"),
+        Index(
+            "uq_lesson_payment_legacy",
+            "lesson_id",
+            "card_id",
+            unique=True,
+            postgresql_where=text("legacy"),
+        ),
+        Index(
+            "ix_lesson_payment_participant",
+            "lesson_id",
+            "card_id",
+            postgresql_where=text("NOT deleted"),
+        ),
         CheckConstraint(
             "received > 0 AND received <> 'NaN'::numeric", name="ck_lesson_payment_amount"
+        ),
+        CheckConstraint(
+            "revision >= 1 AND (legacy OR received_on IS NOT NULL)", name="ck_lesson_payment_entry"
         ),
     )
     id: Mapped[UUID] = mapped_column(primary_key=True)
@@ -125,6 +140,10 @@ class LessonPaymentRow(Base):
     card_id: Mapped[UUID] = mapped_column()
     participant_name: Mapped[str] = mapped_column(String(120))
     received: Mapped[Decimal] = mapped_column(Numeric(12, 2))
+    received_on: Mapped[date | None] = mapped_column()
+    revision: Mapped[int] = mapped_column(Integer, server_default="1")
+    legacy: Mapped[bool] = mapped_column(Boolean, server_default="true")
+    deleted: Mapped[bool] = mapped_column(Boolean, server_default="false")
 
 
 class LessonRevisionRow(Base):

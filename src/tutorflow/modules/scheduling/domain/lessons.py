@@ -5,7 +5,12 @@ from datetime import date, datetime, timedelta
 from enum import StrEnum
 from uuid import UUID, uuid4
 
-from tutorflow.modules.scheduling.domain.completion import Attendance, LessonOutcome
+from tutorflow.modules.scheduling.domain.completion import (
+    CHARGEABLE_OUTCOME,
+    NON_CHARGEABLE_ATTENDANCE,
+    Attendance,
+    LessonOutcome,
+)
 from tutorflow.modules.scheduling.domain.exceptions import LessonError
 from tutorflow.modules.scheduling.domain.values import (
     TITLE_MAX_LENGTH,
@@ -140,6 +145,24 @@ class Lesson:
     @property
     def collective(self) -> bool:
         return self.group_id is not None or len(self.participants) > 1
+
+    def charge_participant(self, card_id: UUID) -> LessonParticipant:
+        participant = next((part for part in self.participants if part.card_id == card_id), None)
+
+        if participant is None:
+            raise LessonError("lesson_not_found")
+
+        if (
+            self.deleted
+            or self.cancelled
+            or self.outcome is not CHARGEABLE_OUTCOME
+            or participant.cancelled
+            or participant.attendance is NON_CHARGEABLE_ATTENDANCE
+            or participant.price.amount == 0
+        ):
+            raise LessonError("lesson_not_chargeable")
+
+        return participant
 
     def require_future_version(self, now: datetime, expected_version: int) -> None:
         if self.deleted or self.version != expected_version:
