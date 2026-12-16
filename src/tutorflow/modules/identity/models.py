@@ -3,7 +3,16 @@
 from datetime import datetime
 from uuid import UUID
 
-from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Integer, String, UniqueConstraint
+from sqlalchemy import (
+    Boolean,
+    CheckConstraint,
+    DateTime,
+    ForeignKey,
+    Integer,
+    String,
+    UniqueConstraint,
+    false,
+)
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from tutorflow.database import Base
@@ -68,6 +77,11 @@ class RegistrationModel(Base):
             name="ck_identity_registration_purpose",
         ),
         CheckConstraint(
+            "(NOT password_reset AND reset_account_id IS NULL) "
+            "OR (password_reset AND role = 'teacher' AND invitation_id IS NULL)",
+            name="ck_identity_registration_password_reset",
+        ),
+        CheckConstraint(
             "contact_kind IN ('email', 'phone')", name="ck_identity_registration_contact_kind"
         ),
         CheckConstraint(
@@ -83,6 +97,8 @@ class RegistrationModel(Base):
     )
     contact_kind: Mapped[str] = mapped_column(String(5), primary_key=True)
     contact: Mapped[str] = mapped_column(String(254), primary_key=True)
+    password_reset: Mapped[bool] = mapped_column(Boolean, primary_key=True, server_default=false())
+    reset_account_id: Mapped[UUID | None] = mapped_column()
     id: Mapped[UUID] = mapped_column(unique=True)
     role: Mapped[str] = mapped_column(String(10), server_default="teacher")
     invitation_id: Mapped[UUID | None] = mapped_column()

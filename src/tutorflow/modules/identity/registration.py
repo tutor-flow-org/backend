@@ -58,6 +58,9 @@ class RegistrationService:
     async def start(self, contact: ContactInput, ip: str) -> UUID:
         return await self._start(contact, ip, None)
 
+    async def start_password_reset(self, contact: ContactInput, ip: str) -> UUID:
+        return await self._start(contact, ip, None, password_reset=True)
+
     async def start_invited(
         self, kind: str, contact: str, invitation_id: UUID, ip: str, *, role: Role
     ) -> UUID:
@@ -71,7 +74,13 @@ class RegistrationService:
         return await self._start(value, ip, invitation_id, role)
 
     async def _start(
-        self, contact: ContactInput, ip: str, invitation_id: UUID | None, role: Role = Role.TEACHER
+        self,
+        contact: ContactInput,
+        ip: str,
+        invitation_id: UUID | None,
+        role: Role = Role.TEACHER,
+        *,
+        password_reset: bool = False,
     ) -> UUID:
         if contact.kind is ContactKind.CHILD:
             raise IdentityError("invalid_contact")
@@ -79,9 +88,11 @@ class RegistrationService:
         normalized = self.contacts.normalize(contact)
         now = self.clock()
 
-        await self.rate_limits.check("register-ip", ip, self.policy.registration_ip, now)
+        purpose = "password-reset" if password_reset else "register"
+
+        await self.rate_limits.check(f"{purpose}-ip", ip, self.policy.registration_ip, now)
         await self.rate_limits.check(
-            "register-contact",
+            f"{purpose}-contact",
             f"{normalized.kind}:{normalized.value}",
             self.policy.registration_contact,
             now,
@@ -91,7 +102,8 @@ class RegistrationService:
         code = self.security.registration_code(challenge_id)
 
         async with self.transaction() as repository:
-            may_register = await repository.find_account_by_contact(normalized) is None
+            account = await repository.find_account_by_contact(normalized)
+            deliver = account is not None if password_reset else account is None
             registration = Registration(
                 challenge_id,
                 normalized,
@@ -101,10 +113,12 @@ class RegistrationService:
                 self.policy.code_attempts,
                 role,
                 invitation_id,
+                password_reset,
+                account.id if password_reset and account else None,
             )
 
             stored_id = await repository.save_registration(
-                registration, now - self.policy.code_cooldown, delivery_enabled=may_register
+                registration, now - self.policy.code_cooldown, delivery_enabled=deliver
             )
 
             if invitation_id is not None or stored_id != challenge_id:
@@ -181,6 +195,43 @@ class RegistrationService:
 
         raise IdentityError("challenge_invalid")
 
+    async def complete_password_reset(
+        self, challenge_id: UUID, code: str, password: str, ip: str
+    ) -> None:
+        validate_password(password, registering=True)
+        validate_registration_code(code)
+
+        await self.rate_limits.check(
+            "password-reset-confirm-ip", ip, self.policy.confirmation_ip, self.clock()
+        )
+
+        async with self.transaction() as repository:
+            challenge = await self.verify_code(repository, challenge_id, code, password_reset=True)
+
+        if challenge is None:
+            raise IdentityError("challenge_invalid")
+
+        password_hash = await self.passwords.hash(password)
+
+        async with self.transaction() as repository:
+            challenge = await self.verify_code(repository, challenge_id, code, password_reset=True)
+
+            if challenge is not None and challenge.reset_account_id is not None:
+                account = await repository.find_account_for_update(challenge.reset_account_id)
+
+                if (
+                    account is not None
+                    and account.contact == challenge.contact
+                    and challenge.is_active(self.clock())
+                ):
+                    await repository.update_password_hash(account.id, password_hash)
+                    await repository.remove_account_sessions(account.id)
+                    await repository.remove_registration(challenge.id)
+
+                    return
+
+        raise IdentityError("challenge_invalid")
+
     async def verify_code(
         self,
         repository: IdentityStore,
@@ -189,13 +240,19 @@ class RegistrationService:
         invitation_id: UUID | None = None,
         *,
         role: Role = Role.TEACHER,
+        password_reset: bool = False,
     ) -> Registration | None:
         challenge = await repository.find_registration_for_update(challenge_id)
 
         if challenge is None or not challenge.is_active(self.clock()):
             return None
 
-        if challenge.role is not role or challenge.invitation_id != invitation_id:
+        if (
+            challenge.role is not role
+            or challenge.invitation_id != invitation_id
+            or challenge.password_reset != password_reset
+            or (password_reset and challenge.reset_account_id is None)
+        ):
             return None
 
         if challenge.matches(self.security.registration_digest(challenge_id, code)):

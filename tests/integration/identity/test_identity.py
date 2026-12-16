@@ -667,3 +667,59 @@ async def test_password_spaces_and_unicode_are_preserved(client, inbox):
 
     assert stripped.status_code == 401
     assert original.status_code == 200
+
+
+@pytest.mark.parametrize("contact", [EMAIL, PHONE], ids=["email", "phone"])
+async def test_password_reset_revokes_sessions_and_only_the_new_password_works(
+    client, contact, inbox
+):
+    request = "/api/v1/auth/password-resets"
+    login = "/api/v1/auth/login"
+    registered = await register(client, contact, inbox)
+    account = registered.json()["account"]
+    registration = await start(client, contact)
+
+    missing = await client.post(
+        request,
+        json={
+            "login_contact": {
+                "type": "email",
+                "value": "missing@example.com",
+            }
+        },
+    )
+    reset = await client.post(request, json={"login_contact": contact})
+
+    assert missing.status_code == reset.status_code == 202
+    assert missing.json().keys() == reset.json().keys() == {"challenge_id"}
+    assert len(inbox.messages) == 2
+    assert inbox.messages[-1][:2] == (contact["type"], contact["value"])
+    assert await start(client, contact) == registration
+
+    password = "a new secure password"
+    command = {
+        "challenge_id": reset.json()["challenge_id"],
+        "code": inbox.messages[-1][2],
+        "password": password,
+    }
+
+    assert (await finish(client, command["challenge_id"], command["code"])).json()[
+        "code"
+    ] == "challenge_invalid"
+
+    results = await gather(
+        client.post(f"{request}/complete", json=command),
+        client.post(f"{request}/complete", json=command),
+    )
+
+    assert sorted(result.status_code for result in results) == [204, 400]
+    assert all("set-cookie" not in result.headers for result in results)
+    assert (await client.get("/api/v1/me")).status_code == 401
+    assert (
+        await client.post(login, json={"login_contact": contact, "password": PASSWORD})
+    ).status_code == 401
+
+    response = await client.post(login, json={"login_contact": contact, "password": password})
+
+    assert response.status_code == 200
+    assert response.json()["account"] == account

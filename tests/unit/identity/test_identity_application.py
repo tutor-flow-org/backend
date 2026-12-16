@@ -1,16 +1,21 @@
 """Проверяет сценарий Identity через порты без HTTP и PostgreSQL."""
 
 from contextlib import asynccontextmanager
+from dataclasses import replace
 from datetime import UTC, datetime
 from unittest.mock import Mock
+from uuid import uuid4
 
 import pytest
 
 from tutorflow.modules.identity.domain import (
+    Account,
     Contact,
     ContactInput,
     ContactKind,
+    IdentityError,
     IdentityPolicy,
+    Registration,
     RegistrationDelivery,
     Role,
 )
@@ -412,3 +417,71 @@ async def test_registration_rejects_malformed_codes_before_hashing_or_storage(id
 
     identity_case.passwords.hash.assert_not_awaited()
     identity_case.repository.find_registration_for_update.assert_not_awaited()
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("anyio_backend", ["asyncio"])
+@pytest.mark.parametrize("known", [False, True])
+async def test_password_reset_request_only_delivers_to_an_existing_contact(identity_case, known):
+    service = identity_case.registration
+    repository = identity_case.repository
+    contact = Contact(ContactKind.EMAIL, "teacher@example.com")
+    account = Account(uuid4(), contact, frozenset({Role.TEACHER}), "old-hash", service.clock())
+    repository.find_account_by_contact.return_value = account if known else None
+    repository.save_registration.side_effect = lambda value, *args, **kwargs: value.id
+
+    challenge_id = await service.start_password_reset(
+        ContactInput(contact.kind, contact.value), "127.0.0.1"
+    )
+
+    stored = repository.save_registration.call_args.args[0]
+
+    assert stored.id == challenge_id
+    assert stored.password_reset
+    assert stored.reset_account_id == (account.id if known else None)
+    assert repository.save_registration.call_args.kwargs["delivery_enabled"] is known
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("anyio_backend", ["asyncio"])
+async def test_password_reset_consumes_only_its_own_code_and_revokes_sessions(identity_case):
+    service = identity_case.registration
+    repository = identity_case.repository
+    contact = Contact(ContactKind.EMAIL, "teacher@example.com")
+    now = service.clock()
+    account = Account(uuid4(), contact, frozenset({Role.STUDENT, Role.ADULT}), "old-hash", now)
+    challenge_id = uuid4()
+    code = service.security.registration_code(challenge_id)
+    challenge = Registration(
+        challenge_id,
+        contact,
+        service.security.registration_digest(challenge_id, code),
+        now,
+        now + service.policy.code_lifetime,
+        5,
+    )
+    repository.find_registration_for_update.return_value = challenge
+
+    with pytest.raises(IdentityError, match="challenge_invalid"):
+        await service.complete_password_reset(
+            challenge_id, code, "a new secure password", "127.0.0.1"
+        )
+
+    identity_case.passwords.hash.assert_not_awaited()
+
+    repository.find_registration_for_update.return_value = replace(
+        challenge, password_reset=True, reset_account_id=account.id
+    )
+    repository.find_account_for_update.return_value = account
+    identity_case.passwords.hash.return_value = "new-hash"
+
+    with pytest.raises(IdentityError, match="challenge_invalid"):
+        await service.complete(challenge_id, code, "a new secure password", "127.0.0.1", None)
+
+    repository.update_password_hash.assert_not_awaited()
+
+    await service.complete_password_reset(challenge_id, code, "a new secure password", "127.0.0.1")
+    repository.update_password_hash.assert_awaited_once_with(account.id, "new-hash")
+    repository.remove_account_sessions.assert_awaited_once_with(account.id)
+    repository.remove_registration.assert_awaited_once_with(challenge_id)
+    repository.add_session.assert_not_awaited()
