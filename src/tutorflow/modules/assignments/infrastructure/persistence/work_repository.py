@@ -2,12 +2,14 @@
 
 from collections import defaultdict
 from collections.abc import Iterator, Sequence
+from datetime import datetime
 from itertools import batched
 from uuid import UUID
 
 from sqlalchemy import delete, insert, select, update
 
 from tutorflow.modules.assignments.application.contracts import Download
+from tutorflow.modules.assignments.domain.attempts import TestAttempt
 from tutorflow.modules.assignments.domain.exceptions import AssignmentError
 from tutorflow.modules.assignments.domain.tests import InteractiveTest
 from tutorflow.modules.assignments.domain.values import MaterialContent
@@ -21,6 +23,7 @@ from tutorflow.modules.assignments.infrastructure.persistence.test_repository im
 )
 from tutorflow.modules.assignments.infrastructure.persistence.work_models import (
     MaterialData,
+    TestAttemptData,
     WorkFileRow,
     WorkItemData,
     WorkItemRow,
@@ -49,6 +52,23 @@ def encode_item(item: WorkItem) -> tuple[str, WorkItemData]:
     return "material", material
 
 
+def decode_attempt(data: TestAttemptData | None) -> TestAttempt | None:
+    if data is None:
+        return None
+
+    return TestAttempt(
+        UUID(data["student_id"]),
+        tuple(UUID(value) for value in data["question_order"]),
+        datetime.fromisoformat(data["expires_at"]) if data["expires_at"] is not None else None,
+        {
+            UUID(key): value if isinstance(value, str) else tuple(value)
+            for key, value in data["answers"].items()
+        },
+        data["revision"],
+        datetime.fromisoformat(data["submitted_at"]) if data["submitted_at"] is not None else None,
+    )
+
+
 def decode_item(row: WorkItemRow) -> WorkItem:
     data = row.snapshot
 
@@ -56,7 +76,12 @@ def decode_item(row: WorkItemRow) -> WorkItem:
         if row.kind != "test":
             raise ValueError("Неверный тип снимка работы")
 
-        return WorkItem(row.item_id, decode_test_snapshot(data), row.started_at)
+        return WorkItem(
+            row.item_id,
+            decode_test_snapshot(data),
+            row.started_at,
+            decode_attempt(row.test_attempt),
+        )
 
     if row.kind != "material":
         raise ValueError("Неверный тип снимка работы")
@@ -291,6 +316,33 @@ class PostgresWorkRepository(PostgresTestsRepository):
                     for file_id in item.file_ids
                 ],
             )
+
+    async def save_test_attempt(self, work: Work, item: WorkItem) -> None:
+        attempt = item.attempt
+
+        assert attempt is not None
+
+        data: TestAttemptData = {
+            "student_id": str(attempt.student_id),
+            "question_order": [str(question_id) for question_id in attempt.question_order],
+            "expires_at": attempt.expires_at.isoformat() if attempt.expires_at else None,
+            "answers": {
+                str(key): answer if isinstance(answer, str) else list(answer)
+                for key, answer in attempt.answers.items()
+            },
+            "revision": attempt.revision,
+            "submitted_at": attempt.submitted_at.isoformat() if attempt.submitted_at else None,
+        }
+
+        await self.db.execute(
+            update(WorkItemRow)
+            .where(
+                WorkItemRow.work_id == work.id,
+                WorkItemRow.item_id == item.id,
+                WorkItemRow.teacher_id == work.teacher_id,
+            )
+            .values(started_at=item.started_at, test_attempt=data)
+        )
 
     async def cancel_work(self, work: Work) -> None:
         await self.db.execute(

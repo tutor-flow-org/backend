@@ -1,6 +1,7 @@
 """Индивидуальные экземпляры работы, элементы и защищённые ссылки на файлы."""
 
 from datetime import datetime
+from typing import TypedDict
 from uuid import UUID
 
 from sqlalchemy import (
@@ -29,6 +30,15 @@ class MaterialData(ContentData):
 
 
 type WorkItemData = MaterialData | TestData
+
+
+class TestAttemptData(TypedDict):
+    student_id: str
+    question_order: list[str]
+    expires_at: str | None
+    answers: dict[str, str | list[int]]
+    revision: int
+    submitted_at: str | None
 
 
 class WorkRow(Base):
@@ -79,6 +89,10 @@ class WorkItemRow(Base):
         UniqueConstraint("work_id", "position", name="uq_work_item_position"),
         CheckConstraint("position >= 0", name="ck_work_item_position"),
         CheckConstraint("kind IN ('material', 'test')", name="ck_work_item_kind"),
+        CheckConstraint(
+            "test_attempt IS NULL OR (kind = 'test' AND started_at IS NOT NULL)",
+            name="ck_work_item_test_attempt",
+        ),
     )
     work_id: Mapped[UUID] = mapped_column(primary_key=True)
     item_id: Mapped[UUID] = mapped_column(primary_key=True)
@@ -87,6 +101,7 @@ class WorkItemRow(Base):
     kind: Mapped[str] = mapped_column(String(10))
     snapshot: Mapped[WorkItemData] = mapped_column(JSONB)
     started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    test_attempt: Mapped[TestAttemptData | None] = mapped_column(JSONB(none_as_null=True))
 
 
 class WorkFileRow(Base):

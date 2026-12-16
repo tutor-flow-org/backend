@@ -4,11 +4,12 @@ from datetime import datetime
 from typing import Annotated, Self
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, StrictInt
 
 from tutorflow.modules.assignments.application.contracts import AssignmentDraft
 from tutorflow.modules.assignments.application.work_contracts import (
     AssignmentSource,
+    AttemptProgress,
     HistorySource,
     InlineMaterialSource,
     TestSource,
@@ -16,8 +17,10 @@ from tutorflow.modules.assignments.application.work_contracts import (
     WorkDraft,
     WorkSource,
 )
+from tutorflow.modules.assignments.domain.attempts import TestAnswer
 from tutorflow.modules.assignments.domain.exceptions import AssignmentError
-from tutorflow.modules.assignments.domain.tests import InteractiveTest
+from tutorflow.modules.assignments.domain.tests import MAX_OPTIONS, InteractiveTest
+from tutorflow.modules.assignments.domain.values import DESCRIPTION_MAX_LENGTH
 from tutorflow.modules.assignments.domain.work import (
     MAX_WORK_ITEMS,
     MAX_WORK_RECIPIENTS,
@@ -155,17 +158,87 @@ class MaterialView(BaseModel):
         )
 
 
+class TestAttemptRevision(Input):
+    revision: Annotated[int, Field(ge=1)]
+
+
+class TestAnswerInput(TestAttemptRevision):
+    answer: (
+        Annotated[str, Field(max_length=DESCRIPTION_MAX_LENGTH)]
+        | Annotated[tuple[StrictInt, ...], Field(max_length=MAX_OPTIONS)]
+        | None
+    )
+
+
+class TestAttemptView(BaseModel):
+    revision: int
+    question_order: tuple[UUID, ...]
+    answers: dict[UUID, TestAnswer]
+    expires_at: datetime | None
+    submitted_at: datetime | None
+    observed_at: datetime
+
+    @classmethod
+    def from_progress(cls, progress: AttemptProgress) -> Self:
+        attempt = progress.item.attempt
+
+        assert attempt is not None
+
+        return cls(
+            revision=attempt.revision,
+            question_order=attempt.question_order,
+            answers=attempt.answers,
+            expires_at=attempt.expires_at,
+            submitted_at=progress.effective_submission,
+            observed_at=progress.observed_at,
+        )
+
+
+class TestSubmission(BaseModel):
+    submitted_at: datetime
+    answers: dict[UUID, TestAnswer]
+    automatic_points: dict[UUID, int]
+
+    @classmethod
+    def from_item(cls, item: WorkItem, detail: WorkDetail) -> Self | None:
+        attempt = item.attempt
+        test = item.snapshot
+
+        if attempt is None or not isinstance(test, InteractiveTest):
+            return None
+
+        submitted_at = attempt.submission_time(detail.observed_at, detail.work.cancelled_at)
+
+        if submitted_at is None:
+            return None
+
+        points: dict[UUID, int] = {}
+
+        for question in test.items:
+            answer = attempt.answers.get(question.id)
+            score = question.spec.automatic_points(answer if isinstance(answer, tuple) else ())
+
+            if score is not None:
+                points[question.id] = score
+
+        return cls(submitted_at=submitted_at, answers=attempt.answers, automatic_points=points)
+
+
 class TeacherItemView(BaseModel):
     id: UUID
     started_at: datetime | None
     material: MaterialView | None = None
     test: TestView | None = None
+    submission: TestSubmission | None = None
 
     @classmethod
-    def from_item(cls, item: WorkItem) -> Self:
+    def from_item(cls, item: WorkItem, detail: WorkDetail) -> Self:
         if isinstance(item.snapshot, InteractiveTest):
             return cls(
-                id=item.id, started_at=item.started_at, test=TestView.from_test(item.snapshot)
+                id=item.id,
+                started_at=item.started_at,
+                test=TestView.from_test(item.snapshot),
+                submission=TestSubmission.from_item(item, detail),
             )
 
         return cls(
@@ -180,12 +253,35 @@ class StudentItemView(BaseModel):
     started_at: datetime | None
     material: MaterialView | None = None
     test: TestPreview | None = None
+    attempt: TestAttemptView | None = None
+    attempt_available: bool = True
 
     @classmethod
-    def from_item(cls, item: WorkItem) -> Self:
+    def from_item(cls, item: WorkItem, detail: WorkDetail) -> Self:
         if isinstance(item.snapshot, InteractiveTest):
+            current = (
+                item.attempt
+                if item.attempt and item.attempt.student_id == detail.student_id
+                else None
+            )
+            attempt = (
+                TestAttemptView.from_progress(
+                    AttemptProgress(
+                        item,
+                        current.submission_time(detail.observed_at, detail.work.cancelled_at),
+                        detail.observed_at,
+                    )
+                )
+                if current is not None
+                else None
+            )
+
             return cls(
-                id=item.id, started_at=item.started_at, test=TestPreview.from_test(item.snapshot)
+                id=item.id,
+                started_at=item.started_at if current else None,
+                test=TestPreview.from_test(item.snapshot),
+                attempt=attempt,
+                attempt_available=item.attempt is None or current is not None,
             )
 
         return cls(
@@ -239,7 +335,7 @@ class TeacherWorkDetail(TeacherWorkSummary):
         return cls(
             **TeacherWorkSummary.from_work(detail.work).model_dump(),
             archived=detail.archived,
-            items=tuple(TeacherItemView.from_item(item) for item in detail.work.items),
+            items=tuple(TeacherItemView.from_item(item, detail) for item in detail.work.items),
             files=tuple(FileView.from_file(file) for file in detail.files),
         )
 
@@ -265,7 +361,7 @@ class StudentWorkDetail(StudentWorkSummary):
     def from_detail(cls, detail: WorkDetail) -> Self:
         return cls(
             **StudentWorkSummary.from_detail(detail).model_dump(),
-            items=tuple(StudentItemView.from_item(item) for item in detail.work.items)
+            items=tuple(StudentItemView.from_item(item, detail) for item in detail.work.items)
             if detail.content_visible
             else None,
             files=tuple(FileView.from_file(file) for file in detail.files),

@@ -21,6 +21,9 @@ from tutorflow.modules.assignments.presentation.http.work_schemas import (
     Targets,
     TeacherWorkDetail,
     TeacherWorkSummary,
+    TestAnswerInput,
+    TestAttemptRevision,
+    TestAttemptView,
     WorkBatchView,
     WorkCancelView,
     WorkChangeView,
@@ -185,6 +188,58 @@ def work_router(
         service: Annotated[WorkService, Depends(get_service)],
     ) -> StudentWorkDetail:
         return StudentWorkDetail.from_detail(await service.student_detail(actor, card_id, work_id))
+
+
+    @router.post("/me/teachers/{card_id}/works/{work_id}/items/{item_id}/test-attempt")
+    async def start_test(
+        card_id: UUID,
+        work_id: UUID,
+        item_id: UUID,
+        actor: Annotated[Actor, Depends(student.write)],
+        service: Annotated[WorkService, Depends(get_service)],
+    ) -> TestAttemptView:
+        return TestAttemptView.from_progress(
+            await service.start_test(actor, card_id, work_id, item_id)
+        )
+
+
+    @router.put(
+        "/me/teachers/{card_id}/works/{work_id}/items/{item_id}/test-attempt/answers/{question_id}"
+    )
+    async def save_answer(
+        card_id: UUID,
+        work_id: UUID,
+        item_id: UUID,
+        question_id: UUID,
+        command: TestAnswerInput,
+        request: Request,
+        actor: Annotated[Actor, Depends(student.write)],
+        service: Annotated[WorkService, Depends(get_service)],
+    ) -> TestAttemptView:
+        require_json(request)
+
+        return TestAttemptView.from_progress(
+            await service.save_test_answer(
+                actor, card_id, work_id, item_id, question_id, command.answer, command.revision
+            )
+        )
+
+
+    @router.post("/me/teachers/{card_id}/works/{work_id}/items/{item_id}/test-attempt/submit")
+    async def submit_test(
+        card_id: UUID,
+        work_id: UUID,
+        item_id: UUID,
+        command: TestAttemptRevision,
+        request: Request,
+        actor: Annotated[Actor, Depends(student.write)],
+        service: Annotated[WorkService, Depends(get_service)],
+    ) -> TestAttemptView:
+        require_json(request)
+
+        return TestAttemptView.from_progress(
+            await service.submit_test(actor, card_id, work_id, item_id, command.revision)
+        )
 
 
     @router.get(

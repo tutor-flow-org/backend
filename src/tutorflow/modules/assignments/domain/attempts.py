@@ -1,0 +1,70 @@
+"""Попытка выполнения одного выданного теста."""
+
+from dataclasses import dataclass, replace
+from datetime import datetime
+from uuid import UUID
+
+from .exceptions import AssignmentError
+from .tests import AnswerType, TestItem
+from .values import DESCRIPTION_MAX_LENGTH, clean_text
+
+
+type TestAnswer = str | tuple[int, ...]
+
+
+@dataclass(frozen=True)
+class TestAttempt:
+    student_id: UUID
+    question_order: tuple[UUID, ...]
+    expires_at: datetime | None
+    answers: dict[UUID, TestAnswer]
+    revision: int = 1
+    submitted_at: datetime | None = None
+
+    def submission_time(self, now: datetime, cancelled_at: datetime | None) -> datetime | None:
+        if self.submitted_at is not None:
+            return self.submitted_at
+
+        if (
+            self.expires_at is not None
+            and self.expires_at <= now
+            and (cancelled_at is None or self.expires_at <= cancelled_at)
+        ):
+            return self.expires_at
+
+        return None
+
+    def answer(self, question: TestItem, value: TestAnswer | None, revision: int) -> TestAttempt:
+        if self.revision != revision:
+            raise AssignmentError("work_conflict")
+
+        answers = dict(self.answers)
+
+        if question.spec.answer_type in (AnswerType.SINGLE, AnswerType.MULTIPLE):
+            if value is not None and not isinstance(value, tuple):
+                raise AssignmentError("invalid_assignment")
+
+            if value:
+                question.spec.automatic_points(value)
+        else:
+            if value is not None and not isinstance(value, str):
+                raise AssignmentError("invalid_assignment")
+
+            if value:
+                value = clean_text(value, DESCRIPTION_MAX_LENGTH)
+
+        if value:
+            answers[question.id] = value
+        else:
+            answers.pop(question.id, None)
+
+        if answers == self.answers:
+            return self
+
+        return replace(self, answers=answers, revision=self.revision + 1)
+
+    def submit(self, now: datetime, revision: int) -> TestAttempt:
+        if self.revision != revision:
+            raise AssignmentError("work_conflict")
+
+        return replace(self, submitted_at=now, revision=self.revision + 1)

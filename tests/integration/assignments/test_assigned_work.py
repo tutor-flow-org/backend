@@ -710,3 +710,91 @@ async def test_work_migration_schema(cluster, inbox):
             await migrate(engine, "0020", downgrade=True)
 
             assert (await client.get(f"{BASE}/assignment-tests/{test['id']}")).status_code == 200
+
+
+@pytest.mark.parametrize("auto", [False, True])
+async def test_test_attempt_keeps_snapshot_partial_answers_and_expected_receipt(
+    client, services, inbox, monkeypatch, auto
+):
+    now = datetime.now(UTC)
+
+    monkeypatch.setattr(services.works, "clock", lambda: now)
+
+    headers = await teacher(client, inbox, "attempt-teacher@example.com")
+    recipient = await card(client, headers)
+    token = await invitation(client, headers, recipient["id"])
+    test = await create_test(
+        client,
+        headers,
+        time_limit_seconds=120,
+        shuffle=True,
+        items=[
+            {
+                "question": {
+                    "text": "Выберите",
+                    "answer_type": "single",
+                    "options": ["Да", "Нет"],
+                    "correct_indices": [0],
+                }
+            },
+            {"question": {"text": "Поясните"}},
+        ],
+    )
+    batch = await assign(
+        client, headers, card_ids=[recipient["id"]], items=[{"test_id": test["id"]}]
+    )
+    work_id = batch["works"][0]["id"]
+    work_path = f"{BASE}/me/teachers/{recipient['id']}/works/{work_id}"
+    attempt_path = f"{work_path}/items/{batch['item_ids'][0]}/test-attempt"
+
+    async with client_for(services) as student:
+        student_headers = await signup(student, inbox, token, "attempt-student@example.com")
+        visible = (await student.get(work_path)).json()["items"][0]
+
+        assert visible["attempt"] is None
+        assert "correct_indices" not in visible["test"]["items"][0]
+
+        question_id = visible["test"]["items"][0]["id"]
+        started = await student.post(attempt_path, headers=student_headers)
+
+        assert started.status_code == 200, started.text
+
+        attempt = started.json()
+
+        assert set(attempt["question_order"]) == {item["id"] for item in visible["test"]["items"]}
+
+        response = await student.put(
+            f"{attempt_path}/answers/{question_id}",
+            json={"revision": attempt["revision"], "answer": [0]},
+            headers=student_headers,
+        )
+
+        assert response.status_code == 200, response.text
+        assert response.json()["answers"] == {question_id: [0]}
+        assert (await detail(client, work_id))["items"][0]["submission"] is None
+
+        if auto:
+            now += timedelta(minutes=3)
+            attempted_late = await student.put(
+                f"{attempt_path}/answers/{question_id}",
+                json={"revision": response.json()["revision"], "answer": [1]},
+                headers=student_headers,
+            )
+
+            assert attempted_late.json()["submitted_at"] == attempt["expires_at"]
+
+        submit = await student.post(
+            f"{attempt_path}/submit",
+            json={"revision": response.json()["revision"]},
+            headers=student_headers,
+        )
+
+        assert submit.status_code == 200, submit.text
+        assert submit.json()["answers"] == {question_id: [0]}
+        assert submit.json()["question_order"] == attempt["question_order"]
+        assert submit.json()["submitted_at"] is not None
+
+    received = (await detail(client, work_id))["items"][0]["submission"]
+
+    assert received["answers"] == {question_id: [0]}
+    assert received["automatic_points"] == {question_id: 1}

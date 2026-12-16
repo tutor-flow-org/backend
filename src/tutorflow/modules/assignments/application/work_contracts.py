@@ -69,7 +69,16 @@ class WorkDetail:
     work: Work
     archived: bool
     content_visible: bool
+    observed_at: datetime
+    student_id: UUID | None = None
     files: tuple[MaterialFile, ...] = ()
+
+
+@dataclass(frozen=True)
+class AttemptProgress:
+    item: WorkItem
+    effective_submission: datetime | None
+    observed_at: datetime
 
 
 @dataclass(frozen=True)
@@ -121,6 +130,8 @@ class WorkRepository(TestsRepository, Protocol):
     async def save_work_deadline(self, work: Work) -> None: ...
 
     async def save_work_item(self, work: Work, item: WorkItem) -> None: ...
+
+    async def save_test_attempt(self, work: Work, item: WorkItem) -> None: ...
 
     async def cancel_work(self, work: Work) -> None: ...
 

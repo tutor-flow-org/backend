@@ -2,13 +2,15 @@
 
 from collections.abc import Callable
 from dataclasses import replace
-from datetime import datetime
+from datetime import datetime, timedelta
+from random import shuffle
 from uuid import UUID, uuid4
 
 from tutorflow.modules.assignments.application.bank import require_page_size, require_teacher
 from tutorflow.modules.assignments.application.contracts import Download
 from tutorflow.modules.assignments.application.work_contracts import (
     AssignmentSource,
+    AttemptProgress,
     InlineMaterialSource,
     LessonRecipient,
     SavedMaterial,
@@ -22,6 +24,7 @@ from tutorflow.modules.assignments.application.work_contracts import (
     WorkTransaction,
     WorkUnitOfWork,
 )
+from tutorflow.modules.assignments.domain.attempts import TestAnswer, TestAttempt
 from tutorflow.modules.assignments.domain.entities import Assignment, MaterialFile
 from tutorflow.modules.assignments.domain.exceptions import AssignmentError
 from tutorflow.modules.assignments.domain.tests import InteractiveTest
@@ -409,7 +412,7 @@ class WorkService:
             )
             now = self.clock()
 
-            return [WorkDetail(work, card.archived, work.is_open(now)) for work in rows]
+            return [WorkDetail(work, card.archived, work.is_open(now), now) for work in rows]
 
     async def teacher_detail(self, actor: Actor, work_id: UUID) -> WorkDetail:
         require_teacher(actor)
@@ -425,10 +428,17 @@ class WorkService:
             card = await student_card(unit, actor, card_id)
             work = await get_work(unit, card.teacher_id, work_id, card_id)
 
-            return await self._detail(unit, work, card.archived, work.is_open(self.clock()))
+            return await self._detail(
+                unit, work, card.archived, work.is_open(self.clock()), actor.account_id
+            )
 
     async def _detail(
-        self, unit: WorkTransaction, work: Work, archived: bool, visible: bool
+        self,
+        unit: WorkTransaction,
+        work: Work,
+        archived: bool,
+        visible: bool,
+        student_id: UUID | None = None,
     ) -> WorkDetail:
         file_ids = (
             tuple(dict.fromkeys(file_id for item in work.items for file_id in item.file_ids))
@@ -437,7 +447,147 @@ class WorkService:
         )
         files = await unit.works.list_files(work.teacher_id, file_ids)
 
-        return WorkDetail(work, archived, visible, files)
+        return WorkDetail(work, archived, visible, self.clock(), student_id, files)
+
+    async def _lock_student_test(
+        self, unit: WorkTransaction, actor: Actor, card_id: UUID, work_id: UUID, item_id: UUID
+    ) -> tuple[Work, WorkItem, InteractiveTest, bool]:
+        card = await student_card(unit, actor, card_id)
+
+        await unit.cards.find_owned(card_id, card.teacher_id, lock=True)
+
+        card = await student_card(unit, actor, card_id)
+        work = await unit.works.find_work(card.teacher_id, work_id, lock=True)
+
+        if work is None or work.card_id != card_id:
+            raise AssignmentError("work_not_found")
+
+        item = work.get_item(item_id)
+
+        if not isinstance(item.snapshot, InteractiveTest):
+            raise AssignmentError("work_item_not_found")
+
+        if item.attempt is not None and item.attempt.student_id != actor.account_id:
+            raise AssignmentError("work_conflict")
+
+        return work, item, item.snapshot, card.archived
+
+    @staticmethod
+    def _require_attempt_open(work: Work, archived: bool, now: datetime) -> None:
+        work.require_editable()
+
+        if archived:
+            raise AssignmentError("student_card_archived")
+
+        if not work.is_open(now) or (
+            not work.allow_late and work.due_at is not None and now >= work.due_at
+        ):
+            raise AssignmentError("work_not_open")
+
+    async def start_test(
+        self, actor: Actor, card_id: UUID, work_id: UUID, item_id: UUID
+    ) -> AttemptProgress:
+        async with self.persistence.transaction() as unit:
+            work, item, test, archived = await self._lock_student_test(
+                unit, actor, card_id, work_id, item_id
+            )
+            now = self.clock()
+            attempt = item.attempt
+
+            if attempt is not None:
+                return AttemptProgress(item, attempt.submission_time(now, work.cancelled_at), now)
+
+            self._require_attempt_open(work, archived, now)
+
+            order = [question.id for question in test.items]
+
+            if test.shuffle:
+                shuffle(order)
+
+            started_at = item.started_at or now
+            expiry = (
+                started_at + timedelta(seconds=test.time_limit_seconds)
+                if test.time_limit_seconds is not None
+                else None
+            )
+
+            if expiry is not None and not work.allow_late and work.due_at is not None:
+                expiry = min(expiry, work.due_at)
+
+            attempt = TestAttempt(actor.account_id, tuple(order), expiry, {})
+            updated = replace(item, started_at=started_at, attempt=attempt)
+
+            await unit.works.save_test_attempt(work, updated)
+
+            return AttemptProgress(updated, attempt.submission_time(now, work.cancelled_at), now)
+
+    async def save_test_answer(
+        self,
+        actor: Actor,
+        card_id: UUID,
+        work_id: UUID,
+        item_id: UUID,
+        question_id: UUID,
+        value: TestAnswer | None,
+        revision: int,
+    ) -> AttemptProgress:
+        async with self.persistence.transaction() as unit:
+            work, item, test, archived = await self._lock_student_test(
+                unit, actor, card_id, work_id, item_id
+            )
+            now = self.clock()
+            attempt = item.attempt
+
+            if attempt is None:
+                raise AssignmentError("work_conflict")
+
+            submitted_at = attempt.submission_time(now, work.cancelled_at)
+
+            if submitted_at is not None:
+                return AttemptProgress(item, submitted_at, now)
+
+            self._require_attempt_open(work, archived, now)
+
+            question = next(
+                (question for question in test.items if question.id == question_id), None
+            )
+
+            if question is None:
+                raise AssignmentError("work_item_not_found")
+
+            updated_attempt = attempt.answer(question, value, revision)
+            updated = replace(item, attempt=updated_attempt)
+
+            if updated_attempt != attempt:
+                await unit.works.save_test_attempt(work, updated)
+
+            return AttemptProgress(updated, None, now)
+
+    async def submit_test(
+        self, actor: Actor, card_id: UUID, work_id: UUID, item_id: UUID, revision: int
+    ) -> AttemptProgress:
+        async with self.persistence.transaction() as unit:
+            work, item, _, archived = await self._lock_student_test(
+                unit, actor, card_id, work_id, item_id
+            )
+            now = self.clock()
+            attempt = item.attempt
+
+            if attempt is None:
+                raise AssignmentError("work_conflict")
+
+            submitted_at = attempt.submission_time(now, work.cancelled_at)
+
+            if submitted_at is not None:
+                return AttemptProgress(item, submitted_at, now)
+
+            self._require_attempt_open(work, archived, now)
+
+            updated = replace(item, attempt=attempt.submit(now, revision))
+
+            await unit.works.save_test_attempt(work, updated)
+
+            return AttemptProgress(updated, now, now)
 
     async def update_deadline(
         self,
