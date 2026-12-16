@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from decimal import Decimal
 from enum import StrEnum
+from uuid import UUID
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from tutorflow.modules.scheduling.domain.exceptions import LessonError
@@ -54,6 +55,20 @@ class LessonPrice:
             raise LessonError("invalid_lesson_price")
 
         object.__setattr__(self, "amount", normalized)
+
+
+@dataclass(frozen=True)
+class LessonPayment:
+    id: UUID
+    lesson_id: UUID
+    card_id: UUID
+    participant_name: str
+    starts_at: datetime
+    received: LessonPrice
+
+    def __post_init__(self) -> None:
+        if self.received.amount <= 0:
+            raise LessonError("invalid_lesson_price")
 
 
 class RevisionKind(StrEnum):

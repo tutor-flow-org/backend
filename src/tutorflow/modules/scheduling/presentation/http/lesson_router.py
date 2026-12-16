@@ -18,6 +18,7 @@ from tutorflow.modules.scheduling.presentation.http.lesson_participation_router 
     lesson_cursor,
     lesson_participation_router,
 )
+from tutorflow.modules.scheduling.presentation.http.lesson_payments import payments_router
 from tutorflow.modules.scheduling.presentation.http.lesson_schemas import (
     CursorView,
     HistoryPage,
@@ -41,6 +42,7 @@ def lessons_router(
     router = APIRouter(tags=["Занятия"])
 
     router.include_router(completion_router(get_services, teacher))
+    router.include_router(payments_router(get_services, teacher))
 
 
     @router.post("/lessons", status_code=201)

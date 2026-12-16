@@ -111,6 +111,21 @@ class LessonParticipantRow(Base):
     attendance: Mapped[str] = mapped_column(String(16), server_default="unmarked")
 
 
+class LessonPaymentRow(Base):
+    __tablename__ = "scheduling_lesson_payments"
+    __table_args__ = (
+        UniqueConstraint("lesson_id", "card_id", name="uq_lesson_payment_participant"),
+        CheckConstraint(
+            "received > 0 AND received <> 'NaN'::numeric", name="ck_lesson_payment_amount"
+        ),
+    )
+    id: Mapped[UUID] = mapped_column(primary_key=True)
+    lesson_id: Mapped[UUID] = mapped_column(ForeignKey("scheduling_lessons.id", ondelete="CASCADE"))
+    card_id: Mapped[UUID] = mapped_column()
+    participant_name: Mapped[str] = mapped_column(String(120))
+    received: Mapped[Decimal] = mapped_column(Numeric(12, 2))
+
+
 class LessonRevisionRow(Base):
     __tablename__ = "scheduling_lesson_revisions"
     __table_args__ = (

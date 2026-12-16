@@ -11,7 +11,7 @@ from tutorflow.modules.groups import LessonGroup, LessonGroups
 from tutorflow.modules.identity import Actor
 from tutorflow.modules.scheduling.domain.change_requests import LessonChangeRequest
 from tutorflow.modules.scheduling.domain.lessons import Lesson
-from tutorflow.modules.scheduling.domain.values import LessonPrice, RevisionKind
+from tutorflow.modules.scheduling.domain.values import LessonPayment, LessonPrice, RevisionKind
 from tutorflow.modules.students import CardReference, LessonCards
 
 
@@ -125,6 +125,22 @@ class LessonsRepository(Protocol):
         lock: bool = False,
         include_deleted: bool = False,
     ) -> Lesson | None: ...
+
+    async def list_payments(
+        self,
+        teacher_id: UUID,
+        start: datetime | None,
+        end: datetime | None,
+        after_id: UUID | None,
+        limit: int,
+        lesson_id: UUID | None = None,
+    ) -> list[LessonPayment]: ...
+
+    async def find_payment(self, lesson_id: UUID, card_id: UUID) -> LessonPayment | None: ...
+
+    async def save_payment(self, payment: LessonPayment) -> None: ...
+
+    async def remove_payment(self, lesson_id: UUID, card_id: UUID) -> None: ...
 
     async def find_request(
         self, teacher_id: UUID, request_id: UUID

@@ -23,7 +23,7 @@ from tutorflow.modules.scheduling.domain.lessons import (
     LessonParticipant,
     ReplyState,
 )
-from tutorflow.modules.scheduling.domain.values import LessonPrice, RevisionKind
+from tutorflow.modules.scheduling.domain.values import LessonPayment, LessonPrice, RevisionKind
 from tutorflow.modules.scheduling.infrastructure.calendar_lock import lock_calendar
 from tutorflow.modules.scheduling.infrastructure.models import CalendarBlock
 from tutorflow.modules.scheduling.infrastructure.persistence.change_requests import (
@@ -31,6 +31,7 @@ from tutorflow.modules.scheduling.infrastructure.persistence.change_requests imp
 )
 from tutorflow.modules.scheduling.infrastructure.persistence.lesson_models import (
     LessonParticipantRow,
+    LessonPaymentRow,
     LessonRevisionRow,
     LessonRow,
     TeachingPreferencesRow,
@@ -194,6 +195,90 @@ class PostgresLessonsRepository:
         row = await self.db.scalar(query)
 
         return (await self.hydrate([row]))[0] if row is not None else None
+
+    async def list_payments(
+        self,
+        teacher_id: UUID,
+        start: datetime | None,
+        end: datetime | None,
+        after_id: UUID | None,
+        limit: int,
+        lesson_id: UUID | None = None,
+    ) -> list[LessonPayment]:
+        query = (
+            select(LessonPaymentRow, LessonRow.starts_at)
+            .join(LessonRow, LessonPaymentRow.lesson_id == LessonRow.id)
+            .where(LessonRow.teacher_id == teacher_id)
+        )
+
+        if start is not None and end is not None:
+            query = query.where(LessonRow.starts_at >= start, LessonRow.starts_at < end)
+
+        if after_id is not None:
+            query = query.where(LessonPaymentRow.id > after_id)
+
+        if lesson_id is not None:
+            query = query.where(LessonPaymentRow.lesson_id == lesson_id)
+
+        rows = await self.db.execute(query.order_by(LessonPaymentRow.id).limit(limit))
+
+        return [
+            LessonPayment(
+                row.id,
+                row.lesson_id,
+                row.card_id,
+                row.participant_name,
+                starts_at,
+                LessonPrice(row.received),
+            )
+            for row, starts_at in rows
+        ]
+
+    async def find_payment(self, lesson_id: UUID, card_id: UUID) -> LessonPayment | None:
+        result = (
+            await self.db.execute(
+                select(LessonPaymentRow, LessonRow.starts_at)
+                .join(LessonRow, LessonPaymentRow.lesson_id == LessonRow.id)
+                .where(LessonPaymentRow.lesson_id == lesson_id, LessonPaymentRow.card_id == card_id)
+            )
+        ).one_or_none()
+
+        if result is None:
+            return None
+
+        row, starts_at = result
+
+        return LessonPayment(
+            row.id,
+            row.lesson_id,
+            row.card_id,
+            row.participant_name,
+            starts_at,
+            LessonPrice(row.received),
+        )
+
+    async def save_payment(self, payment: LessonPayment) -> None:
+        statement = insert(LessonPaymentRow).values(
+            id=payment.id,
+            lesson_id=payment.lesson_id,
+            card_id=payment.card_id,
+            participant_name=payment.participant_name,
+            received=payment.received.amount,
+        )
+
+        await self.db.execute(
+            statement.on_conflict_do_update(
+                constraint="uq_lesson_payment_participant",
+                set_={"received": payment.received.amount},
+            )
+        )
+
+    async def remove_payment(self, lesson_id: UUID, card_id: UUID) -> None:
+        await self.db.execute(
+            delete(LessonPaymentRow).where(
+                LessonPaymentRow.lesson_id == lesson_id, LessonPaymentRow.card_id == card_id
+            )
+        )
 
     async def find_request(self, teacher_id: UUID, request_id: UUID) -> SavedLessonRequest | None:
         row = await self.db.scalar(

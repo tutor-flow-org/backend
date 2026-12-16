@@ -855,3 +855,41 @@ async def test_every_lesson_operation_checks_owner_role_and_csrf(client, inbox, 
 
     assert (await client.get(path)).json()["version"] == 1
     assert len((await client.get(f"{path}/history")).json()["items"]) == 1
+
+
+async def test_manual_payments_are_per_participant_owned_and_correctable(client, services, inbox):
+    headers = await teacher(client, inbox, "payments-owner@example.com")
+    first = await card(client, headers, "Первый")
+    second = await card(client, headers, "Второй")
+    lesson = await create_lesson(client, headers, lesson_body([first["id"], second["id"]]))
+    path = f"{BASE}/lessons/{lesson['id']}/payments"
+
+    async with client_for(services) as other:
+        other_headers = await teacher(other, inbox, "payments-other@example.com")
+
+        assert (await other.get(path)).status_code == 404
+        assert (
+            await other.put(f"{path}/{first['id']}", json={"amount": "80"}, headers=other_headers)
+        ).status_code == 404
+
+    for recipient, amount in [(first, "80.00"), (second, "120.00"), (first, "81.25")]:
+        written = await client.put(
+            f"{path}/{recipient['id']}", json={"amount": amount}, headers=headers
+        )
+
+        assert written.status_code == 200, written.text
+        assert written.json()["received"] == {"amount": amount, "currency": "RUB"}
+
+    result = (await client.get(path)).json()
+
+    assert {row["card_id"]: row["received"]["amount"] for row in result["items"]} == {
+        first["id"]: "81.25",
+        second["id"]: "120.00",
+    }
+
+    assert (await client.delete(f"{path}/{first['id']}", headers=headers)).status_code == 204
+    assert [row["card_id"] for row in (await client.get(path)).json()["items"]] == [second["id"]]
+
+    scheduled = (await client.get(f"{BASE}/lessons/{lesson['id']}")).json()
+
+    assert [part["price"]["amount"] for part in scheduled["participants"]] == ["100.00", "100.00"]
