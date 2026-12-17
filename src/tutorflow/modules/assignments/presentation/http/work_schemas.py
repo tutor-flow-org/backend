@@ -491,12 +491,19 @@ class TestProgress(BaseModel):
     questions: list[QuestionProgress]
 
     @classmethod
-    def from_item(cls, item: WorkItem, work: Work, now: datetime) -> Self:
+    def from_item(
+        cls, item: WorkItem, work: Work, now: datetime, *, include_questions: bool
+    ) -> Self:
         test = item.snapshot
 
         assert isinstance(test, InteractiveTest)
 
         published = item.review.published if item.review else None
+        ordered = test.items
+
+        if include_questions and published and item.attempt:
+            by_id = {q.id: q for q in test.items}
+            ordered = tuple(by_id[key] for key in item.attempt.question_order)
 
         return cls(
             item_id=item.id,
@@ -513,9 +520,9 @@ class TestProgress(BaseModel):
                     points=published.points[q.id],
                     maximum=q.spec.points,
                 )
-                for i, q in enumerate(test.items, 1)
+                for i, q in enumerate(ordered, 1)
             ]
-            if published
+            if published and include_questions
             else [],
         )
 
@@ -524,12 +531,12 @@ class TeacherWorkSummary(WorkSummary):
     progress: tuple[TestProgress, ...] = ()
 
     @classmethod
-    def with_progress(cls, work: Work, now: datetime) -> Self:
+    def with_progress(cls, work: Work, now: datetime, *, include_questions: bool = True) -> Self:
         return cls(
             **WorkSummary.from_work(work).model_dump(),
             batch_id=work.batch_id,
             progress=tuple(
-                TestProgress.from_item(item, work, now)
+                TestProgress.from_item(item, work, now, include_questions=include_questions)
                 for item in work.items
                 if isinstance(item.snapshot, InteractiveTest)
             ),

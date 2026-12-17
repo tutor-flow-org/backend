@@ -75,6 +75,28 @@ def test_paper_snapshot_and_publication():
 
     assert progress.questions[0].topic == "Алгебра"
 
+    row = TeacherWorkSummary.with_progress(
+        replace(work, items=(item,)), now, include_questions=False
+    ).progress[0]
+
+    assert row.submitted_at == row.published_at == now
+    assert row.questions == []
+
+
+def test_progress_follows_attempt_order():
+    now = datetime.now(UTC)
+    first, second = (Item(uuid4(), QuestionSpec(MaterialContent(text))) for text in ("Один", "Два"))
+    test = InteractiveTest(uuid4(), uuid4(), "Тест", (first, second), shuffle=True)
+    attempt = Attempt(uuid4(), (second.id, first.id), None, {}, submitted_at=now)
+    review = review_test(test, attempt, None, 0, {first.id: 1, second.id: 0}, None, now)
+    item = WorkItem(uuid4(), test, attempt=attempt, review=review, started_at=now)
+    work = Work(
+        uuid4(), uuid4(), test.teacher_id, uuid4(), None, "Работа", now, now, None, True, (item,)
+    )
+    questions = TeacherWorkSummary.with_progress(work, now).progress[0].questions
+
+    assert [(q.number, q.id, q.points) for q in questions] == [(1, second.id, 0), (2, first.id, 1)]
+
 
 def test_page_count_signature_and_size():
     async def check():

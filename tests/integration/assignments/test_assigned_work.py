@@ -920,6 +920,12 @@ async def test_review_publication_restricts_results_and_preserves_snapshot(clien
 
         assert published.status_code == 200, published.text
         assert published.json()["published"]["points"] == 3
+
+        rows = (await client.get(f"{BASE}/works")).json()["items"]
+        progress = next(row for row in rows if row["id"] == work_id)["progress"][0]
+
+        assert progress["submitted_at"] and progress["published_at"]
+        assert progress["questions"] == []
         assert (await client.put(review_path, json=command, headers=headers)).status_code == 409
 
         for account, role in ((pupil, "student"), (adult, "adult")):

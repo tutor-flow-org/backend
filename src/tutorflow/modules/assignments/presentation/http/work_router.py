@@ -147,9 +147,7 @@ def work_router(
 
         return Page(
             items=[
-                TeacherWorkSummary.with_progress(row, now)
-                if card_id
-                else TeacherWorkSummary.from_work(row)
+                TeacherWorkSummary.with_progress(row, now, include_questions=card_id is not None)
                 for row in rows[:limit]
             ],
             next_after=rows[limit - 1].id if len(rows) > limit else None,
