@@ -1,6 +1,6 @@
 """Таблицы банка вопросов, снимков тестов и ссылок на общие файлы."""
 
-from typing import TypedDict
+from typing import NotRequired, TypedDict
 from uuid import UUID
 
 from sqlalchemy import (
@@ -33,6 +33,10 @@ class QuestionData(TypedDict):
     points: int
     private_note: str | None
     explanation: str | None
+    source: NotRequired[str | None]
+    topic: NotRequired[str | None]
+    criteria: NotRequired[str | None]
+    answer_key: NotRequired[str | None]
 
 
 class TestItemData(TypedDict):
@@ -47,6 +51,7 @@ class TestData(TypedDict):
     items: list[TestItemData]
     time_limit_seconds: int | None
     shuffle: bool
+    paper: NotRequired[bool]
 
 
 class QuestionRow(Base):

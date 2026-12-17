@@ -7,6 +7,7 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field, StrictInt
 
 from tutorflow.modules.assignments.application.contracts import AssignmentDraft
+from tutorflow.modules.assignments.application.study import MAX_PAGES, PreparationMode
 from tutorflow.modules.assignments.application.work_contracts import (
     AssignmentSource,
     AttemptProgress,
@@ -42,7 +43,11 @@ from tutorflow.modules.assignments.presentation.http.schemas import (
     Text,
     Title,
 )
-from tutorflow.modules.assignments.presentation.http.test_schemas import TestPreview, TestView
+from tutorflow.modules.assignments.presentation.http.test_schemas import (
+    QuestionSpecInput,
+    TestPreview,
+    TestView,
+)
 
 
 CardIds = Annotated[tuple[UUID, ...], Field(max_length=MAX_WORK_RECIPIENTS)]
@@ -64,6 +69,7 @@ class InlineMaterial(Input):
 
 
 class SourceInput(Input):
+    paper: bool = False
     assignment_id: UUID | None = None
     test_id: UUID | None = None
     test_version: Annotated[str | None, Field(pattern="^[a-f0-9]{64}$")] = None
@@ -89,7 +95,7 @@ class SourceInput(Input):
             or self.save_to_bank
             and self.material is None
             and not history
-            or self.test_version is not None
+            or (self.test_version is not None or self.paper)
             and self.test_id is None
         ):
             raise AssignmentError("invalid_work")
@@ -98,7 +104,7 @@ class SourceInput(Input):
             return AssignmentSource(self.assignment_id)
 
         if self.test_id is not None:
-            return TestSource(self.test_id, self.test_version)
+            return TestSource(self.test_id, self.test_version, self.paper)
 
         if self.material is not None:
             return InlineMaterialSource(self.material.to_draft(), self.save_to_bank)
@@ -226,11 +232,31 @@ class TestSubmission(BaseModel):
             submitted_at=submitted_at,
             question_order=attempt.question_order,
             answers=attempt.answers,
-            automatic_points=attempt.automatic_points(test),
+            automatic_points={} if item.paper else attempt.automatic_points(test),
         )
 
 
+class PreparationInput(Input):
+    mode: PreparationMode
+    assignment_ids: Annotated[list[UUID], Field(max_length=8)]
+    original: QuestionSpecInput | None = None
+
+
+class PaperInput(Input):
+    paper_version: Annotated[str, Field(pattern="^[a-f0-9]{64}$")]
+    card_id: UUID
+    work_id: UUID
+    item_id: UUID
+    pages: Annotated[tuple[str, ...], Field(min_length=1, max_length=MAX_PAGES)]
+
+
 class TestReviewInput(Input):
+    comments: dict[UUID, Description] = Field(
+        default_factory=dict[UUID, str], max_length=MAX_QUESTIONS
+    )
+    topics: dict[UUID, Description] = Field(
+        default_factory=dict[UUID, str], max_length=MAX_QUESTIONS
+    )
     revision: Annotated[int, Field(ge=0)]
     manual_points: Annotated[
         dict[UUID, Annotated[StrictInt, Field(ge=0, le=MAX_POINTS)]],
@@ -240,7 +266,14 @@ class TestReviewInput(Input):
     publish: bool = False
 
     def to_draft(self) -> ReviewDraft:
-        return ReviewDraft(self.revision, self.manual_points, self.comment, self.publish)
+        return ReviewDraft(
+            self.revision,
+            self.manual_points,
+            self.comment,
+            self.publish,
+            self.comments,
+            self.topics,
+        )
 
 
 class PublishedScore(BaseModel):
@@ -268,6 +301,8 @@ class PublishedScore(BaseModel):
 
 
 class PublishedAnswerKey(BaseModel):
+    answer_key: str | None
+    comment: str | None
     correct_indices: tuple[int, ...]
     explanation: str | None
 
@@ -295,6 +330,8 @@ class PublishedTestResult(PublishedScore):
             question_points=review.published.points,
             keys={
                 question.id: PublishedAnswerKey(
+                    answer_key=question.spec.answer_key,
+                    comment=review.published.comments.get(question.id),
                     correct_indices=question.spec.correct_indices,
                     explanation=question.spec.explanation,
                 )
@@ -304,6 +341,10 @@ class PublishedTestResult(PublishedScore):
 
 
 class TestReviewView(BaseModel):
+    comments: dict[UUID, str]
+    topics: dict[UUID, str]
+    published_topics: dict[UUID, str]
+    published_points: dict[UUID, int]
     revision: int
     manual_points: dict[UUID, int]
     comment: str | None
@@ -319,6 +360,10 @@ class TestReviewView(BaseModel):
 
         return cls(
             revision=review.revision,
+            comments=review.comments,
+            topics=review.topics,
+            published_topics=review.published.topics if review.published else {},
+            published_points=review.published.points if review.published else {},
             manual_points=review.manual_points,
             comment=review.comment,
             published=PublishedScore.from_item(item),
@@ -328,6 +373,7 @@ class TestReviewView(BaseModel):
 
 
 class TeacherItemView(BaseModel):
+    paper: bool = False
     id: UUID
     started_at: datetime | None
     material: MaterialView | None = None
@@ -340,6 +386,7 @@ class TeacherItemView(BaseModel):
         if isinstance(item.snapshot, InteractiveTest):
             return cls(
                 id=item.id,
+                paper=item.paper,
                 started_at=item.started_at,
                 test=TestView.from_test(item.snapshot),
                 submission=TestSubmission.from_item(item, detail),
@@ -354,6 +401,8 @@ class TeacherItemView(BaseModel):
 
 
 class StudentItemView(BaseModel):
+    paper_version: str | None = None
+    paper: bool = False
     id: UUID
     started_at: datetime | None
     material: MaterialView | None = None
@@ -384,6 +433,8 @@ class StudentItemView(BaseModel):
 
             return cls(
                 id=item.id,
+                paper=item.paper,
+                paper_version=item.snapshot.content_version if item.paper else None,
                 started_at=item.started_at if current else None,
                 test=TestPreview.from_test(item.snapshot),
                 attempt=attempt,
@@ -424,7 +475,73 @@ class WorkSummary(BaseModel):
         )
 
 
+class QuestionProgress(BaseModel):
+    id: UUID
+    number: int
+    topic: str
+    points: int
+    maximum: int
+
+
+class TestProgress(BaseModel):
+    item_id: UUID
+    title: str
+    submitted_at: datetime | None
+    published_at: datetime | None
+    questions: list[QuestionProgress]
+
+    @classmethod
+    def from_item(
+        cls, item: WorkItem, work: Work, now: datetime, *, include_questions: bool
+    ) -> Self:
+        test = item.snapshot
+
+        assert isinstance(test, InteractiveTest)
+
+        published = item.review.published if item.review else None
+        ordered = test.items
+
+        if include_questions and published and item.attempt:
+            by_id = {q.id: q for q in test.items}
+            ordered = tuple(by_id[key] for key in item.attempt.question_order)
+
+        return cls(
+            item_id=item.id,
+            title=test.title,
+            submitted_at=item.attempt.submission_time(now, work.cancelled_at)
+            if item.attempt
+            else None,
+            published_at=published.published_at if published else None,
+            questions=[
+                QuestionProgress(
+                    id=q.id,
+                    number=i,
+                    topic=published.topics.get(q.id) or q.spec.topic or "Без темы",
+                    points=published.points[q.id],
+                    maximum=q.spec.points,
+                )
+                for i, q in enumerate(ordered, 1)
+            ]
+            if published and include_questions
+            else [],
+        )
+
+
 class TeacherWorkSummary(WorkSummary):
+    progress: tuple[TestProgress, ...] = ()
+
+    @classmethod
+    def with_progress(cls, work: Work, now: datetime, *, include_questions: bool = True) -> Self:
+        return cls(
+            **WorkSummary.from_work(work).model_dump(),
+            batch_id=work.batch_id,
+            progress=tuple(
+                TestProgress.from_item(item, work, now, include_questions=include_questions)
+                for item in work.items
+                if isinstance(item.snapshot, InteractiveTest)
+            ),
+        )
+
     batch_id: UUID
 
     @classmethod

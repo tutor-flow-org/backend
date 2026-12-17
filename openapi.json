@@ -589,6 +589,17 @@
       },
       "BankQuestionView": {
         "properties": {
+          "answer_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Answer Key"
+          },
           "answer_type": {
             "$ref": "#/components/schemas/AnswerType"
           },
@@ -606,6 +617,17 @@
             },
             "title": "Correct Indices",
             "type": "array"
+          },
+          "criteria": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Criteria"
           },
           "explanation": {
             "anyOf": [
@@ -664,6 +686,17 @@
             "title": "Ready",
             "type": "boolean"
           },
+          "source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source"
+          },
           "tags": {
             "items": {
               "type": "string"
@@ -678,6 +711,17 @@
           "title": {
             "title": "Title",
             "type": "string"
+          },
+          "topic": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Topic"
           }
         },
         "required": [
@@ -691,6 +735,10 @@
           "points",
           "private_note",
           "explanation",
+          "source",
+          "topic",
+          "criteria",
+          "answer_key",
           "ready",
           "title",
           "tags",
@@ -4312,6 +4360,49 @@
         "title": "Page[TestView]",
         "type": "object"
       },
+      "PaperInput": {
+        "additionalProperties": false,
+        "properties": {
+          "card_id": {
+            "format": "uuid",
+            "title": "Card Id",
+            "type": "string"
+          },
+          "item_id": {
+            "format": "uuid",
+            "title": "Item Id",
+            "type": "string"
+          },
+          "pages": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 12,
+            "minItems": 1,
+            "title": "Pages",
+            "type": "array"
+          },
+          "paper_version": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Paper Version",
+            "type": "string"
+          },
+          "work_id": {
+            "format": "uuid",
+            "title": "Work Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "paper_version",
+          "card_id",
+          "work_id",
+          "item_id",
+          "pages"
+        ],
+        "title": "PaperInput",
+        "type": "object"
+      },
       "ParticipantInput": {
         "additionalProperties": false,
         "properties": {
@@ -4643,6 +4734,47 @@
         ],
         "title": "PreferencesView",
         "type": "object"
+      },
+      "PreparationInput": {
+        "additionalProperties": false,
+        "properties": {
+          "assignment_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 8,
+            "title": "Assignment Ids",
+            "type": "array"
+          },
+          "mode": {
+            "$ref": "#/components/schemas/PreparationMode"
+          },
+          "original": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/QuestionSpecInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "mode",
+          "assignment_ids"
+        ],
+        "title": "PreparationInput",
+        "type": "object"
+      },
+      "PreparationMode": {
+        "enum": [
+          "extract",
+          "compose",
+          "replace"
+        ],
+        "type": "string"
       },
       "PrepareInput": {
         "additionalProperties": false,
@@ -5310,6 +5442,28 @@
       },
       "PublishedAnswerKey": {
         "properties": {
+          "answer_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Answer Key"
+          },
+          "comment": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Comment"
+          },
           "correct_indices": {
             "items": {
               "type": "integer"
@@ -5330,6 +5484,8 @@
           }
         },
         "required": [
+          "answer_key",
+          "comment",
           "correct_indices",
           "explanation"
         ],
@@ -5443,6 +5599,18 @@
       "QuestionInput": {
         "additionalProperties": false,
         "properties": {
+          "answer_key": {
+            "anyOf": [
+              {
+                "maxLength": 4000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Answer Key"
+          },
           "answer_type": {
             "$ref": "#/components/schemas/AnswerType",
             "default": "free"
@@ -5466,6 +5634,18 @@
             "maxItems": 20,
             "title": "Correct Indices",
             "type": "array"
+          },
+          "criteria": {
+            "anyOf": [
+              {
+                "maxLength": 4000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Criteria"
           },
           "explanation": {
             "anyOf": [
@@ -5528,6 +5708,18 @@
             ],
             "title": "Private Note"
           },
+          "source": {
+            "anyOf": [
+              {
+                "maxLength": 4000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source"
+          },
           "tags": {
             "default": [],
             "items": {
@@ -5555,6 +5747,18 @@
               }
             ],
             "title": "Title"
+          },
+          "topic": {
+            "anyOf": [
+              {
+                "maxLength": 4000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Topic"
           }
         },
         "title": "QuestionInput",
@@ -5608,9 +5812,55 @@
         "title": "QuestionPreview",
         "type": "object"
       },
+      "QuestionProgress": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "maximum": {
+            "title": "Maximum",
+            "type": "integer"
+          },
+          "number": {
+            "title": "Number",
+            "type": "integer"
+          },
+          "points": {
+            "title": "Points",
+            "type": "integer"
+          },
+          "topic": {
+            "title": "Topic",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "number",
+          "topic",
+          "points",
+          "maximum"
+        ],
+        "title": "QuestionProgress",
+        "type": "object"
+      },
       "QuestionSpecInput": {
         "additionalProperties": false,
         "properties": {
+          "answer_key": {
+            "anyOf": [
+              {
+                "maxLength": 4000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Answer Key"
+          },
           "answer_type": {
             "$ref": "#/components/schemas/AnswerType",
             "default": "free"
@@ -5624,6 +5874,18 @@
             "maxItems": 20,
             "title": "Correct Indices",
             "type": "array"
+          },
+          "criteria": {
+            "anyOf": [
+              {
+                "maxLength": 4000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Criteria"
           },
           "explanation": {
             "anyOf": [
@@ -5686,11 +5948,35 @@
             ],
             "title": "Private Note"
           },
+          "source": {
+            "anyOf": [
+              {
+                "maxLength": 4000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source"
+          },
           "text": {
             "default": "",
             "maxLength": 100000,
             "title": "Text",
             "type": "string"
+          },
+          "topic": {
+            "anyOf": [
+              {
+                "maxLength": 4000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Topic"
           }
         },
         "title": "QuestionSpecInput",
@@ -5698,6 +5984,17 @@
       },
       "QuestionView": {
         "properties": {
+          "answer_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Answer Key"
+          },
           "answer_type": {
             "$ref": "#/components/schemas/AnswerType"
           },
@@ -5707,6 +6004,17 @@
             },
             "title": "Correct Indices",
             "type": "array"
+          },
+          "criteria": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Criteria"
           },
           "explanation": {
             "anyOf": [
@@ -5765,9 +6073,31 @@
             "title": "Ready",
             "type": "boolean"
           },
+          "source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source"
+          },
           "text": {
             "title": "Text",
             "type": "string"
+          },
+          "topic": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Topic"
           }
         },
         "required": [
@@ -5781,6 +6111,10 @@
           "points",
           "private_note",
           "explanation",
+          "source",
+          "topic",
+          "criteria",
+          "answer_key",
           "ready"
         ],
         "title": "QuestionView",
@@ -6651,6 +6985,11 @@
               }
             ]
           },
+          "paper": {
+            "default": false,
+            "title": "Paper",
+            "type": "boolean"
+          },
           "save_to_bank": {
             "default": false,
             "title": "Save To Bank",
@@ -6799,6 +7138,22 @@
                 "type": "null"
               }
             ]
+          },
+          "paper": {
+            "default": false,
+            "title": "Paper",
+            "type": "boolean"
+          },
+          "paper_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Paper Version"
           },
           "result": {
             "anyOf": [
@@ -7090,6 +7445,40 @@
         "title": "StudentWorkSummary",
         "type": "object"
       },
+      "Suggestion": {
+        "properties": {
+          "comment": {
+            "title": "Comment",
+            "type": "string"
+          },
+          "points": {
+            "title": "Points",
+            "type": "integer"
+          },
+          "question_id": {
+            "format": "uuid",
+            "title": "Question Id",
+            "type": "string"
+          },
+          "topic": {
+            "title": "Topic",
+            "type": "string"
+          },
+          "uncertain": {
+            "title": "Uncertain",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "question_id",
+          "points",
+          "topic",
+          "comment",
+          "uncertain"
+        ],
+        "title": "Suggestion",
+        "type": "object"
+      },
       "Targets": {
         "additionalProperties": false,
         "properties": {
@@ -7180,6 +7569,11 @@
                 "type": "null"
               }
             ]
+          },
+          "paper": {
+            "default": false,
+            "title": "Paper",
+            "type": "boolean"
           },
           "review": {
             "anyOf": [
@@ -7358,6 +7752,14 @@
             "title": "Opens At",
             "type": "string"
           },
+          "progress": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/TestProgress"
+            },
+            "title": "Progress",
+            "type": "array"
+          },
           "title": {
             "title": "Title",
             "type": "string"
@@ -7447,6 +7849,14 @@
             "format": "date-time",
             "title": "Opens At",
             "type": "string"
+          },
+          "progress": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/TestProgress"
+            },
+            "title": "Progress",
+            "type": "array"
           },
           "title": {
             "title": "Title",
@@ -7766,6 +8176,59 @@
         "title": "TestPreview",
         "type": "object"
       },
+      "TestProgress": {
+        "properties": {
+          "item_id": {
+            "format": "uuid",
+            "title": "Item Id",
+            "type": "string"
+          },
+          "published_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Published At"
+          },
+          "questions": {
+            "items": {
+              "$ref": "#/components/schemas/QuestionProgress"
+            },
+            "title": "Questions",
+            "type": "array"
+          },
+          "submitted_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Submitted At"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "item_id",
+          "title",
+          "submitted_at",
+          "published_at",
+          "questions"
+        ],
+        "title": "TestProgress",
+        "type": "object"
+      },
       "TestReviewInput": {
         "additionalProperties": false,
         "properties": {
@@ -7780,6 +8243,18 @@
               }
             ],
             "title": "Comment"
+          },
+          "comments": {
+            "additionalProperties": {
+              "maxLength": 4000,
+              "type": "string"
+            },
+            "maxProperties": 100,
+            "propertyNames": {
+              "format": "uuid"
+            },
+            "title": "Comments",
+            "type": "object"
           },
           "manual_points": {
             "additionalProperties": {
@@ -7803,6 +8278,18 @@
             "minimum": 0.0,
             "title": "Revision",
             "type": "integer"
+          },
+          "topics": {
+            "additionalProperties": {
+              "maxLength": 4000,
+              "type": "string"
+            },
+            "maxProperties": 100,
+            "propertyNames": {
+              "format": "uuid"
+            },
+            "title": "Topics",
+            "type": "object"
           }
         },
         "required": [
@@ -7824,6 +8311,16 @@
               }
             ],
             "title": "Comment"
+          },
+          "comments": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "propertyNames": {
+              "format": "uuid"
+            },
+            "title": "Comments",
+            "type": "object"
           },
           "has_unpublished_changes": {
             "title": "Has Unpublished Changes",
@@ -7849,12 +8346,46 @@
               }
             ]
           },
+          "published_points": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "propertyNames": {
+              "format": "uuid"
+            },
+            "title": "Published Points",
+            "type": "object"
+          },
+          "published_topics": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "propertyNames": {
+              "format": "uuid"
+            },
+            "title": "Published Topics",
+            "type": "object"
+          },
           "revision": {
             "title": "Revision",
             "type": "integer"
+          },
+          "topics": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "propertyNames": {
+              "format": "uuid"
+            },
+            "title": "Topics",
+            "type": "object"
           }
         },
         "required": [
+          "comments",
+          "topics",
+          "published_topics",
+          "published_points",
           "revision",
           "manual_points",
           "comment",
@@ -9147,6 +9678,161 @@
         "summary": "Complete Registration",
         "tags": [
           "Доступ взрослых"
+        ]
+      }
+    },
+    "/api/v1/assignment-agent/prepare": {
+      "post": {
+        "operationId": "prepare_api_v1_assignment_agent_prepare_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PreparationInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/QuestionView"
+                  },
+                  "title": "Response Prepare Api V1 Assignment Agent Prepare Post",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "405": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Method Not Allowed"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Request Entity Too Large"
+          },
+          "415": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Prepare",
+        "tags": [
+          "Учебные работы"
         ]
       }
     },
@@ -34329,6 +35015,157 @@
         ]
       }
     },
+    "/api/v1/paper-submissions": {
+      "post": {
+        "operationId": "submit_paper_api_v1_paper_submissions_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PaperInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TestAttemptView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "405": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Method Not Allowed"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Request Entity Too Large"
+          },
+          "415": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Submit Paper",
+        "tags": [
+          "Учебные работы"
+        ]
+      }
+    },
     "/api/v1/student-invitations/accept": {
       "post": {
         "operationId": "accept_invitation_api_v1_student_invitations_accept_post",
@@ -40455,6 +41292,173 @@
         ]
       }
     },
+    "/api/v1/works/{work_id}/items/{item_id}/pages": {
+      "get": {
+        "operationId": "pages_api_v1_works__work_id__items__item_id__pages_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "work_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Work Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Item Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "title": "Response Pages Api V1 Works  Work Id  Items  Item Id  Pages Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "405": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Method Not Allowed"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Request Entity Too Large"
+          },
+          "415": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Pages",
+        "tags": [
+          "Учебные работы"
+        ]
+      }
+    },
     "/api/v1/works/{work_id}/items/{item_id}/review": {
       "put": {
         "operationId": "save_review_api_v1_works__work_id__items__item_id__review_put",
@@ -40786,6 +41790,173 @@
           }
         },
         "summary": "Save History",
+        "tags": [
+          "Учебные работы"
+        ]
+      }
+    },
+    "/api/v1/works/{work_id}/items/{item_id}/suggestions": {
+      "post": {
+        "operationId": "suggest_api_v1_works__work_id__items__item_id__suggestions_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "work_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Work Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Item Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Suggestion"
+                  },
+                  "title": "Response Suggest Api V1 Works  Work Id  Items  Item Id  Suggestions Post",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "405": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Method Not Allowed"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Request Entity Too Large"
+          },
+          "415": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Suggest",
         "tags": [
           "Учебные работы"
         ]

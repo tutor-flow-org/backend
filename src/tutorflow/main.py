@@ -196,11 +196,14 @@ def create_app(services: Services | None = None) -> FastAPI:
         RequestBodyLimit,
         max_bytes=http_settings.max_request_body_bytes,
         route_limits={
+            ("POST", f"{PREFIX}/paper-submissions"): http_settings.max_paper_json_bytes,
+            ("POST", f"{PREFIX}/assignment-agent/prepare"): assignment_json_limit,
             ("POST", f"{PREFIX}/assignment-files"): assignment_policy.max_file_bytes,
             ("POST", f"{PREFIX}/assignment-questions"): assignment_json_limit,
             ("POST", f"{PREFIX}/assignment-tests"): assignment_json_limit,
         },
         route_prefix_limits={
+            ("PUT", f"{PREFIX}/works/"): assignment_json_limit,
             ("PUT", f"{PREFIX}/assignment-questions/"): assignment_json_limit,
             ("PUT", f"{PREFIX}/assignment-tests/"): assignment_json_limit,
         },

@@ -78,8 +78,12 @@ def test_review_requires_manual_scores_and_preserves_published_result_until_repu
     with pytest.raises(AssignmentError, match="work_review_incomplete"):
         review_test(test, attempt, None, 0, {}, None, now)
 
+    override = review_test(test, attempt, None, 0, {choice.id: 1}, None, None)
+
+    assert override.manual_points == {choice.id: 1}
+
     with pytest.raises(AssignmentError, match="invalid_work_review"):
-        review_test(test, attempt, None, 0, {choice.id: 1}, None, None)
+        review_test(test, attempt, None, 0, {uuid4(): 1}, None, None)
 
     with pytest.raises(AssignmentError, match="invalid_work_review"):
         review_test(test, attempt, None, 0, {text.id: 5}, None, None)
@@ -102,3 +106,38 @@ def test_review_requires_manual_scores_and_preserves_published_result_until_repu
     assert corrected.published is not None
     assert corrected.published.points == {choice.id: 3, text.id: 4, skipped.id: 0}
     assert attempt.answers[text.id] == "Доказательство"
+
+
+def test_paper_requires_all_scores_and_keeps_published_feedback():
+    now = datetime.now(UTC)
+    q = Item(
+        uuid4(),
+        QuestionSpec(MaterialContent("Столица"), AnswerType.SHORT, answer_key="Москва", points=2),
+    )
+    test = InteractiveTest(uuid4(), uuid4(), "Тест", (q,))
+    attempt = Attempt(uuid4(), (q.id,), None, {q.id: " москва "})
+
+    assert attempt.automatic_points(test) == {q.id: 2}
+
+    with pytest.raises(AssignmentError, match="work_review_incomplete"):
+        review_test(test, attempt, None, 0, {}, None, now, paper=True)
+
+    published = review_test(
+        test,
+        attempt,
+        None,
+        0,
+        {q.id: 1},
+        None,
+        now,
+        {q.id: "Опечатка"},
+        {q.id: "География"},
+        paper=True,
+    )
+    draft = review_test(
+        test, attempt, published, 1, {q.id: 2}, None, None, {}, {q.id: "Россия"}, paper=True
+    )
+
+    assert draft.published and draft.published.points == {q.id: 1}
+    assert draft.published.comments == {q.id: "Опечатка"}
+    assert draft.published.topics == {q.id: "География"}

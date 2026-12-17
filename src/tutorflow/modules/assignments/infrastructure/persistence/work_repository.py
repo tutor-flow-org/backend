@@ -41,7 +41,10 @@ def encode_item(item: WorkItem) -> tuple[str, WorkItemData]:
     snapshot = item.snapshot
 
     if isinstance(snapshot, InteractiveTest):
-        return "test", encode_test_snapshot(snapshot)
+        data = encode_test_snapshot(snapshot)
+        data["paper"] = item.paper
+
+        return "test", data
 
     material: MaterialData = {
         "title": snapshot.title,
@@ -82,6 +85,8 @@ def decode_review(data: TestReviewData | None) -> TestReview | None:
             saved["comment"],
             datetime.fromisoformat(saved["published_at"]),
             saved["revision"],
+            {UUID(k): v for k, v in saved.get("comments", {}).items()},
+            {UUID(k): v for k, v in saved.get("topics", {}).items()},
         )
         if saved is not None
         else None
@@ -92,6 +97,8 @@ def decode_review(data: TestReviewData | None) -> TestReview | None:
         data["comment"],
         data["revision"],
         published,
+        {UUID(k): v for k, v in data.get("comments", {}).items()},
+        {UUID(k): v for k, v in data.get("topics", {}).items()},
     )
 
 
@@ -108,6 +115,7 @@ def decode_item(row: WorkItemRow) -> WorkItem:
             row.started_at,
             decode_attempt(row.test_attempt),
             decode_review(row.test_review),
+            data.get("paper", False),
         )
 
     if row.kind != "material":
@@ -422,6 +430,29 @@ class PostgresWorkRepository(PostgresTestsRepository):
             .values(started_at=item.started_at, test_attempt=data)
         )
 
+    async def save_pages(self, work: Work, item: WorkItem, pages: tuple[str, ...]) -> None:
+        await self.db.execute(
+            update(WorkItemRow)
+            .where(
+                WorkItemRow.work_id == work.id,
+                WorkItemRow.item_id == item.id,
+                WorkItemRow.teacher_id == work.teacher_id,
+            )
+            .values(paper_pages=list(pages))
+        )
+
+    async def pages(self, work: Work, item: WorkItem) -> list[str]:
+        return (
+            await self.db.scalar(
+                select(WorkItemRow.paper_pages).where(
+                    WorkItemRow.work_id == work.id,
+                    WorkItemRow.item_id == item.id,
+                    WorkItemRow.teacher_id == work.teacher_id,
+                )
+            )
+            or []
+        )
+
     async def save_test_review(self, work: Work, item: WorkItem) -> None:
         review = item.review
 
@@ -431,10 +462,14 @@ class PostgresWorkRepository(PostgresTestsRepository):
         data: TestReviewData = {
             "manual_points": {str(key): points for key, points in review.manual_points.items()},
             "comment": review.comment,
+            "comments": {str(key): value for key, value in review.comments.items()},
+            "topics": {str(key): value for key, value in review.topics.items()},
             "revision": review.revision,
             "published": {
                 "points": {str(key): points for key, points in published.points.items()},
                 "comment": published.comment,
+                "comments": {str(key): value for key, value in published.comments.items()},
+                "topics": {str(key): value for key, value in published.topics.items()},
                 "published_at": published.published_at.isoformat(),
                 "revision": published.revision,
             }

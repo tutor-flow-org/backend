@@ -2,20 +2,24 @@
 
 from collections.abc import Awaitable, Callable
 from typing import Annotated
-from uuid import UUID
+from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Depends, Request, Response
 
 from tutorflow.http.request import RequestAccess, require_json
+from tutorflow.modules.assignments.application.study import Suggestion
 from tutorflow.modules.assignments.application.work import WorkService
 from tutorflow.modules.assignments.domain.values import DEFAULT_PAGE_SIZE
 from tutorflow.modules.assignments.presentation.http.schemas import Page, PageSize
 from tutorflow.modules.assignments.presentation.http.test_router import attachment
+from tutorflow.modules.assignments.presentation.http.test_schemas import QuestionView
 from tutorflow.modules.assignments.presentation.http.work_schemas import (
     AdultWorkResults,
     CorrectionInput,
     DeadlineInput,
     LessonRecipientView,
+    PaperInput,
+    PreparationInput,
     SavedMaterialView,
     StudentWorkDetail,
     StudentWorkSummary,
@@ -42,6 +46,66 @@ def work_router(
     adult: RequestAccess[Actor],
 ) -> APIRouter:
     router = APIRouter(tags=["Учебные работы"])
+
+
+    @router.post("/assignment-agent/prepare")
+    async def prepare(
+        command: PreparationInput,
+        request: Request,
+        actor: Annotated[Actor, Depends(teacher.write)],
+        service: Annotated[WorkService, Depends(get_service)],
+    ) -> list[QuestionView]:
+        require_json(request)
+
+        specs = await service.prepare(
+            actor,
+            command.mode,
+            command.assignment_ids,
+            command.original.to_spec() if command.original else None,
+        )
+
+        return [QuestionView.from_spec(uuid4(), spec) for spec in specs]
+
+
+    @router.post("/works/{work_id}/items/{item_id}/suggestions")
+    async def suggest(
+        work_id: UUID,
+        item_id: UUID,
+        actor: Annotated[Actor, Depends(teacher.write)],
+        service: Annotated[WorkService, Depends(get_service)],
+    ) -> list[Suggestion]:
+        return await service.suggest(actor, work_id, item_id)
+
+
+    @router.get("/works/{work_id}/items/{item_id}/pages")
+    async def pages(
+        work_id: UUID,
+        item_id: UUID,
+        actor: Annotated[Actor, Depends(teacher.read)],
+        service: Annotated[WorkService, Depends(get_service)],
+    ) -> list[str]:
+        return await service.pages(actor, work_id, item_id)
+
+
+    @router.post("/paper-submissions")
+    async def submit_paper(
+        command: PaperInput,
+        request: Request,
+        actor: Annotated[Actor, Depends(student.write)],
+        service: Annotated[WorkService, Depends(get_service)],
+    ) -> TestAttemptView:
+        require_json(request)
+
+        return TestAttemptView.from_progress(
+            await service.submit_paper(
+                actor,
+                command.card_id,
+                command.work_id,
+                command.item_id,
+                command.pages,
+                command.paper_version,
+            )
+        )
 
 
     @router.post("/works", status_code=201)
@@ -79,9 +143,13 @@ def work_router(
         batch_id: UUID | None = None,
     ) -> Page[TeacherWorkSummary]:
         rows = await service.list_teacher(actor, after_id, limit, card_id, lesson_id, batch_id)
+        now = service.clock()
 
         return Page(
-            items=[TeacherWorkSummary.from_work(row) for row in rows[:limit]],
+            items=[
+                TeacherWorkSummary.with_progress(row, now, include_questions=card_id is not None)
+                for row in rows[:limit]
+            ],
             next_after=rows[limit - 1].id if len(rows) > limit else None,
         )
 

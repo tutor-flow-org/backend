@@ -52,6 +52,10 @@ class QuestionSpec:
     points: int = 1
     private_note: str | None = None
     explanation: str | None = None
+    source: str | None = None
+    topic: str | None = None
+    criteria: str | None = None
+    answer_key: str | None = None
 
     def __post_init__(self) -> None:
         validate_points(self.points)
@@ -69,7 +73,7 @@ class QuestionSpec:
 
         object.__setattr__(self, "options", options)
 
-        for name in ("private_note", "explanation"):
+        for name in ("private_note", "explanation", "source", "topic", "criteria", "answer_key"):
             value = getattr(self, name)
 
             if value is not None:
