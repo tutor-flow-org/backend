@@ -55,6 +55,7 @@ class WorkItem:
     started_at: datetime | None = None
     attempt: TestAttempt | None = None
     review: TestReview | None = None
+    paper: bool = False
 
     def __post_init__(self) -> None:
         if isinstance(self.snapshot, InteractiveTest):

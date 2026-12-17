@@ -57,6 +57,10 @@ class QuestionSpecInput(Input):
     points: Points = 1
     private_note: Description | None = None
     explanation: Description | None = None
+    source: Description | None = None
+    topic: Description | None = None
+    criteria: Description | None = None
+    answer_key: Description | None = None
 
     def to_spec(self) -> QuestionSpec:
         content = (
@@ -73,6 +77,10 @@ class QuestionSpecInput(Input):
             self.points,
             self.private_note,
             self.explanation,
+            self.source,
+            self.topic,
+            self.criteria,
+            self.answer_key,
         )
 
 
@@ -151,6 +159,10 @@ class QuestionView(QuestionPreview):
     points: int
     private_note: str | None
     explanation: str | None
+    source: str | None
+    topic: str | None
+    criteria: str | None
+    answer_key: str | None
     ready: bool
 
     @classmethod
@@ -161,6 +173,10 @@ class QuestionView(QuestionPreview):
             points=spec.points,
             private_note=spec.private_note,
             explanation=spec.explanation,
+            source=spec.source,
+            topic=spec.topic,
+            criteria=spec.criteria,
+            answer_key=spec.answer_key,
             ready=spec.ready,
         )
 

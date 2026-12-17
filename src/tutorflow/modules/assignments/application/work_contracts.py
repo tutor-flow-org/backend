@@ -1,7 +1,7 @@
 """Контракты и порты назначенных работ."""
 
 from contextlib import AbstractAsyncContextManager
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 from typing import ClassVar, Protocol
 from uuid import UUID
@@ -25,6 +25,7 @@ class AssignmentSource:
 class TestSource:
     test_id: UUID
     content_version: str | None = None
+    paper: bool = False
     save_to_bank: ClassVar[bool] = False
 
 
@@ -88,6 +89,8 @@ class ReviewDraft:
     manual_points: dict[UUID, int]
     comment: str | None
     publish: bool
+    comments: dict[UUID, str] = field(default_factory=dict[UUID, str])
+    topics: dict[UUID, str] = field(default_factory=dict[UUID, str])
 
 
 @dataclass(frozen=True)
@@ -110,6 +113,8 @@ class SavedMaterial:
 
 
 class WorkRepository(TestsRepository, Protocol):
+    async def save_pages(self, work: Work, item: WorkItem, pages: tuple[str, ...]) -> None: ...
+    async def pages(self, work: Work, item: WorkItem) -> list[str]: ...
     async def add_works(self, works: list[Work]) -> None: ...
 
     async def find_work(

@@ -196,6 +196,7 @@ def create_app(services: Services | None = None) -> FastAPI:
         RequestBodyLimit,
         max_bytes=http_settings.max_request_body_bytes,
         route_limits={
+            ("POST", f"{PREFIX}/paper-submissions"): 20 * 1024 * 1024,
             ("POST", f"{PREFIX}/assignment-files"): assignment_policy.max_file_bytes,
             ("POST", f"{PREFIX}/assignment-questions"): assignment_json_limit,
             ("POST", f"{PREFIX}/assignment-tests"): assignment_json_limit,

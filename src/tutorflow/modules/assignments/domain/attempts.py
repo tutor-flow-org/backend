@@ -28,6 +28,12 @@ class TestAttempt:
             answer = self.answers.get(question.id)
             score = question.spec.automatic_points(answer if isinstance(answer, tuple) else ())
 
+            if question.spec.answer_type is AnswerType.SHORT and question.spec.answer_key:
+                matched = (
+                    isinstance(answer, str)
+                    and answer.strip().casefold() == question.spec.answer_key.strip().casefold()
+                )
+                score = question.spec.points if matched else 0
             if score is not None:
                 points[question.id] = score
 

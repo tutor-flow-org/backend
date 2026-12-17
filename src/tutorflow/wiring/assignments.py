@@ -31,5 +31,7 @@ def build_assignments(
             validator,
         ),
         TestService(PostgresTestsUnitOfWork(engine)),
-        WorkService(PostgresWorkUnitOfWork(engine), now_utc),
+        WorkService(
+            PostgresWorkUnitOfWork(engine), now_utc, validator, AssignmentSettings().policy
+        ),
     )

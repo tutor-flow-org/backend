@@ -49,6 +49,10 @@ def encode_spec(spec: QuestionSpec) -> QuestionData:
         "points": spec.points,
         "private_note": spec.private_note,
         "explanation": spec.explanation,
+        "source": spec.source,
+        "topic": spec.topic,
+        "criteria": spec.criteria,
+        "answer_key": spec.answer_key,
     }
 
 
@@ -69,6 +73,10 @@ def decode_spec(data: QuestionData) -> QuestionSpec:
         data["points"],
         data["private_note"],
         data["explanation"],
+        data.get("source"),
+        data.get("topic"),
+        data.get("criteria"),
+        data.get("answer_key"),
     )
 
 

@@ -1,7 +1,7 @@
 """Индивидуальные экземпляры работы, элементы и защищённые ссылки на файлы."""
 
 from datetime import datetime
-from typing import TypedDict
+from typing import TypedDict, NotRequired
 from uuid import UUID
 
 from sqlalchemy import (
@@ -42,6 +42,8 @@ class TestAttemptData(TypedDict):
 
 
 class PublishedReviewData(TypedDict):
+    comments: NotRequired[dict[str, str]]
+    topics: NotRequired[dict[str, str]]
     points: dict[str, int]
     comment: str | None
     published_at: str
@@ -49,6 +51,8 @@ class PublishedReviewData(TypedDict):
 
 
 class TestReviewData(TypedDict):
+    comments: NotRequired[dict[str, str]]
+    topics: NotRequired[dict[str, str]]
     manual_points: dict[str, int]
     comment: str | None
     revision: int
@@ -119,6 +123,7 @@ class WorkItemRow(Base):
     snapshot: Mapped[WorkItemData] = mapped_column(JSONB)
     started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     test_attempt: Mapped[TestAttemptData | None] = mapped_column(JSONB(none_as_null=True))
+    paper_pages: Mapped[list[str] | None] = mapped_column(JSONB(none_as_null=True), deferred=True)
     test_review: Mapped[TestReviewData | None] = mapped_column(JSONB(none_as_null=True))
 
 
