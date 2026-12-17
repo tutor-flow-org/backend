@@ -469,7 +469,63 @@ class WorkSummary(BaseModel):
         )
 
 
+class QuestionProgress(BaseModel):
+    id: UUID
+    number: int
+    topic: str
+    points: int
+    maximum: int
+
+
+class TestProgress(BaseModel):
+    item_id: UUID
+    title: str
+    submitted_at: datetime | None
+    published_at: datetime | None
+    questions: list[QuestionProgress]
+
+    @classmethod
+    def from_item(cls, item: WorkItem, work: Work, now: datetime) -> Self:
+        test = item.snapshot
+        assert isinstance(test, InteractiveTest)
+        published = item.review.published if item.review else None
+        return cls(
+            item_id=item.id,
+            title=test.title,
+            submitted_at=item.attempt.submission_time(now, work.cancelled_at)
+            if item.attempt
+            else None,
+            published_at=published.published_at if published else None,
+            questions=[
+                QuestionProgress(
+                    id=q.id,
+                    number=i,
+                    topic=published.topics.get(q.id) or q.spec.topic or "Без темы",
+                    points=published.points[q.id],
+                    maximum=q.spec.points,
+                )
+                for i, q in enumerate(test.items, 1)
+            ]
+            if published
+            else [],
+        )
+
+
 class TeacherWorkSummary(WorkSummary):
+    progress: tuple[TestProgress, ...] = ()
+
+    @classmethod
+    def with_progress(cls, work: Work, now: datetime) -> Self:
+        return cls(
+            **WorkSummary.from_work(work).model_dump(),
+            batch_id=work.batch_id,
+            progress=tuple(
+                TestProgress.from_item(item, work, now)
+                for item in work.items
+                if isinstance(item.snapshot, InteractiveTest)
+            ),
+        )
+
     batch_id: UUID
 
     @classmethod

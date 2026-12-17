@@ -128,9 +128,14 @@ def work_router(
         batch_id: UUID | None = None,
     ) -> Page[TeacherWorkSummary]:
         rows = await service.list_teacher(actor, after_id, limit, card_id, lesson_id, batch_id)
-
+        now = service.clock()
         return Page(
-            items=[TeacherWorkSummary.from_work(row) for row in rows[:limit]],
+            items=[
+                TeacherWorkSummary.with_progress(row, now)
+                if card_id
+                else TeacherWorkSummary.from_work(row)
+                for row in rows[:limit]
+            ],
             next_after=rows[limit - 1].id if len(rows) > limit else None,
         )
 

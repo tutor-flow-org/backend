@@ -5806,6 +5806,40 @@
         "title": "QuestionPreview",
         "type": "object"
       },
+      "QuestionProgress": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "maximum": {
+            "title": "Maximum",
+            "type": "integer"
+          },
+          "number": {
+            "title": "Number",
+            "type": "integer"
+          },
+          "points": {
+            "title": "Points",
+            "type": "integer"
+          },
+          "topic": {
+            "title": "Topic",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "number",
+          "topic",
+          "points",
+          "maximum"
+        ],
+        "title": "QuestionProgress",
+        "type": "object"
+      },
       "QuestionSpecInput": {
         "additionalProperties": false,
         "properties": {
@@ -7701,6 +7735,14 @@
             "title": "Opens At",
             "type": "string"
           },
+          "progress": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/TestProgress"
+            },
+            "title": "Progress",
+            "type": "array"
+          },
           "title": {
             "title": "Title",
             "type": "string"
@@ -7790,6 +7832,14 @@
             "format": "date-time",
             "title": "Opens At",
             "type": "string"
+          },
+          "progress": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/TestProgress"
+            },
+            "title": "Progress",
+            "type": "array"
           },
           "title": {
             "title": "Title",
@@ -8107,6 +8157,59 @@
           "shuffle"
         ],
         "title": "TestPreview",
+        "type": "object"
+      },
+      "TestProgress": {
+        "properties": {
+          "item_id": {
+            "format": "uuid",
+            "title": "Item Id",
+            "type": "string"
+          },
+          "published_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Published At"
+          },
+          "questions": {
+            "items": {
+              "$ref": "#/components/schemas/QuestionProgress"
+            },
+            "title": "Questions",
+            "type": "array"
+          },
+          "submitted_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Submitted At"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "item_id",
+          "title",
+          "submitted_at",
+          "published_at",
+          "questions"
+        ],
+        "title": "TestProgress",
         "type": "object"
       },
       "TestReviewInput": {
