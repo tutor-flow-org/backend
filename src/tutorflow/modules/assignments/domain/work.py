@@ -72,7 +72,9 @@ class WorkItem:
         if self.started_at is not None:
             return self
 
-        return replace(self, snapshot=snapshot)
+        return replace(
+            self, snapshot=snapshot, paper=self.paper and isinstance(snapshot, InteractiveTest)
+        )
 
 
 @dataclass(frozen=True)

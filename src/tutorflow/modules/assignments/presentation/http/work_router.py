@@ -91,7 +91,12 @@ def work_router(
         require_json(request)
         return TestAttemptView.from_progress(
             await service.submit_paper(
-                actor, command.card_id, command.work_id, command.item_id, command.pages
+                actor,
+                command.card_id,
+                command.work_id,
+                command.item_id,
+                command.pages,
+                command.paper_version,
             )
         )
 

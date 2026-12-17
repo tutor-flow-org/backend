@@ -4382,6 +4382,11 @@
             "title": "Pages",
             "type": "array"
           },
+          "paper_version": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Paper Version",
+            "type": "string"
+          },
           "work_id": {
             "format": "uuid",
             "title": "Work Id",
@@ -4389,6 +4394,7 @@
           }
         },
         "required": [
+          "paper_version",
           "card_id",
           "work_id",
           "item_id",
@@ -7137,6 +7143,17 @@
             "default": false,
             "title": "Paper",
             "type": "boolean"
+          },
+          "paper_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Paper Version"
           },
           "result": {
             "anyOf": [

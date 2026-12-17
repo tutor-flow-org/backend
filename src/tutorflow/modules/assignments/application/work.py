@@ -626,7 +626,13 @@ class WorkService:
         return await self.agent.review(item.snapshot, item.attempt, pages)
 
     async def submit_paper(
-        self, actor: Actor, card_id: UUID, work_id: UUID, item_id: UUID, pages: tuple[str, ...]
+        self,
+        actor: Actor,
+        card_id: UUID,
+        work_id: UUID,
+        item_id: UUID,
+        pages: tuple[str, ...],
+        paper_version: str,
     ) -> AttemptProgress:
         if actor.role is not Role.STUDENT or self.validator is None:
             raise AssignmentError("student_required")
@@ -638,6 +644,7 @@ class WorkService:
             now = self.clock()
             if not item.paper:
                 raise AssignmentError("work_conflict")
+            test.require_version(paper_version)
             if item.attempt:
                 return AttemptProgress(item, item.attempt.submitted_at, now)
             self._require_attempt_open(work, archived, now)

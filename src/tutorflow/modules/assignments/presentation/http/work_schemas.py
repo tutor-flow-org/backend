@@ -240,6 +240,7 @@ class PreparationInput(Input):
 
 
 class PaperInput(Input):
+    paper_version: Annotated[str, Field(pattern="^[a-f0-9]{64}$")]
     card_id: UUID
     work_id: UUID
     item_id: UUID
@@ -397,6 +398,7 @@ class TeacherItemView(BaseModel):
 
 
 class StudentItemView(BaseModel):
+    paper_version: str | None = None
     paper: bool = False
     id: UUID
     started_at: datetime | None
@@ -429,6 +431,7 @@ class StudentItemView(BaseModel):
             return cls(
                 id=item.id,
                 paper=item.paper,
+                paper_version=item.snapshot.content_version if item.paper else None,
                 started_at=item.started_at if current else None,
                 test=TestPreview.from_test(item.snapshot),
                 attempt=attempt,
