@@ -1,14 +1,13 @@
 """Раздельные HTTP-проекции выданной работы и закрытого содержимого преподавателя."""
 
 from datetime import datetime
-from tutorflow.modules.assignments.application.study import PreparationMode, MAX_PAGES
-from tutorflow.modules.assignments.presentation.http.test_schemas import QuestionSpecInput
 from typing import Annotated, Self
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, StrictInt
 
 from tutorflow.modules.assignments.application.contracts import AssignmentDraft
+from tutorflow.modules.assignments.application.study import MAX_PAGES, PreparationMode
 from tutorflow.modules.assignments.application.work_contracts import (
     AssignmentSource,
     AttemptProgress,
@@ -44,7 +43,11 @@ from tutorflow.modules.assignments.presentation.http.schemas import (
     Text,
     Title,
 )
-from tutorflow.modules.assignments.presentation.http.test_schemas import TestPreview, TestView
+from tutorflow.modules.assignments.presentation.http.test_schemas import (
+    QuestionSpecInput,
+    TestPreview,
+    TestView,
+)
 
 
 CardIds = Annotated[tuple[UUID, ...], Field(max_length=MAX_WORK_RECIPIENTS)]
@@ -490,8 +493,11 @@ class TestProgress(BaseModel):
     @classmethod
     def from_item(cls, item: WorkItem, work: Work, now: datetime) -> Self:
         test = item.snapshot
+
         assert isinstance(test, InteractiveTest)
+
         published = item.review.published if item.review else None
+
         return cls(
             item_id=item.id,
             title=test.title,

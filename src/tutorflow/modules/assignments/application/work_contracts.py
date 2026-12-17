@@ -114,7 +114,9 @@ class SavedMaterial:
 
 class WorkRepository(TestsRepository, Protocol):
     async def save_pages(self, work: Work, item: WorkItem, pages: tuple[str, ...]) -> None: ...
+
     async def pages(self, work: Work, item: WorkItem) -> list[str]: ...
+
     async def add_works(self, works: list[Work]) -> None: ...
 
     async def find_work(

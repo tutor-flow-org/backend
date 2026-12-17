@@ -1,8 +1,9 @@
 """Страницы решения в порядке сдачи."""
 
 import sqlalchemy as sa
-from sqlalchemy.dialects.postgresql import JSONB
 from alembic import op
+from sqlalchemy.dialects.postgresql import JSONB
+
 
 revision = "0028"
 down_revision = "0027"

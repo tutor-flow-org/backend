@@ -72,6 +72,7 @@ def preserve_schema_names(schema: dict[str, Any]) -> None:
             components[published] = components.pop(current)
             aliases[f"#/components/schemas/{current}"] = f"#/components/schemas/{published}"
 
+
     def rewrite(value: JsonValue) -> None:
         if isinstance(value, dict):
             if isinstance(reference := value.get("$ref"), str) and reference in aliases:
@@ -82,6 +83,7 @@ def preserve_schema_names(schema: dict[str, Any]) -> None:
         elif isinstance(value, list):
             for child in value:
                 rewrite(child)
+
 
     rewrite(schema)
 
@@ -141,9 +143,11 @@ def create_app(services: Services | None = None) -> FastAPI:
     application.include_router(router)
     application.include_router(monitoring_router(metrics, resolve_services))
 
+
     @application.get("/health")
     async def health() -> HealthStatus:
         return HealthStatus()
+
 
     @application.get("/ready")
     async def ready(request: Request) -> HealthStatus:
@@ -160,6 +164,7 @@ def create_app(services: Services | None = None) -> FastAPI:
 
         return HealthStatus()
 
+
     application.add_exception_handler(StarletteHTTPException, http_problem)
     application.add_exception_handler(RequestValidationError, validation_problem)
     application.add_exception_handler(IdentityError, identity_problem)
@@ -167,6 +172,7 @@ def create_app(services: Services | None = None) -> FastAPI:
     application.add_exception_handler(GroupError, group_problem)
     application.add_exception_handler(LessonError, lesson_problem)
     application.add_exception_handler(AssignmentError, assignment_problem)
+
 
     @application.middleware("http")
     async def prevent_api_caching(
@@ -178,6 +184,7 @@ def create_app(services: Services | None = None) -> FastAPI:
             response.headers["Cache-Control"] = "no-store"
 
         return response
+
 
     assignment_policy = (
         services.assignments.policy if services is not None else AssignmentSettings().policy

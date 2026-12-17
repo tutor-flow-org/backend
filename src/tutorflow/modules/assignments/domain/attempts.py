@@ -34,6 +34,7 @@ class TestAttempt:
                     and answer.strip().casefold() == question.spec.answer_key.strip().casefold()
                 )
                 score = question.spec.points if matched else 0
+
             if score is not None:
                 points[question.id] = score
 

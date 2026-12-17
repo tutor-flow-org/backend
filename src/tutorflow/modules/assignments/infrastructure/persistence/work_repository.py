@@ -43,6 +43,7 @@ def encode_item(item: WorkItem) -> tuple[str, WorkItemData]:
     if isinstance(snapshot, InteractiveTest):
         data = encode_test_snapshot(snapshot)
         data["paper"] = item.paper
+
         return "test", data
 
     material: MaterialData = {
@@ -188,6 +189,7 @@ class PostgresWorkRepository(PostgresTestsRepository):
                 ],
             )
 
+
         def item_rows() -> Iterator[dict[str, object]]:
             for work in works:
                 for position, item in enumerate(work.items):
@@ -203,6 +205,7 @@ class PostgresWorkRepository(PostgresTestsRepository):
                         started_at=item.started_at,
                     )
 
+
         def file_rows() -> Iterator[dict[str, UUID]]:
             for work in works:
                 for item in work.items:
@@ -213,6 +216,7 @@ class PostgresWorkRepository(PostgresTestsRepository):
                             teacher_id=work.teacher_id,
                             file_id=file_id,
                         )
+
 
         for batch in batched(item_rows(), WORK_INSERT_BATCH_SIZE, strict=False):
             await self.db.execute(insert(WorkItemRow), list(batch))

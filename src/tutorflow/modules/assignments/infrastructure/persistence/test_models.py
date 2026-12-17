@@ -1,6 +1,6 @@
 """Таблицы банка вопросов, снимков тестов и ссылок на общие файлы."""
 
-from typing import TypedDict, NotRequired
+from typing import NotRequired, TypedDict
 from uuid import UUID
 
 from sqlalchemy import (

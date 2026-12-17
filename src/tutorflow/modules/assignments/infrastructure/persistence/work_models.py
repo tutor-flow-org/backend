@@ -1,7 +1,7 @@
 """Индивидуальные экземпляры работы, элементы и защищённые ссылки на файлы."""
 
 from datetime import datetime
-from typing import TypedDict, NotRequired
+from typing import NotRequired, TypedDict
 from uuid import UUID
 
 from sqlalchemy import (

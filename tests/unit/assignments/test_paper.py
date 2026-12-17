@@ -18,8 +18,8 @@ from tutorflow.modules.assignments.domain.values import MaterialContent
 from tutorflow.modules.assignments.domain.work import Work, WorkItem
 from tutorflow.modules.assignments.infrastructure.persistence.work_models import WorkItemRow
 from tutorflow.modules.assignments.infrastructure.persistence.work_repository import (
-    encode_item,
     decode_item,
+    encode_item,
 )
 from tutorflow.modules.assignments.infrastructure.validation import SafeFileValidator
 from tutorflow.modules.assignments.presentation.http.work_schemas import (
@@ -44,7 +44,9 @@ def test_paper_snapshot_and_publication():
     item = WorkItem(uuid4(), test, paper=True)
     kind, data = encode_item(item)
     restored = decode_item(WorkItemRow(item_id=item.id, kind=kind, snapshot=data))
+
     assert restored == item
+
     student_id = uuid4()
     attempt = Attempt(student_id, (q.id,), None, {}, submitted_at=now)
     item = replace(item, attempt=attempt, started_at=now)
@@ -53,28 +55,36 @@ def test_paper_snapshot_and_publication():
     )
     detail = WorkDetail(work, False, True, now, student_id)
     before = StudentItemView.from_item(item, detail)
+
     assert before.paper_version == test.content_version
     assert before.result is None
     assert all(value not in before.model_dump_json() for value in ("Ключ", "Шаги", "Личный файл"))
     assert not TeacherWorkSummary.with_progress(work, now).progress[0].questions
+
     review = review_test(
         test, attempt, None, 0, {q.id: 1}, None, now, {q.id: "Верно"}, {q.id: "Алгебра"}, paper=True
     )
     item = replace(item, review=review)
     after = StudentItemView.from_item(item, detail)
+
     assert after.result and after.result.keys[q.id].answer_key == "Ключ"
     assert after.result.keys[q.id].comment == "Верно"
     assert StudentItemView.from_item(item, replace(detail, student_id=uuid4())).result is None
+
     progress = TeacherWorkSummary.with_progress(replace(work, items=(item,)), now).progress[0]
+
     assert progress.questions[0].topic == "Алгебра"
 
 
 def test_page_count_signature_and_size():
     async def check():
         validator = SafeFileValidator()
+
         try:
             page = "data:image/png;base64,iVBORw0KGgo="
+
             await validate_pages((page,), validator, 100)
+
             for pages in [
                 (),
                 (page,) * 13,
@@ -84,9 +94,11 @@ def test_page_count_signature_and_size():
             ]:
                 with pytest.raises(AssignmentError, match="invalid_assignment_file"):
                     await validate_pages(pages, validator, 100)
+
             with pytest.raises(AssignmentError, match="invalid_assignment_file"):
                 await validate_pages((page,), validator, 1)
         finally:
             await validator.aclose()
+
 
     asyncio.run(check())

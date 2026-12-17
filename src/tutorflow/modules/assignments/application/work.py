@@ -9,14 +9,12 @@ from uuid import UUID, uuid4
 from tutorflow.modules.assignments.application.bank import require_page_size, require_teacher
 from tutorflow.modules.assignments.application.contracts import Download, FileValidator
 from tutorflow.modules.assignments.application.study import (
-    StudyAgent,
-    SourceMaterial,
-    Suggestion,
     PreparationMode,
+    SourceMaterial,
+    StudyAgent,
+    Suggestion,
     validate_pages,
 )
-from tutorflow.modules.assignments.domain.tests import QuestionSpec
-from tutorflow.modules.assignments.domain.policies import AssignmentPolicy
 from tutorflow.modules.assignments.application.work_contracts import (
     AssignmentSource,
     AttemptProgress,
@@ -37,8 +35,9 @@ from tutorflow.modules.assignments.application.work_contracts import (
 from tutorflow.modules.assignments.domain.attempts import TestAnswer, TestAttempt
 from tutorflow.modules.assignments.domain.entities import Assignment, MaterialFile
 from tutorflow.modules.assignments.domain.exceptions import AssignmentError
+from tutorflow.modules.assignments.domain.policies import AssignmentPolicy
 from tutorflow.modules.assignments.domain.reviews import review_test
-from tutorflow.modules.assignments.domain.tests import InteractiveTest
+from tutorflow.modules.assignments.domain.tests import InteractiveTest, QuestionSpec
 from tutorflow.modules.assignments.domain.values import MaterialContent
 from tutorflow.modules.assignments.domain.work import (
     DEFAULT_WORK_TITLE,
@@ -584,45 +583,62 @@ class WorkService:
         self, actor: Actor, mode: PreparationMode, ids: list[UUID], original: QuestionSpec | None
     ) -> list[QuestionSpec]:
         require_teacher(actor)
+
         if self.agent is None:
             raise AssignmentError("study_agent_unavailable")
+
         sources: list[SourceMaterial] = []
+
         async with self.persistence.transaction() as unit:
             for source_id in dict.fromkeys(ids):
                 material = await resolve_source(
                     unit.works, actor.account_id, AssignmentSource(source_id), {}
                 )
+
                 assert isinstance(material, MaterialSnapshot)
+
                 files: list[Download] = []
+
                 for file_id in material.file_ids:
                     file = await unit.works.find_download(actor.account_id, source_id, file_id)
+
                     if file is None:
                         raise AssignmentError("assignment_file_not_found")
+
                     files.append(file)
+
                 sources.append(SourceMaterial(material, tuple(files)))
+
         return await self.agent.prepare(mode, sources, original)
 
     async def pages(self, actor: Actor, work_id: UUID, item_id: UUID) -> list[str]:
         require_teacher(actor)
+
         async with self.persistence.transaction() as unit:
             work = await get_work(unit, actor.account_id, work_id)
             item = work.get_item(item_id)
+
             if not item.paper or not item.attempt or not item.attempt.submitted_at:
                 raise AssignmentError("work_not_submitted")
+
             return await unit.works.pages(work, item)
 
     async def suggest(self, actor: Actor, work_id: UUID, item_id: UUID) -> list[Suggestion]:
         detail = await self.teacher_detail(actor, work_id)
         item = detail.work.get_item(item_id)
+
         if (
             not isinstance(item.snapshot, InteractiveTest)
             or not item.attempt
             or not item.attempt.submission_time(detail.observed_at, detail.work.cancelled_at)
         ):
             raise AssignmentError("work_not_submitted")
+
         if self.agent is None:
             raise AssignmentError("study_agent_unavailable")
+
         pages = await self.pages(actor, work_id, item_id) if item.paper else []
+
         return await self.agent.review(item.snapshot, item.attempt, pages)
 
     async def submit_paper(
@@ -636,24 +652,33 @@ class WorkService:
     ) -> AttemptProgress:
         if actor.role is not Role.STUDENT or self.validator is None:
             raise AssignmentError("student_required")
+
         await validate_pages(pages, self.validator, self.policy.max_file_bytes)
+
         async with self.persistence.transaction() as unit:
             work, item, test, archived = await self._lock_student_test(
                 unit, actor, card_id, work_id, item_id
             )
             now = self.clock()
+
             if not item.paper:
                 raise AssignmentError("work_conflict")
+
             test.require_version(paper_version)
+
             if item.attempt:
                 return AttemptProgress(item, item.attempt.submitted_at, now)
+
             self._require_attempt_open(work, archived, now)
+
             attempt = TestAttempt(
                 actor.account_id, tuple(q.id for q in test.items), None, {}, submitted_at=now
             )
             updated = replace(item, started_at=now, attempt=attempt)
+
             await unit.works.save_pages(work, updated, pages)
             await unit.works.save_test_attempt(work, updated)
+
             return AttemptProgress(updated, now, now)
 
     async def start_test(
@@ -673,6 +698,7 @@ class WorkService:
 
             if item.paper:
                 raise AssignmentError("work_conflict")
+
             order = [question.id for question in test.items]
 
             if test.shuffle:

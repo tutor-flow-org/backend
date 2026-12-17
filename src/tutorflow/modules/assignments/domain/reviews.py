@@ -51,19 +51,24 @@ def review_test(
 
     if paper:
         automatic = {}
+
     maximum = {item.id: item.spec.points for item in test.items}
     required = maximum.keys() - automatic.keys()
+
 
     def feedback(values: dict[UUID, str] | None) -> dict[UUID, str]:
         if not values:
             return {}
+
         if not values.keys() <= maximum.keys():
             raise AssignmentError("invalid_work_review")
+
         return {
             key: clean_text(value, DESCRIPTION_MAX_LENGTH)
             for key, value in values.items()
             if value.strip()
         }
+
 
     comments = feedback(comments)
     topics = feedback(topics)
