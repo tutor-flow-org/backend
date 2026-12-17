@@ -2,13 +2,17 @@
 
 from base64 import b64decode
 from dataclasses import dataclass
-from typing import Protocol, Literal
+from typing import Literal, Protocol
 from uuid import UUID
+
 from tutorflow.modules.assignments.domain.exceptions import AssignmentError
 from tutorflow.modules.assignments.domain.tests import QuestionSpec, InteractiveTest
 from tutorflow.modules.assignments.domain.attempts import TestAttempt
 from tutorflow.modules.assignments.domain.work import MaterialSnapshot
+
 from .contracts import Download, FileValidator
+
+MAX_PAGES = 12
 
 type PreparationMode = Literal["extract", "compose", "replace"]
 
@@ -46,7 +50,7 @@ EXTENSIONS = {
 
 
 async def validate_pages(pages: tuple[str, ...], validator: FileValidator, limit: int) -> None:
-    if not 1 <= len(pages) <= 12:
+    if not 1 <= len(pages) <= MAX_PAGES:
         raise AssignmentError("invalid_assignment_file")
     for page in pages:
         header, sep, encoded = page.partition(";base64,")

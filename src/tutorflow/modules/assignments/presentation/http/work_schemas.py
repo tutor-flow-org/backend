@@ -1,7 +1,7 @@
 """Раздельные HTTP-проекции выданной работы и закрытого содержимого преподавателя."""
 
 from datetime import datetime
-from tutorflow.modules.assignments.application.study import PreparationMode
+from tutorflow.modules.assignments.application.study import PreparationMode, MAX_PAGES
 from tutorflow.modules.assignments.presentation.http.test_schemas import QuestionSpecInput
 from typing import Annotated, Self
 from uuid import UUID
@@ -244,7 +244,7 @@ class PaperInput(Input):
     card_id: UUID
     work_id: UUID
     item_id: UUID
-    pages: Annotated[tuple[str, ...], Field(min_length=1, max_length=12)]
+    pages: Annotated[tuple[str, ...], Field(min_length=1, max_length=MAX_PAGES)]
 
 
 class TestReviewInput(Input):

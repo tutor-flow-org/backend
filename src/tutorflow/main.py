@@ -72,7 +72,6 @@ def preserve_schema_names(schema: dict[str, Any]) -> None:
             components[published] = components.pop(current)
             aliases[f"#/components/schemas/{current}"] = f"#/components/schemas/{published}"
 
-
     def rewrite(value: JsonValue) -> None:
         if isinstance(value, dict):
             if isinstance(reference := value.get("$ref"), str) and reference in aliases:
@@ -83,7 +82,6 @@ def preserve_schema_names(schema: dict[str, Any]) -> None:
         elif isinstance(value, list):
             for child in value:
                 rewrite(child)
-
 
     rewrite(schema)
 
@@ -143,11 +141,9 @@ def create_app(services: Services | None = None) -> FastAPI:
     application.include_router(router)
     application.include_router(monitoring_router(metrics, resolve_services))
 
-
     @application.get("/health")
     async def health() -> HealthStatus:
         return HealthStatus()
-
 
     @application.get("/ready")
     async def ready(request: Request) -> HealthStatus:
@@ -164,7 +160,6 @@ def create_app(services: Services | None = None) -> FastAPI:
 
         return HealthStatus()
 
-
     application.add_exception_handler(StarletteHTTPException, http_problem)
     application.add_exception_handler(RequestValidationError, validation_problem)
     application.add_exception_handler(IdentityError, identity_problem)
@@ -172,7 +167,6 @@ def create_app(services: Services | None = None) -> FastAPI:
     application.add_exception_handler(GroupError, group_problem)
     application.add_exception_handler(LessonError, lesson_problem)
     application.add_exception_handler(AssignmentError, assignment_problem)
-
 
     @application.middleware("http")
     async def prevent_api_caching(
@@ -185,7 +179,6 @@ def create_app(services: Services | None = None) -> FastAPI:
 
         return response
 
-
     assignment_policy = (
         services.assignments.policy if services is not None else AssignmentSettings().policy
     )
@@ -196,12 +189,14 @@ def create_app(services: Services | None = None) -> FastAPI:
         RequestBodyLimit,
         max_bytes=http_settings.max_request_body_bytes,
         route_limits={
-            ("POST", f"{PREFIX}/paper-submissions"): 20 * 1024 * 1024,
+            ("POST", f"{PREFIX}/paper-submissions"): http_settings.max_paper_json_bytes,
+            ("POST", f"{PREFIX}/assignment-agent/prepare"): assignment_json_limit,
             ("POST", f"{PREFIX}/assignment-files"): assignment_policy.max_file_bytes,
             ("POST", f"{PREFIX}/assignment-questions"): assignment_json_limit,
             ("POST", f"{PREFIX}/assignment-tests"): assignment_json_limit,
         },
         route_prefix_limits={
+            ("PUT", f"{PREFIX}/works/"): assignment_json_limit,
             ("PUT", f"{PREFIX}/assignment-questions/"): assignment_json_limit,
             ("PUT", f"{PREFIX}/assignment-tests/"): assignment_json_limit,
         },
