@@ -1,6 +1,6 @@
 """Сборка HTTP-маршрутов первой версии API."""
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends, HTTPException, Request
 
 from tutorflow.dependencies import (
     adult_access,
@@ -48,6 +48,11 @@ from tutorflow.modules.students.router import students_router
 
 
 PREFIX = "/api/v1"
+
+
+async def require_self_booking(request: Request) -> None:
+    if not request.app.state.self_booking_enabled:
+        raise HTTPException(404, "not_found")
 
 
 router = APIRouter(prefix=PREFIX)
@@ -102,7 +107,8 @@ router.include_router(lessons_router(lesson_services, teacher_access, student_ac
 router.include_router(series_router(series_services, teacher_access, student_access, adult_access))
 
 router.include_router(
-    availability_router(availability_services, teacher_access, student_access, adult_access)
+    availability_router(availability_services, teacher_access, student_access, adult_access),
+    dependencies=[Depends(require_self_booking)],
 )
 
 router.include_router(assignments_router(assignment_service, teacher_access))

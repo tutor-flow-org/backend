@@ -37,6 +37,11 @@ pytestmark = [
 ]
 
 
+@pytest.fixture(autouse=True)
+def enable_self_booking(monkeypatch):
+    monkeypatch.setenv("TUTORFLOW_HTTP_SELF_BOOKING_ENABLED", "true")
+
+
 def start_time():
     return (datetime.now(UTC) + timedelta(days=2)).replace(
         hour=10, minute=0, second=0, microsecond=0
