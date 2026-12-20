@@ -26,6 +26,7 @@ from tutorflow.modules.scheduling.application.lesson_contracts import (
     CalendarWarning,
     LessonCursor,
     LessonRevision,
+    PaymentMonth,
     SavedLessonRequest,
     TeachingPreferences,
 )
@@ -276,6 +277,57 @@ class PostgresLessonsRepository:
         return [
             payment_from_row(row, starts_at, title or subject)
             for row, starts_at, title, subject in rows
+        ]
+
+    async def payment_months(self, teacher_id: UUID) -> list[PaymentMonth]:
+        local_day = func.timezone(LessonRow.timezone, LessonRow.starts_at).cast(Date)
+        receipt_month = func.to_char(
+            func.coalesce(LessonPaymentRow.received_on, local_day), "YYYY-MM"
+        )
+        lesson_month = func.to_char(local_day, "YYYY-MM")
+        # Два независимых агрегата: несколько оплат за один урок не умножают число занятий.
+        receipts = (
+            select(
+                receipt_month.label("period"),
+                func.sum(LessonPaymentRow.received).label("amount"),
+                func.count().label("payments"),
+                literal(0).label("lessons"),
+            )
+            .select_from(LessonPaymentRow)
+            .join(LessonRow, LessonRow.id == LessonPaymentRow.lesson_id)
+            .where(LessonRow.teacher_id == teacher_id, ~LessonPaymentRow.deleted)
+            .group_by(receipt_month)
+        )
+        held = (
+            select(
+                lesson_month.label("period"),
+                literal(Decimal("0.00")).label("amount"),
+                literal(0).label("payments"),
+                func.count().label("lessons"),
+            )
+            .select_from(LessonRow)
+            .where(
+                LessonRow.teacher_id == teacher_id,
+                ~LessonRow.deleted,
+                ~LessonRow.cancelled,
+                LessonRow.outcome == CHARGEABLE_OUTCOME,
+            )
+            .group_by(lesson_month)
+        )
+        data = union_all(receipts, held).subquery()
+        rows = await self.db.execute(
+            select(
+                data.c.period,
+                func.sum(data.c.amount),
+                func.sum(data.c.payments),
+                func.sum(data.c.lessons),
+            )
+            .group_by(data.c.period)
+            .order_by(data.c.period)
+        )
+        return [
+            PaymentMonth(month, amount, int(payments), int(lessons))
+            for month, amount, payments, lessons in rows
         ]
 
     async def list_payment_history(

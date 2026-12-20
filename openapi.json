@@ -1613,6 +1613,13 @@
             ],
             "title": "Outcome",
             "type": "string"
+          },
+          "payments": {
+            "items": {
+              "$ref": "#/components/schemas/CompletionPayment"
+            },
+            "title": "Payments",
+            "type": "array"
           }
         },
         "required": [
@@ -1620,6 +1627,46 @@
           "outcome"
         ],
         "title": "CompletionInput",
+        "type": "object"
+      },
+      "CompletionPayment": {
+        "additionalProperties": false,
+        "properties": {
+          "amount": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Amount"
+          },
+          "card_id": {
+            "format": "uuid",
+            "title": "Card Id",
+            "type": "string"
+          },
+          "currency": {
+            "const": "RUB",
+            "default": "RUB",
+            "title": "Currency",
+            "type": "string"
+          },
+          "received_on": {
+            "format": "date",
+            "title": "Received On",
+            "type": "string"
+          }
+        },
+        "required": [
+          "amount",
+          "card_id",
+          "received_on"
+        ],
+        "title": "CompletionPayment",
         "type": "object"
       },
       "ConfirmationView": {
@@ -4725,6 +4772,21 @@
             "title": "Currency",
             "type": "string"
           },
+          "expected_balance": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Balance"
+          },
           "expected_revision": {
             "anyOf": [
               {
@@ -4755,6 +4817,34 @@
           "received_on"
         ],
         "title": "PaymentEntryInput",
+        "type": "object"
+      },
+      "PaymentMonthView": {
+        "properties": {
+          "lessons": {
+            "title": "Lessons",
+            "type": "integer"
+          },
+          "month": {
+            "title": "Month",
+            "type": "string"
+          },
+          "payments": {
+            "title": "Payments",
+            "type": "integer"
+          },
+          "received": {
+            "title": "Received",
+            "type": "string"
+          }
+        },
+        "required": [
+          "month",
+          "received",
+          "payments",
+          "lessons"
+        ],
+        "title": "PaymentMonthView",
         "type": "object"
       },
       "PreferencesInput": {
@@ -19134,6 +19224,152 @@
           }
         },
         "summary": "History",
+        "tags": [
+          "Занятия",
+          "Оплаты занятий"
+        ]
+      }
+    },
+    "/api/v1/lesson-payment-months": {
+      "get": {
+        "operationId": "months_api_v1_lesson_payment_months_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PaymentMonthView"
+                  },
+                  "title": "Response Months Api V1 Lesson Payment Months Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "405": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Method Not Allowed"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Request Entity Too Large"
+          },
+          "415": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Months",
         "tags": [
           "Занятия",
           "Оплаты занятий"

@@ -175,3 +175,60 @@ async def test_partial_payments_remain_across_months_and_replays_do_not_double_b
         assert (await client.get(history, params=january)).json()["items"][0]["received"][
             "amount"
         ] == "550.00"
+
+
+@pytest.mark.anyio
+async def test_completion_and_receipts_are_atomic_and_months_are_private(database, inbox):
+    clock = [datetime(2027, 1, 31, 10, tzinfo=UTC)]
+    services = await build_services(
+        database, IDENTITY_SECRET, inbox, secure_cookie=True, lesson_clock=lambda: clock[0]
+    )
+    report = f"{BASE}/lesson-payment-months"
+    async with client_for(services) as client, client_for(services) as stranger:
+        headers = await teacher(client, inbox, "income-owner@example.com")
+        await teacher(stranger, inbox, "income-other@example.com")
+        people = [await card(client, headers) for _ in range(2)]
+        lesson = await create_lesson(
+            client,
+            headers,
+            lesson_body(
+                starts_at=(clock[0] + timedelta(hours=1)).isoformat(),
+                participants=[
+                    {"card_id": item["id"], "price": {"amount": "1000"}} for item in people
+                ],
+            ),
+        )
+        clock[0] += timedelta(days=1)
+        path = f"{BASE}/lessons/{lesson['id']}"
+        payments = [
+            {"card_id": person["id"], "amount": "500.25", "received_on": "2027-02-01"}
+            for person in people
+        ]
+        body = {"outcome": "held", "expected_version": 1, "payments": payments}
+        invalid = body | {"attendance": [{"card_id": people[1]["id"], "attendance": "absent"}]}
+        assert (
+            await client.post(f"{path}/completion", json=invalid, headers=headers)
+        ).status_code == 409
+        assert (await client.get(report)).json() == []
+        saved = await client.post(f"{path}/completion", json=body, headers=headers)
+        assert saved.status_code == 200, saved.text
+        assert (
+            await client.post(f"{path}/completion", json=body, headers=headers)
+        ).status_code == 409
+        assert (await stranger.get(report)).json() == []
+        assert (await client.get(report)).json() == [
+            {"month": "2027-01", "received": "0.00", "lessons": 1, "payments": 0},
+            {"month": "2027-02", "received": "1000.50", "lessons": 0, "payments": 2},
+        ]
+        first = (await client.get(f"{path}/payments")).json()["items"][0]
+        entry = f"{path}/payments/{first['card_id']}/entries"
+        stale = {"amount": "499.75", "expected_balance": "1000", "received_on": "2027-02-01"}
+        assert (
+            await client.put(f"{entry}/{uuid4()}", json=stale, headers=headers)
+        ).status_code == 409
+        assert (
+            await client.delete(
+                f"{entry}/{first['id']}", params={"expected_revision": 1}, headers=headers
+            )
+        ).status_code == 204
+        assert (await client.get(report)).json()[1]["received"] == "500.25"
