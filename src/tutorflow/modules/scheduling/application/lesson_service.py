@@ -7,6 +7,7 @@ from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from hashlib import sha256
 from uuid import UUID, uuid4
+from zoneinfo import ZoneInfo
 
 from tutorflow.modules.identity import Actor, Role
 from tutorflow.modules.scheduling.application.lesson_contracts import (
@@ -22,6 +23,7 @@ from tutorflow.modules.scheduling.application.lesson_contracts import (
     OwnLesson,
     ParticipantDraft,
     PaymentEntryDraft,
+    PaymentMonth,
     PreferencesPatch,
     TeachingPreferences,
 )
@@ -649,6 +651,7 @@ class LessonCompletionService:
         outcome: LessonOutcome,
         attendance: dict[UUID, Attendance],
         notes: str | None,
+        payments: dict[UUID, tuple[LessonPrice, date]] | None = None,
     ) -> LessonResult:
         async with self.persistence.transaction() as unit:
             initial = await owned_lesson(unit, actor, lesson_id)
@@ -661,6 +664,39 @@ class LessonCompletionService:
             current = await owned_lesson(unit, actor, lesson_id, lock=True)
             now = self.clock()
             changed = current.complete(outcome, attendance, notes, now, expected_version)
+
+            if payments:
+                if (
+                    current.outcome is not LessonOutcome.UNRECORDED
+                    or await unit.lessons.list_payments(
+                        actor.account_id, None, None, None, 1, lesson_id
+                    )
+                ):
+                    raise LessonError("lesson_payment_conflict")
+
+                for card_id, (amount, day) in payments.items():
+                    if day > now.astimezone(ZoneInfo(actor.timezone or "UTC")).date():
+                        raise LessonError("invalid_lesson_completion")
+
+                    participant = changed.charge_participant(card_id)
+
+                    if amount.amount > participant.price.amount:
+                        raise LessonError("invalid_lesson_price")
+
+                    payment = LessonPayment(
+                        uuid4(),
+                        lesson_id,
+                        card_id,
+                        participant.name,
+                        changed.conditions.starts_at,
+                        amount,
+                        day,
+                        legacy=False,
+                        lesson_title=changed.conditions.title or changed.conditions.subject,
+                    )
+
+                    if not await unit.lessons.add_payment_entry(payment):
+                        raise LessonError("lesson_payment_conflict")
 
             await unit.lessons.save(changed)
             await unit.lessons.mark_exception(changed.id)
@@ -1213,6 +1249,12 @@ class LessonPaymentService:
         async with self.persistence.transaction() as unit:
             return await unit.lessons.list_receivables(actor.account_id, after, limit + 1)
 
+    async def payment_months(self, actor: Actor) -> list[PaymentMonth]:
+        require_teacher(actor)
+
+        async with self.persistence.transaction() as unit:
+            return await unit.lessons.payment_months(actor.account_id)
+
     async def unpaid_lesson_count(self, actor: Actor) -> int:
         require_teacher(actor)
 
@@ -1256,6 +1298,20 @@ class LessonPaymentService:
                 raise LessonError("lesson_payment_date_required")
 
             participant = lesson.charge_participant(card_id)
+
+            if draft.expected_balance is not None:
+                rows = await unit.lessons.list_receivables(
+                    actor.account_id, None, self.policy.max_participants, lesson_id
+                )
+                balance = next((row.balance for row in rows if row.card_id == card_id), None)
+
+                if (
+                    balance is None
+                    or balance != draft.expected_balance
+                    or draft.amount.amount > balance
+                ):
+                    raise LessonError("lesson_payment_conflict")
+
             payment = LessonPayment(
                 payment_id,
                 lesson_id,

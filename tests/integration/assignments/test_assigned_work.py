@@ -46,6 +46,75 @@ async def detail(client, work_id):
     return response.json()
 
 
+@pytest.mark.br_131
+async def test_material_library_access_and_private_marks(client, inbox, services):
+    headers = await teacher(client, inbox, "library@example.com")
+    a, b = await card(client, headers), await card(client, headers)
+    batch = await assign(
+        client,
+        headers,
+        card_ids=[a["id"], b["id"]],
+        subject="Русский язык",
+        library_only=True,
+        items=[{"material": {"title": "Словарь", "text": "Надеть пальто"}}],
+    )
+    ids = {w["card_id"]: w["id"] for w in batch["works"]}
+    item = batch["item_ids"][0]
+    path = f"{BASE}/me/teachers/{a['id']}/works"
+
+
+    def mark(work):
+        return f"{path}/{work}/items/{item}/library"
+
+
+    url = mark(ids[a["id"]])
+
+
+    async def current(account):
+        work = (await account.get(path)).json()["items"][0]
+
+        assert work["library_only"] and work["subject"] == "Русский язык"
+        assert work["materials"][0]["title"] == "Словарь"
+
+        return work["materials"][0]
+
+
+    async with client_for(services) as student:
+        auth = await signup(
+            student,
+            inbox,
+            await invitation(client, headers, a["id"]),
+            "library-student@example.com",
+        )
+
+        assert not (await current(student))["opened"]
+        assert (
+            await student.put(mark(ids[b["id"]]), json={"favorite": True}, headers=auth)
+        ).status_code == 404
+
+        for changes in ({"favorite": True}, {"opened": True}, {"opened": True}):
+            assert (await student.put(url, json=changes, headers=auth)).status_code == 204
+
+        saved = await current(student)
+
+        assert saved["favorite"] and saved["opened"]
+        assert (await student.put(url, json={"favorite": False}, headers=auth)).status_code == 204
+        assert not (await current(student))["favorite"] and (await current(student))["opened"]
+        assert (
+            await client.delete(f"{BASE}/students/cards/{a['id']}/connection", headers=headers)
+        ).status_code == 204
+        assert (await student.put(url, json={"favorite": True}, headers=auth)).status_code == 404
+
+    async with client_for(services) as replacement:
+        await signup(
+            replacement,
+            inbox,
+            await invitation(client, headers, a["id"]),
+            "library-new@example.com",
+        )
+        assert not (await current(replacement))["opened"]
+
+
 async def test_work_creation_batches_recipients_items_and_shared_file(client, inbox, database):
     headers = await teacher(client, inbox, "batch-works@example.com")
     cards = [await card(client, headers) for _ in range(20)]
@@ -495,6 +564,13 @@ async def test_snapshots_files_opening_and_current_student_history(
 
         assert closed.status_code == 200, closed.text
         assert closed.json()["items"] is None and not closed.json()["files"]
+        assert not closed.json()["materials"]
+
+        mark_url = f"{path}/items/{first_item}/library"
+
+        assert (
+            await student.put(mark_url, json={"opened": True}, headers=student_headers)
+        ).status_code == 403
         assert (await student.get(file_path)).status_code == 403
 
         now += timedelta(hours=2)
@@ -502,6 +578,17 @@ async def test_snapshots_files_opening_and_current_student_history(
 
         assert opened.status_code == 200, opened.text
         assert opened.json()["items"][0]["material"]["text"] == "Original"
+        assert [m["item_id"] for m in opened.json()["materials"]] == [
+            first_item,
+            batch["item_ids"][2],
+        ]
+        assert opened.json()["materials"][0]["filename"] == "task.txt"
+
+        test_url = f"{path}/items/{batch['item_ids'][1]}/library"
+
+        assert (
+            await student.put(test_url, json={"opened": True}, headers=student_headers)
+        ).status_code == 404
         assert all(
             key not in opened.text
             for key in [
@@ -620,7 +707,9 @@ async def test_lesson_snapshot_recipients_support_exclusions(database, inbox):
     async with client_for(services) as client:
         headers = await teacher(client, inbox, "works@example.com")
         a, b = await card(client, headers), await card(client, headers)
-        lesson = await create_lesson(client, headers, lesson_body([a["id"], b["id"]]))
+        lesson = await create_lesson(
+            client, headers, lesson_body([a["id"], b["id"]], subject="Алгебра")
+        )
         clock[0] += timedelta(days=3)
         completed = await client.post(
             f"{BASE}/lessons/{lesson['id']}/completion",
@@ -660,6 +749,7 @@ async def test_lesson_snapshot_recipients_support_exclusions(database, inbox):
         )
 
         assert len(batch["works"]) == 1
+        assert batch["works"][0]["subject"] == "Алгебра"
         assert batch["works"][0]["card_id"] == a["id"]
         assert batch["works"][0]["lesson_id"] == lesson["id"]
 
@@ -888,7 +978,17 @@ async def test_review_publication_restricts_results_and_preserves_snapshot(clien
                 headers=pupil_headers,
             )
         ).status_code == 200
-        assert (await client.get(f"{BASE}/work-reviews")).json()["items"][0]["id"] == work_id
+
+        queue = (await client.get(f"{BASE}/work-reviews")).json()["items"]
+
+        assert queue[0]["id"] == work_id
+
+        summary = queue[0]["reviews"][0]
+
+        assert summary["graded"] == summary["automatic"] == 1
+        assert summary["total"] == 2 and summary["maximum"] == 4
+        assert "answers" not in summary and "answer_key" not in summary
+        assert not summary["published"]
         assert (await pupil.get(path)).json()["items"][0]["result"] is None
         assert (await adult.get(result_path)).json()["items"] == []
 
@@ -916,6 +1016,11 @@ async def test_review_publication_restricts_results_and_preserves_snapshot(clien
             await adult.put(review_path, json=command, headers=adult_headers)
         ).status_code == 403
 
+        rows = (await client.get(f"{BASE}/works")).json()["items"]
+        pending = next(row for row in rows if row["id"] == work_id)["progress"][0]
+
+        assert pending["points"] is None and pending["maximum_points"] is None
+
         published = await client.put(review_path, json=command, headers=headers)
 
         assert published.status_code == 200, published.text
@@ -925,7 +1030,10 @@ async def test_review_publication_restricts_results_and_preserves_snapshot(clien
         progress = next(row for row in rows if row["id"] == work_id)["progress"][0]
 
         assert progress["submitted_at"] and progress["published_at"]
+        assert progress["started"] and not progress["paper"]
+        assert not progress["has_unpublished_changes"]
         assert progress["questions"] == []
+        assert progress["points"] == 3 and progress["maximum_points"] == 4
         assert (await client.put(review_path, json=command, headers=headers)).status_code == 409
 
         for account, role in ((pupil, "student"), (adult, "adult")):
@@ -940,6 +1048,11 @@ async def test_review_publication_restricts_results_and_preserves_snapshot(clien
 
         assert (await client.get(f"{BASE}/work-reviews")).json()["items"] == []
 
+        history = (await client.get(f"{BASE}/work-reviews?pending=false")).json()["items"]
+        final = history[0]["reviews"][0]
+
+        assert final["published"] and final["points"] == 3 and final["graded"] == 2
+
         response = await pupil.get(path)
         result = response.json()["items"][0]["result"]
 
@@ -952,3 +1065,104 @@ async def test_review_publication_restricts_results_and_preserves_snapshot(clien
 
         assert observer.json()["items"][0]["results"][0]["points"] == 3
         assert "Мой ответ" not in observer.text and "correct_indices" not in observer.text
+
+
+@pytest.mark.br_117
+async def test_short_answer_queue_keeps_keys_private_until_explicit_publication(
+    client, services, inbox
+):
+    headers = await teacher(client, inbox, "review-keys@example.com")
+    recipient = await card(client, headers)
+    token = await invitation(client, headers, recipient["id"])
+    test = await create_test(
+        client,
+        headers,
+        items=[
+            {
+                "question": {
+                    "text": "Полторы единицы",
+                    "answer_type": "short",
+                    "answer_key": "1,5\nполтора",
+                }
+            },
+            {
+                "question": {
+                    "text": "Столица",
+                    "answer_type": "short",
+                    "answer_key": "Нью-Дели\nNew Delhi",
+                }
+            },
+            {"question": {"text": "Пароним", "answer_type": "short"}},
+        ],
+    )
+    batch = await assign(
+        client, headers, card_ids=[recipient["id"]], items=[{"test_id": test["id"]}]
+    )
+    work_id = batch["works"][0]["id"]
+    item_id = batch["item_ids"][0]
+    path = f"{BASE}/me/teachers/{recipient['id']}/works/{work_id}"
+    url = f"{path}/items/{item_id}/test-attempt"
+    review_path = f"{BASE}/works/{work_id}/items/{item_id}/review"
+    first, second, manual = [q["id"] for q in test["items"]]
+
+    async with client_for(services) as pupil:
+        auth = await signup(pupil, inbox, token, "short-pupil@example.com")
+        attempt = (await pupil.post(url, headers=auth)).json()
+
+        for key, answer in ((first, "1.5"), (second, "new    DELHI"), (manual, "надел")):
+            saved = await pupil.put(
+                f"{url}/answers/{key}",
+                headers=auth,
+                json={"revision": attempt["revision"], "answer": answer},
+            )
+
+            assert saved.status_code == 200
+
+            attempt = saved.json()
+
+        submit = await pupil.post(
+            f"{url}/submit", headers=auth, json={"revision": attempt["revision"]}
+        )
+
+        assert submit.status_code == 200
+        assert "answer_key" not in (await pupil.get(path)).text
+
+        queue = (await client.get(f"{BASE}/work-reviews")).json()["items"][0]["reviews"][0]
+
+        assert queue["graded"] == queue["automatic"] == queue["points"] == 2
+        assert queue["total"] == 3 and not queue["published"]
+
+        submitted = (await detail(client, work_id))["items"][0]["submission"]
+
+        assert submitted["automatic_points"] == {first: 1, second: 1}
+
+        command = {"revision": 0, "publish": True, "manual_points": {}}
+        incomplete = await client.put(review_path, json=command, headers=headers)
+
+        assert incomplete.json()["code"] == "work_review_incomplete"
+
+        draft = await client.put(
+            review_path,
+            json={**command, "manual_points": {manual: 1}, "publish": False},
+            headers=headers,
+        )
+
+        assert draft.status_code == 200
+        assert (await pupil.get(path)).json()["items"][0]["result"] is None
+
+        row = (await client.get(f"{BASE}/work-reviews")).json()["items"][0]["reviews"][0]
+
+        assert row["graded"] == 3 and not row["published"]
+
+        published = await client.put(
+            review_path,
+            json={**command, "revision": 1, "manual_points": {manual: 1, first: 0}},
+            headers=headers,
+        )
+
+        assert published.status_code == 200
+
+        result = (await pupil.get(path)).json()["items"][0]["result"]
+
+        assert result["points"] == 2
+        assert result["keys"][first]["answer_key"] == "1,5\nполтора"

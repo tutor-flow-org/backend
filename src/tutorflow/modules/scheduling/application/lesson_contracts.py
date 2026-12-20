@@ -125,6 +125,15 @@ class PaymentEntryDraft:
     amount: LessonPrice
     received_on: date | None
     expected_revision: int | None
+    expected_balance: Decimal | None = None
+
+
+@dataclass(frozen=True)
+class PaymentMonth:
+    month: str
+    received: Decimal
+    payments: int
+    lessons: int
 
 
 class LessonsRepository(Protocol):
@@ -154,6 +163,8 @@ class LessonsRepository(Protocol):
     async def save_payment(self, payment: LessonPayment) -> None: ...
 
     async def remove_payment(self, lesson_id: UUID, card_id: UUID) -> None: ...
+
+    async def payment_months(self, teacher_id: UUID) -> list[PaymentMonth]: ...
 
     async def list_payment_history(
         self, teacher_id: UUID, start: date, end: date, after_id: UUID | None, limit: int

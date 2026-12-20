@@ -190,6 +190,7 @@ def create_app(services: Services | None = None) -> FastAPI:
         services.assignments.policy if services is not None else AssignmentSettings().policy
     )
     http_settings = HttpSettings()
+    application.state.self_booking_enabled = http_settings.self_booking_enabled
     assignment_json_limit = http_settings.max_assignment_json_bytes
 
     application.add_middleware(

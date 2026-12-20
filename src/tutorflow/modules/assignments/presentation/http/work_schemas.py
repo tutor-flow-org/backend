@@ -1,5 +1,6 @@
 """Раздельные HTTP-проекции выданной работы и закрытого содержимого преподавателя."""
 
+import re
 from datetime import datetime
 from typing import Annotated, Self
 from uuid import UUID
@@ -126,6 +127,8 @@ class WorkInput(Input):
     opens_at: datetime | None = None
     due_at: datetime | None = None
     allow_late: bool = True
+    subject: Title | None = None
+    library_only: bool = False
 
     def to_draft(self) -> WorkDraft:
         return WorkDraft(
@@ -139,6 +142,8 @@ class WorkInput(Input):
             self.opens_at,
             self.due_at,
             self.allow_late,
+            self.subject,
+            self.library_only,
         )
 
 
@@ -450,6 +455,8 @@ class StudentItemView(BaseModel):
 
 
 class WorkSummary(BaseModel):
+    subject: str | None = None
+    library_only: bool = False
     id: UUID
     card_id: UUID
     lesson_id: UUID | None
@@ -466,6 +473,8 @@ class WorkSummary(BaseModel):
             id=work.id,
             card_id=work.card_id,
             lesson_id=work.lesson_id,
+            subject=work.subject,
+            library_only=work.library_only,
             title=work.title,
             created_at=work.created_at,
             opens_at=work.opens_at,
@@ -484,11 +493,17 @@ class QuestionProgress(BaseModel):
 
 
 class TestProgress(BaseModel):
+    paper: bool = False
+    started: bool = False
+    has_unpublished_changes: bool = False
+    exam_codes: tuple[str, ...] = ()
     item_id: UUID
     title: str
     submitted_at: datetime | None
     published_at: datetime | None
     questions: list[QuestionProgress]
+    points: int | None = None
+    maximum_points: int | None = None
 
     @classmethod
     def from_item(
@@ -507,11 +522,24 @@ class TestProgress(BaseModel):
 
         return cls(
             item_id=item.id,
+            paper=item.paper,
+            started=item.started_at is not None,
+            has_unpublished_changes=item.review is not None
+            and (published is None or published.revision != item.review.revision),
+            exam_codes=tuple(
+                q.spec.source.removeprefix("ФИПИ ЕГЭ · ")
+                for q in ordered
+                if include_questions
+                and q.spec.source
+                and re.fullmatch("ФИПИ ЕГЭ · [0-9A-F]{6}", q.spec.source)
+            ),
             title=test.title,
             submitted_at=item.attempt.submission_time(now, work.cancelled_at)
             if item.attempt
             else None,
             published_at=published.published_at if published else None,
+            points=sum(published.points.values()) if published else None,
+            maximum_points=sum(q.spec.points for q in test.items) if published else None,
             questions=[
                 QuestionProgress(
                     id=q.id,
@@ -549,6 +577,71 @@ class TeacherWorkSummary(WorkSummary):
         return cls(**WorkSummary.from_work(work).model_dump(), batch_id=work.batch_id)
 
 
+class ReviewStatus(BaseModel):
+    item_id: UUID
+    title: str
+    paper: bool
+    submitted_at: datetime
+    published: bool
+    graded: int
+    total: int
+    points: int
+    maximum: int
+    automatic: int
+
+
+class ReviewQueueWork(TeacherWorkSummary):
+    teacher_id: UUID
+    reviews: list[ReviewStatus]
+
+    @classmethod
+    def for_review(cls, work: Work, now: datetime, pending: bool) -> Self:
+        rows: list[ReviewStatus] = []
+
+        for item in work.items:
+            test = item.snapshot
+            attempt = item.attempt
+
+            if not isinstance(test, InteractiveTest) or not attempt:
+                continue
+
+            submitted = attempt.submission_time(now, work.cancelled_at)
+            review = item.review
+            published = review.published if review else None
+            current = bool(published and review and published.revision == review.revision)
+
+            if not submitted or (pending and current):
+                continue
+
+            automatic = attempt.review_points(test, paper=item.paper)
+            manual = review.manual_points if review else {}
+            scores = automatic | manual
+
+            if published and current:
+                scores = published.points
+
+            rows.append(
+                ReviewStatus(
+                    item_id=item.id,
+                    title=test.title,
+                    paper=item.paper,
+                    submitted_at=submitted,
+                    published=current,
+                    graded=len(scores),
+                    total=len(test.items),
+                    points=sum(scores.values()),
+                    maximum=sum(q.spec.points for q in test.items),
+                    automatic=len(automatic.keys() - manual.keys()),
+                )
+            )
+
+        return cls(
+            **TeacherWorkSummary.from_work(work).model_dump(),
+            teacher_id=work.teacher_id,
+            reviews=rows,
+        )
+
+
 class AdultWorkResults(BaseModel):
     id: UUID
     title: str
@@ -582,32 +675,110 @@ class TeacherWorkDetail(TeacherWorkSummary):
         )
 
 
+class StudentNextTest(BaseModel):
+    paper: bool = False
+    item_id: UUID
+    started: bool
+    answered: int
+    total: int
+
+
+class StudentScore(PublishedScore):
+    item_id: UUID
+
+
+class MaterialMarkInput(Input):
+    opened: bool = False
+    favorite: bool | None = None
+
+
+class StudentMaterialSummary(BaseModel):
+    item_id: UUID
+    title: str
+    filename: str | None
+    media_type: str | None
+    has_links: bool
+    opened: bool
+    favorite: bool
+
+
+def library_items(detail: WorkDetail) -> list[StudentMaterialSummary]:
+    if not detail.content_visible or detail.work.cancelled_at is not None:
+        return []
+
+    files = {f.id: f for f in detail.files}
+    result: list[StudentMaterialSummary] = []
+
+    for item in detail.work.items:
+        if not isinstance(item.snapshot, MaterialSnapshot):
+            continue
+
+        file = files.get(item.file_ids[0]) if item.file_ids else None
+        mark = detail.marks.get(item.id)
+
+        result.append(
+            StudentMaterialSummary(
+                item_id=item.id,
+                title=item.snapshot.title,
+                filename=file.filename if file else None,
+                media_type=file.media_type if file else None,
+                has_links=bool(item.snapshot.content.links),
+                opened=mark.opened if mark else False,
+                favorite=mark.favorite if mark else False,
+            )
+        )
+
+    return result
+
+
 class StudentWorkSummary(WorkSummary):
+    materials: list[StudentMaterialSummary] = Field(default_factory=list[StudentMaterialSummary])
     archived: bool
     content_visible: bool
     tests_submitted: int = 0
     tests_published: int = 0
+    next_test: StudentNextTest | None = None
+    latest_result: StudentScore | None = None
 
     @classmethod
     def from_detail(cls, detail: WorkDetail) -> Self:
-        submitted = [
-            item
-            for item in detail.work.items
-            if detail.content_visible
-            and item.attempt is not None
-            and item.attempt.student_id == detail.student_id
-            and item.attempt.submission_time(detail.observed_at, detail.work.cancelled_at)
-            is not None
-        ]
+        submitted = 0
+        scores: list[StudentScore] = []
+        next_test: StudentNextTest | None = None
+
+        for item in detail.work.items:
+            if not detail.content_visible or not isinstance(item.snapshot, InteractiveTest):
+                continue
+
+            attempt = item.attempt
+
+            if attempt and attempt.student_id != detail.student_id:
+                continue
+
+            if attempt and attempt.submission_time(detail.observed_at, detail.work.cancelled_at):
+                submitted += 1
+                score = PublishedScore.from_item(item)
+
+                if score:
+                    scores.append(StudentScore(item_id=item.id, **score.model_dump()))
+            elif not next_test or (attempt and not next_test.started):
+                next_test = StudentNextTest(
+                    paper=item.paper,
+                    item_id=item.id,
+                    started=attempt is not None,
+                    answered=len(attempt.answers) if attempt else 0,
+                    total=len(item.snapshot.items),
+                )
 
         return cls(
             **WorkSummary.from_work(detail.work).model_dump(),
             archived=detail.archived,
             content_visible=detail.content_visible,
-            tests_submitted=len(submitted),
-            tests_published=sum(
-                item.review is not None and item.review.published is not None for item in submitted
-            ),
+            materials=library_items(detail),
+            tests_submitted=submitted,
+            tests_published=len(scores),
+            next_test=next_test,
+            latest_result=max(scores, key=lambda score: score.published_at, default=None),
         )
 
 

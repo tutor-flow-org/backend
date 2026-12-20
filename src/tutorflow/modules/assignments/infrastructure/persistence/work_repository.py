@@ -7,8 +7,10 @@ from itertools import batched
 from uuid import UUID
 
 from sqlalchemy import DateTime, delete, insert, or_, select, update
+from sqlalchemy.dialects.postgresql import insert as pg_insert
 
 from tutorflow.modules.assignments.application.contracts import Download
+from tutorflow.modules.assignments.application.work_contracts import MaterialMark
 from tutorflow.modules.assignments.domain.attempts import TestAttempt
 from tutorflow.modules.assignments.domain.exceptions import AssignmentError
 from tutorflow.modules.assignments.domain.reviews import PublishedReview, TestReview
@@ -24,6 +26,7 @@ from tutorflow.modules.assignments.infrastructure.persistence.test_repository im
 )
 from tutorflow.modules.assignments.infrastructure.persistence.work_models import (
     MaterialData,
+    MaterialMarkRow,
     TestAttemptData,
     TestReviewData,
     WorkFileRow,
@@ -71,6 +74,7 @@ def decode_attempt(data: TestAttemptData | None) -> TestAttempt | None:
         },
         data["revision"],
         datetime.fromisoformat(data["submitted_at"]) if data["submitted_at"] is not None else None,
+        normalized_keys=data.get("normalized_keys", False),
     )
 
 
@@ -135,6 +139,49 @@ def decode_item(row: WorkItemRow) -> WorkItem:
 
 
 class PostgresWorkRepository(PostgresTestsRepository):
+    async def material_marks(
+        self, student_id: UUID, work_ids: list[UUID]
+    ) -> dict[UUID, dict[UUID, MaterialMark]]:
+        if not work_ids:
+            return {}
+
+        rows = await self.db.scalars(
+            select(MaterialMarkRow).where(
+                MaterialMarkRow.student_id == student_id, MaterialMarkRow.work_id.in_(work_ids)
+            )
+        )
+        result: dict[UUID, dict[UUID, MaterialMark]] = defaultdict(dict)
+
+        for row in rows:
+            result[row.work_id][row.item_id] = MaterialMark(row.opened, row.favorite)
+
+        return result
+
+    async def mark_material(
+        self, student_id: UUID, work_id: UUID, item_id: UUID, opened: bool, favorite: bool | None
+    ) -> None:
+        changes: dict[str, bool] = {}
+
+        if opened:
+            changes["opened"] = True
+
+        if favorite is not None:
+            changes["favorite"] = favorite
+
+        await self.db.execute(
+            pg_insert(MaterialMarkRow)
+            .values(
+                student_id=student_id,
+                work_id=work_id,
+                item_id=item_id,
+                opened=opened,
+                favorite=bool(favorite),
+            )
+            .on_conflict_do_update(
+                index_elements=["work_id", "item_id", "student_id"], set_=changes
+            )
+        )
+
     async def _works(self, rows: Sequence[WorkRow]) -> list[Work]:
         if not rows:
             return []
@@ -163,6 +210,8 @@ class PostgresWorkRepository(PostgresTestsRepository):
                 row.allow_late,
                 tuple(items[row.id]),
                 row.cancelled_at,
+                row.subject,
+                row.library_only,
             )
             for row in rows
         ]
@@ -178,6 +227,8 @@ class PostgresWorkRepository(PostgresTestsRepository):
                         teacher_id=work.teacher_id,
                         card_id=work.card_id,
                         lesson_id=work.lesson_id,
+                        subject=work.subject,
+                        library_only=work.library_only,
                         title=work.title,
                         created_at=work.created_at,
                         opens_at=work.opens_at,
@@ -382,6 +433,11 @@ class PostgresWorkRepository(PostgresTestsRepository):
             raise AssignmentError("work_conflict")
 
         await self.db.execute(
+            delete(MaterialMarkRow).where(
+                MaterialMarkRow.work_id == work.id, MaterialMarkRow.item_id == item.id
+            )
+        )
+        await self.db.execute(
             delete(WorkFileRow).where(
                 WorkFileRow.work_id == work.id,
                 WorkFileRow.item_id == item.id,
@@ -417,6 +473,7 @@ class PostgresWorkRepository(PostgresTestsRepository):
                 for key, answer in attempt.answers.items()
             },
             "revision": attempt.revision,
+            "normalized_keys": attempt.normalized_keys,
             "submitted_at": attempt.submitted_at.isoformat() if attempt.submitted_at else None,
         }
 

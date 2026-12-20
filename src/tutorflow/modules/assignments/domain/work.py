@@ -91,6 +91,8 @@ class Work:
     allow_late: bool
     items: tuple[WorkItem, ...]
     cancelled_at: datetime | None = None
+    subject: str | None = None
+    library_only: bool = False
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "title", clean_text(self.title, TITLE_MAX_LENGTH, required=True))
@@ -109,6 +111,15 @@ class Work:
             object.__setattr__(self, "cancelled_at", utc_time(self.cancelled_at))
 
         if not self.items or len(self.items) > MAX_WORK_ITEMS:
+            raise AssignmentError("invalid_work")
+
+        if self.subject is not None:
+            object.__setattr__(self, "subject", clean_text(self.subject, 4000) or None)
+
+        if self.library_only and (
+            self.due_at is not None
+            or any(isinstance(i.snapshot, InteractiveTest) for i in self.items)
+        ):
             raise AssignmentError("invalid_work")
 
         unique_ids(tuple(item.id for item in self.items), MAX_WORK_ITEMS)

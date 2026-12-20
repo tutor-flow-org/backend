@@ -133,6 +133,7 @@ class TestInput(Input):
 
 
 class QuestionPreview(BaseModel):
+    exam_number: int | None = None
     id: UUID
     text: str
     links: tuple[str, ...]
@@ -146,6 +147,7 @@ class QuestionPreview(BaseModel):
 
         return cls(
             id=item_id,
+            exam_number=spec.exam_number,
             text=content.text if content else "",
             links=content.links if content else (),
             file_ids=content.file_ids if content else (),
@@ -213,6 +215,7 @@ class TestPreview(BaseModel):
             items=tuple(
                 QuestionPreview(
                     id=item.id,
+                    exam_number=item.exam_number,
                     text=item.content.text if item.content else "",
                     links=item.content.links if item.content else (),
                     file_ids=item.content.file_ids if item.content else (),

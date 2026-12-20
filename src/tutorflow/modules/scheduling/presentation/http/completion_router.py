@@ -1,6 +1,7 @@
 """Преподавательский API завершения и очереди необработанных занятий."""
 
 from collections.abc import Awaitable, Callable
+from datetime import date
 from typing import Annotated, Literal
 from uuid import UUID
 
@@ -17,6 +18,7 @@ from tutorflow.modules.scheduling.presentation.http.lesson_schemas import (
     Input,
     LessonOperationView,
     LessonView,
+    Price,
 )
 
 
@@ -25,7 +27,13 @@ class AttendanceInput(Input):
     attendance: Attendance
 
 
+class CompletionPayment(Price):
+    card_id: UUID
+    received_on: date
+
+
 class CompletionInput(Input):
+    payments: list[CompletionPayment] = Field(default_factory=list[CompletionPayment])
     expected_version: Annotated[int, Field(ge=1)]
     outcome: Literal["held", "not_held"]
     attendance: list[AttendanceInput] = Field(default_factory=list[AttendanceInput])
@@ -55,7 +63,9 @@ def completion_router(
 
         attendance = {item.card_id: item.attendance for item in command.attendance}
 
-        if len(attendance) != len(command.attendance):
+        payments = {item.card_id: (item.to_price(), item.received_on) for item in command.payments}
+
+        if len(attendance) != len(command.attendance) or len(payments) != len(command.payments):
             raise LessonError("invalid_lesson_completion")
 
         return LessonOperationView.from_result(
@@ -66,6 +76,7 @@ def completion_router(
                 LessonOutcome(command.outcome),
                 attendance,
                 command.notes,
+                payments,
             )
         )
 

@@ -629,6 +629,17 @@
             ],
             "title": "Criteria"
           },
+          "exam_number": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Exam Number"
+          },
           "explanation": {
             "anyOf": [
               {
@@ -1613,6 +1624,13 @@
             ],
             "title": "Outcome",
             "type": "string"
+          },
+          "payments": {
+            "items": {
+              "$ref": "#/components/schemas/CompletionPayment"
+            },
+            "title": "Payments",
+            "type": "array"
           }
         },
         "required": [
@@ -1620,6 +1638,46 @@
           "outcome"
         ],
         "title": "CompletionInput",
+        "type": "object"
+      },
+      "CompletionPayment": {
+        "additionalProperties": false,
+        "properties": {
+          "amount": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Amount"
+          },
+          "card_id": {
+            "format": "uuid",
+            "title": "Card Id",
+            "type": "string"
+          },
+          "currency": {
+            "const": "RUB",
+            "default": "RUB",
+            "title": "Currency",
+            "type": "string"
+          },
+          "received_on": {
+            "format": "date",
+            "title": "Received On",
+            "type": "string"
+          }
+        },
+        "required": [
+          "amount",
+          "card_id",
+          "received_on"
+        ],
+        "title": "CompletionPayment",
         "type": "object"
       },
       "ConfirmationView": {
@@ -1854,6 +1912,52 @@
           "due_at"
         ],
         "title": "DeadlineInput",
+        "type": "object"
+      },
+      "ExamPage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ExamQuestion"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_page": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Page"
+          }
+        },
+        "required": [
+          "items",
+          "next_page"
+        ],
+        "title": "ExamPage",
+        "type": "object"
+      },
+      "ExamQuestion": {
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "text"
+        ],
+        "title": "ExamQuestion",
         "type": "object"
       },
       "FileView": {
@@ -3348,6 +3452,29 @@
         "title": "LoginContact",
         "type": "object"
       },
+      "MaterialMarkInput": {
+        "additionalProperties": false,
+        "properties": {
+          "favorite": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Favorite"
+          },
+          "opened": {
+            "default": false,
+            "title": "Opened",
+            "type": "boolean"
+          }
+        },
+        "title": "MaterialMarkInput",
+        "type": "object"
+      },
       "MaterialView": {
         "properties": {
           "description": {
@@ -4244,6 +4371,35 @@
         "title": "Page[ProfileView]",
         "type": "object"
       },
+      "Page_ReviewQueueWork_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ReviewQueueWork"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_after": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next After"
+          }
+        },
+        "required": [
+          "items",
+          "next_after"
+        ],
+        "title": "Page[ReviewQueueWork]",
+        "type": "object"
+      },
       "Page_StudentWorkSummary_": {
         "properties": {
           "items": {
@@ -4650,6 +4806,21 @@
             "title": "Currency",
             "type": "string"
           },
+          "expected_balance": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Balance"
+          },
           "expected_revision": {
             "anyOf": [
               {
@@ -4680,6 +4851,34 @@
           "received_on"
         ],
         "title": "PaymentEntryInput",
+        "type": "object"
+      },
+      "PaymentMonthView": {
+        "properties": {
+          "lessons": {
+            "title": "Lessons",
+            "type": "integer"
+          },
+          "month": {
+            "title": "Month",
+            "type": "string"
+          },
+          "payments": {
+            "title": "Payments",
+            "type": "integer"
+          },
+          "received": {
+            "title": "Received",
+            "type": "string"
+          }
+        },
+        "required": [
+          "month",
+          "received",
+          "payments",
+          "lessons"
+        ],
+        "title": "PaymentMonthView",
         "type": "object"
       },
       "PreferencesInput": {
@@ -5769,6 +5968,17 @@
           "answer_type": {
             "$ref": "#/components/schemas/AnswerType"
           },
+          "exam_number": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Exam Number"
+          },
           "file_ids": {
             "items": {
               "format": "uuid",
@@ -6015,6 +6225,17 @@
               }
             ],
             "title": "Criteria"
+          },
+          "exam_number": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Exam Number"
           },
           "explanation": {
             "anyOf": [
@@ -6350,6 +6571,191 @@
         ],
         "title": "ReplyState",
         "type": "string"
+      },
+      "ReviewQueueWork": {
+        "properties": {
+          "allow_late": {
+            "title": "Allow Late",
+            "type": "boolean"
+          },
+          "batch_id": {
+            "format": "uuid",
+            "title": "Batch Id",
+            "type": "string"
+          },
+          "cancelled_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cancelled At"
+          },
+          "card_id": {
+            "format": "uuid",
+            "title": "Card Id",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "due_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due At"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "lesson_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lesson Id"
+          },
+          "library_only": {
+            "default": false,
+            "title": "Library Only",
+            "type": "boolean"
+          },
+          "opens_at": {
+            "format": "date-time",
+            "title": "Opens At",
+            "type": "string"
+          },
+          "progress": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/TestProgress"
+            },
+            "title": "Progress",
+            "type": "array"
+          },
+          "reviews": {
+            "items": {
+              "$ref": "#/components/schemas/ReviewStatus"
+            },
+            "title": "Reviews",
+            "type": "array"
+          },
+          "subject": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subject"
+          },
+          "teacher_id": {
+            "format": "uuid",
+            "title": "Teacher Id",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "card_id",
+          "lesson_id",
+          "title",
+          "created_at",
+          "opens_at",
+          "due_at",
+          "allow_late",
+          "cancelled_at",
+          "batch_id",
+          "teacher_id",
+          "reviews"
+        ],
+        "title": "ReviewQueueWork",
+        "type": "object"
+      },
+      "ReviewStatus": {
+        "properties": {
+          "automatic": {
+            "title": "Automatic",
+            "type": "integer"
+          },
+          "graded": {
+            "title": "Graded",
+            "type": "integer"
+          },
+          "item_id": {
+            "format": "uuid",
+            "title": "Item Id",
+            "type": "string"
+          },
+          "maximum": {
+            "title": "Maximum",
+            "type": "integer"
+          },
+          "paper": {
+            "title": "Paper",
+            "type": "boolean"
+          },
+          "points": {
+            "title": "Points",
+            "type": "integer"
+          },
+          "published": {
+            "title": "Published",
+            "type": "boolean"
+          },
+          "submitted_at": {
+            "format": "date-time",
+            "title": "Submitted At",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "item_id",
+          "title",
+          "paper",
+          "submitted_at",
+          "published",
+          "graded",
+          "total",
+          "points",
+          "maximum",
+          "automatic"
+        ],
+        "title": "ReviewStatus",
+        "type": "object"
       },
       "RevisionView": {
         "properties": {
@@ -7195,6 +7601,145 @@
         "title": "StudentItemView",
         "type": "object"
       },
+      "StudentMaterialSummary": {
+        "properties": {
+          "favorite": {
+            "title": "Favorite",
+            "type": "boolean"
+          },
+          "filename": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Filename"
+          },
+          "has_links": {
+            "title": "Has Links",
+            "type": "boolean"
+          },
+          "item_id": {
+            "format": "uuid",
+            "title": "Item Id",
+            "type": "string"
+          },
+          "media_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Media Type"
+          },
+          "opened": {
+            "title": "Opened",
+            "type": "boolean"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "item_id",
+          "title",
+          "filename",
+          "media_type",
+          "has_links",
+          "opened",
+          "favorite"
+        ],
+        "title": "StudentMaterialSummary",
+        "type": "object"
+      },
+      "StudentNextTest": {
+        "properties": {
+          "answered": {
+            "title": "Answered",
+            "type": "integer"
+          },
+          "item_id": {
+            "format": "uuid",
+            "title": "Item Id",
+            "type": "string"
+          },
+          "paper": {
+            "default": false,
+            "title": "Paper",
+            "type": "boolean"
+          },
+          "started": {
+            "title": "Started",
+            "type": "boolean"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "item_id",
+          "started",
+          "answered",
+          "total"
+        ],
+        "title": "StudentNextTest",
+        "type": "object"
+      },
+      "StudentScore": {
+        "properties": {
+          "comment": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Comment"
+          },
+          "item_id": {
+            "format": "uuid",
+            "title": "Item Id",
+            "type": "string"
+          },
+          "maximum_points": {
+            "title": "Maximum Points",
+            "type": "integer"
+          },
+          "points": {
+            "title": "Points",
+            "type": "integer"
+          },
+          "published_at": {
+            "format": "date-time",
+            "title": "Published At",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "points",
+          "maximum_points",
+          "comment",
+          "published_at",
+          "item_id"
+        ],
+        "title": "StudentScore",
+        "type": "object"
+      },
       "StudentSessionView": {
         "properties": {
           "account_id": {
@@ -7294,6 +7839,16 @@
             ],
             "title": "Items"
           },
+          "latest_result": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StudentScore"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "lesson_id": {
             "anyOf": [
               {
@@ -7306,10 +7861,43 @@
             ],
             "title": "Lesson Id"
           },
+          "library_only": {
+            "default": false,
+            "title": "Library Only",
+            "type": "boolean"
+          },
+          "materials": {
+            "items": {
+              "$ref": "#/components/schemas/StudentMaterialSummary"
+            },
+            "title": "Materials",
+            "type": "array"
+          },
+          "next_test": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StudentNextTest"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "opens_at": {
             "format": "date-time",
             "title": "Opens At",
             "type": "string"
+          },
+          "subject": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subject"
           },
           "tests_published": {
             "default": 0,
@@ -7397,6 +7985,16 @@
             "title": "Id",
             "type": "string"
           },
+          "latest_result": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StudentScore"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "lesson_id": {
             "anyOf": [
               {
@@ -7409,10 +8007,43 @@
             ],
             "title": "Lesson Id"
           },
+          "library_only": {
+            "default": false,
+            "title": "Library Only",
+            "type": "boolean"
+          },
+          "materials": {
+            "items": {
+              "$ref": "#/components/schemas/StudentMaterialSummary"
+            },
+            "title": "Materials",
+            "type": "array"
+          },
+          "next_test": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StudentNextTest"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "opens_at": {
             "format": "date-time",
             "title": "Opens At",
             "type": "string"
+          },
+          "subject": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subject"
           },
           "tests_published": {
             "default": 0,
@@ -7747,6 +8378,11 @@
             ],
             "title": "Lesson Id"
           },
+          "library_only": {
+            "default": false,
+            "title": "Library Only",
+            "type": "boolean"
+          },
           "opens_at": {
             "format": "date-time",
             "title": "Opens At",
@@ -7759,6 +8395,17 @@
             },
             "title": "Progress",
             "type": "array"
+          },
+          "subject": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subject"
           },
           "title": {
             "title": "Title",
@@ -7845,6 +8492,11 @@
             ],
             "title": "Lesson Id"
           },
+          "library_only": {
+            "default": false,
+            "title": "Library Only",
+            "type": "boolean"
+          },
           "opens_at": {
             "format": "date-time",
             "title": "Opens At",
@@ -7857,6 +8509,17 @@
             },
             "title": "Progress",
             "type": "array"
+          },
+          "subject": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subject"
           },
           "title": {
             "title": "Title",
@@ -8178,10 +8841,50 @@
       },
       "TestProgress": {
         "properties": {
+          "exam_codes": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Exam Codes",
+            "type": "array"
+          },
+          "has_unpublished_changes": {
+            "default": false,
+            "title": "Has Unpublished Changes",
+            "type": "boolean"
+          },
           "item_id": {
             "format": "uuid",
             "title": "Item Id",
             "type": "string"
+          },
+          "maximum_points": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Maximum Points"
+          },
+          "paper": {
+            "default": false,
+            "title": "Paper",
+            "type": "boolean"
+          },
+          "points": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Points"
           },
           "published_at": {
             "anyOf": [
@@ -8201,6 +8904,11 @@
             },
             "title": "Questions",
             "type": "array"
+          },
+          "started": {
+            "default": false,
+            "title": "Started",
+            "type": "boolean"
           },
           "submitted_at": {
             "anyOf": [
@@ -8925,6 +9633,11 @@
             ],
             "title": "Lesson Id"
           },
+          "library_only": {
+            "default": false,
+            "title": "Library Only",
+            "type": "boolean"
+          },
           "opens_at": {
             "anyOf": [
               {
@@ -8936,6 +9649,18 @@
               }
             ],
             "title": "Opens At"
+          },
+          "subject": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subject"
           },
           "title": {
             "anyOf": [
@@ -10612,6 +11337,172 @@
         "summary": "Update Collection",
         "tags": [
           "Задания"
+        ]
+      }
+    },
+    "/api/v1/assignment-exams/russian": {
+      "get": {
+        "operationId": "russian_exam_api_v1_assignment_exams_russian_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "number",
+            "required": true,
+            "schema": {
+              "maximum": 27,
+              "minimum": 1,
+              "title": "Number",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "maximum": 49,
+              "minimum": 0,
+              "title": "Page",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExamPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "405": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Method Not Allowed"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Request Entity Too Large"
+          },
+          "415": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Russian Exam",
+        "tags": [
+          "Интерактивные тесты"
         ]
       }
     },
@@ -18694,6 +19585,152 @@
           }
         },
         "summary": "History",
+        "tags": [
+          "Занятия",
+          "Оплаты занятий"
+        ]
+      }
+    },
+    "/api/v1/lesson-payment-months": {
+      "get": {
+        "operationId": "months_api_v1_lesson_payment_months_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PaymentMonthView"
+                  },
+                  "title": "Response Months Api V1 Lesson Payment Months Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "405": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Method Not Allowed"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Request Entity Too Large"
+          },
+          "415": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Months",
         "tags": [
           "Занятия",
           "Оплаты занятий"
@@ -34176,6 +35213,182 @@
         ]
       }
     },
+    "/api/v1/me/teachers/{card_id}/works/{work_id}/items/{item_id}/library": {
+      "put": {
+        "operationId": "mark_material_api_v1_me_teachers__card_id__works__work_id__items__item_id__library_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "card_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Card Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "work_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Work Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Item Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MaterialMarkInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "405": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Method Not Allowed"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Request Entity Too Large"
+          },
+          "415": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Mark Material",
+        "tags": [
+          "Учебные работы"
+        ]
+      }
+    },
     "/api/v1/me/teachers/{card_id}/works/{work_id}/items/{item_id}/test-attempt": {
       "post": {
         "operationId": "start_test_api_v1_me_teachers__card_id__works__work_id__items__item_id__test_attempt_post",
@@ -40468,7 +41681,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Page_TeacherWorkSummary_"
+                  "$ref": "#/components/schemas/Page_ReviewQueueWork_"
                 }
               }
             },

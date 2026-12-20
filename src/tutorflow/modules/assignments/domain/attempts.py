@@ -1,5 +1,6 @@
 """Попытка выполнения одного выданного теста."""
 
+import re
 from dataclasses import dataclass, replace
 from datetime import datetime
 from uuid import UUID
@@ -12,6 +13,18 @@ from .values import DESCRIPTION_MAX_LENGTH, clean_text
 type TestAnswer = str | tuple[int, ...]
 
 
+def normalized_answer(value: str, *, unordered_digits: bool = False) -> str:
+    text = " ".join(value.casefold().split())
+
+    if unordered_digits and re.fullmatch("[1-9]+", text):
+        return "".join(sorted(text))
+
+    if re.fullmatch(r"[+−-]?[0-9]+(?:[.,][0-9]+)?", text):
+        return text.replace(",", ".").replace("−", "-")
+
+    return text
+
+
 @dataclass(frozen=True)
 class TestAttempt:
     student_id: UUID
@@ -20,6 +33,17 @@ class TestAttempt:
     answers: dict[UUID, TestAnswer]
     revision: int = 1
     submitted_at: datetime | None = None
+    normalized_keys: bool = True
+
+    def review_points(self, test: InteractiveTest, *, paper: bool) -> dict[UUID, int]:
+        if paper:
+            return {}
+
+        points = self.automatic_points(test)
+
+        points.update({q.id: 0 for q in test.items if q.id not in self.answers})
+
+        return points
 
     def automatic_points(self, test: InteractiveTest) -> dict[UUID, int]:
         points: dict[UUID, int] = {}
@@ -29,10 +53,20 @@ class TestAttempt:
             score = question.spec.automatic_points(answer if isinstance(answer, tuple) else ())
 
             if question.spec.answer_type is AnswerType.SHORT and question.spec.answer_key:
-                matched = (
-                    isinstance(answer, str)
-                    and answer.strip().casefold() == question.spec.answer_key.strip().casefold()
-                )
+                key = question.spec.answer_key
+                matched = False
+
+                if isinstance(answer, str) and answer.strip():
+                    if self.normalized_keys:
+                        unordered = question.spec.exam_number in (4, 17)
+                        value = normalized_answer(answer, unordered_digits=unordered)
+                        matched = any(
+                            value == normalized_answer(line, unordered_digits=unordered)
+                            for line in key.splitlines()
+                        )
+                    else:
+                        matched = answer.strip().casefold() == key.strip().casefold()
+
                 score = question.spec.points if matched else 0
 
             if score is not None:

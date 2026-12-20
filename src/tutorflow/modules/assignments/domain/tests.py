@@ -1,5 +1,6 @@
 """Карточки вопросов, снимки и готовность интерактивного теста."""
 
+import re
 from dataclasses import asdict, dataclass
 from enum import StrEnum
 from hashlib import sha256
@@ -41,6 +42,38 @@ def validate_points(points: int) -> None:
 
 def is_answer_type(value: object) -> bool:
     return isinstance(value, AnswerType)
+
+
+# Номер из банка. Произвольные тема и источник не передаются ученику.
+_RUSSIAN_EXAM = (
+    "Связь предложений",
+    "Значение слова",
+    "Стилистика текста",
+    "Ударения",
+    "Паронимы",
+    "Лексические ошибки",
+    "Формы слов",
+    "Грамматические ошибки",
+    "Корни слов",
+    "Приставки",
+    "Суффиксы",
+    "Глаголы и причастия",
+    "НЕ и НИ",
+    "Правописание слов",
+    "Н и НН",
+    "Запятые в предложении",
+    "Обособление",
+    "Вводные конструкции",
+    "Сложноподчинённые предложения",
+    "Разные виды связи",
+    "Пунктуационный анализ",
+    "Средства выразительности",
+    "Содержание текста",
+    "Типы речи",
+    "Лексический анализ",
+    "Связь в тексте",
+    "Сочинение",
+)
 
 
 @dataclass(frozen=True)
@@ -99,6 +132,15 @@ class QuestionSpec:
     def require_ready(self) -> None:
         if not self.ready:
             raise AssignmentError("assignment_question_incomplete")
+
+    @property
+    def exam_number(self) -> int | None:
+        if self.topic in _RUSSIAN_EXAM and re.fullmatch(
+            "ФИПИ ЕГЭ · [0-9A-F]{6}", self.source or ""
+        ):
+            return _RUSSIAN_EXAM.index(self.topic) + 1
+
+        return None
 
     def automatic_points(self, selected_indices: tuple[int, ...]) -> int | None:
         self.require_ready()

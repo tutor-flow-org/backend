@@ -59,7 +59,12 @@ def test_paper_snapshot_and_publication():
     assert before.paper_version == test.content_version
     assert before.result is None
     assert all(value not in before.model_dump_json() for value in ("Ключ", "Шаги", "Личный файл"))
-    assert not TeacherWorkSummary.with_progress(work, now).progress[0].questions
+
+    summary = TeacherWorkSummary.with_progress(work, now).progress[0]
+
+    assert not summary.questions
+    assert summary.paper and summary.started
+    assert not summary.has_unpublished_changes
 
     review = review_test(
         test, attempt, None, 0, {q.id: 1}, None, now, {q.id: "Верно"}, {q.id: "Алгебра"}, paper=True

@@ -8,6 +8,7 @@ from sqlalchemy import (
     Boolean,
     CheckConstraint,
     DateTime,
+    ForeignKey,
     ForeignKeyConstraint,
     Index,
     Integer,
@@ -33,6 +34,7 @@ type WorkItemData = MaterialData | TestData
 
 
 class TestAttemptData(TypedDict):
+    normalized_keys: NotRequired[bool]
     student_id: str
     question_order: list[str]
     expires_at: str | None
@@ -93,6 +95,8 @@ class WorkRow(Base):
     due_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     allow_late: Mapped[bool] = mapped_column(Boolean)
     cancelled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    subject: Mapped[str | None] = mapped_column(String(4000))
+    library_only: Mapped[bool] = mapped_column(Boolean, server_default="false")
 
 
 class WorkItemRow(Base):
@@ -125,6 +129,25 @@ class WorkItemRow(Base):
     test_attempt: Mapped[TestAttemptData | None] = mapped_column(JSONB(none_as_null=True))
     paper_pages: Mapped[list[str] | None] = mapped_column(JSONB(none_as_null=True), deferred=True)
     test_review: Mapped[TestReviewData | None] = mapped_column(JSONB(none_as_null=True))
+
+
+class MaterialMarkRow(Base):
+    __tablename__ = "assignments_material_marks"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["work_id", "item_id"],
+            ["assignments_work_items.work_id", "assignments_work_items.item_id"],
+            ondelete="CASCADE",
+        ),
+        Index("ix_material_mark_student", "student_id", "work_id"),
+    )
+    work_id: Mapped[UUID] = mapped_column(primary_key=True)
+    item_id: Mapped[UUID] = mapped_column(primary_key=True)
+    student_id: Mapped[UUID] = mapped_column(
+        ForeignKey("identity_accounts.id", ondelete="CASCADE"), primary_key=True
+    )
+    opened: Mapped[bool] = mapped_column(Boolean)
+    favorite: Mapped[bool] = mapped_column(Boolean)
 
 
 class WorkFileRow(Base):

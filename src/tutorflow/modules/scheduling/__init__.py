@@ -15,6 +15,7 @@ class AssignmentParticipant:
 class AssignmentLesson:
     id: UUID
     participants: tuple[AssignmentParticipant, ...]
+    subject: str | None = None
 
 
 class AssignmentLessons(Protocol):

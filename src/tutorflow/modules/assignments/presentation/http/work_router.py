@@ -18,8 +18,10 @@ from tutorflow.modules.assignments.presentation.http.work_schemas import (
     CorrectionInput,
     DeadlineInput,
     LessonRecipientView,
+    MaterialMarkInput,
     PaperInput,
     PreparationInput,
+    ReviewQueueWork,
     SavedMaterialView,
     StudentWorkDetail,
     StudentWorkSummary,
@@ -170,11 +172,12 @@ def work_router(
         limit: PageSize = DEFAULT_PAGE_SIZE,
         after_id: UUID | None = None,
         pending: bool = True,
-    ) -> Page[TeacherWorkSummary]:
+    ) -> Page[ReviewQueueWork]:
         rows = await service.review_queue(actor, after_id, limit, pending)
+        now = service.clock()
 
         return Page(
-            items=[TeacherWorkSummary.from_work(row) for row in rows[:limit]],
+            items=[ReviewQueueWork.for_review(row, now, pending) for row in rows[:limit]],
             next_after=rows[limit - 1].id if len(rows) > limit else None,
         )
 
@@ -311,6 +314,24 @@ def work_router(
         service: Annotated[WorkService, Depends(get_service)],
     ) -> StudentWorkDetail:
         return StudentWorkDetail.from_detail(await service.student_detail(actor, card_id, work_id))
+
+
+    @router.put("/me/teachers/{card_id}/works/{work_id}/items/{item_id}/library", status_code=204)
+    async def mark_material(
+        card_id: UUID,
+        work_id: UUID,
+        item_id: UUID,
+        command: MaterialMarkInput,
+        request: Request,
+        actor: Annotated[Actor, Depends(student.write)],
+        service: Annotated[WorkService, Depends(get_service)],
+    ) -> Response:
+        require_json(request)
+        await service.mark_material(
+            actor, card_id, work_id, item_id, command.opened, command.favorite
+        )
+
+        return Response(status_code=204)
 
 
     @router.post("/me/teachers/{card_id}/works/{work_id}/items/{item_id}/test-attempt")

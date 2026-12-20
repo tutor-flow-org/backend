@@ -9,6 +9,7 @@ from tutorflow.modules.assignments.domain.exceptions import AssignmentError
 ASSIGNMENT_STATUSES = {
     "study_agent_unavailable": 503,
     "assignment_busy": 503,
+    "exam_unavailable": 503,
     "assignment_not_found": 404,
     "assignment_collection_not_found": 404,
     "assignment_file_not_found": 404,

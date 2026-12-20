@@ -33,6 +33,7 @@ class PostgresAssignmentLessons:
         return AssignmentLesson(
             lesson.id,
             tuple(AssignmentParticipant(item.card_id, item.name) for item in lesson.participants),
+            lesson.conditions.subject,
         )
 
 

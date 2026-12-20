@@ -1,7 +1,7 @@
 """Доступ преподавателя к вручную отмеченным оплатам."""
 
 from collections.abc import Awaitable, Callable
-from datetime import date, datetime
+from datetime import UTC, date, datetime
 from decimal import Decimal
 from typing import Annotated, Self
 from uuid import UUID
@@ -36,7 +36,7 @@ class LessonPaymentView(BaseModel):
             lesson_id=payment.lesson_id,
             card_id=payment.card_id,
             participant_name=payment.participant_name,
-            starts_at=payment.starts_at,
+            starts_at=payment.starts_at.astimezone(UTC),
             received=Price(amount=payment.received.amount),
             received_on=payment.received_on,
             lesson_title=payment.lesson_title,
@@ -56,12 +56,22 @@ class LessonPaymentPage(BaseModel):
         )
 
 
+class PaymentMonthView(BaseModel):
+    month: str
+    received: Decimal
+    payments: int
+    lessons: int
+
+
 class PaymentEntryInput(Price):
+    expected_balance: Annotated[Decimal | None, Field(ge=0, max_digits=12, decimal_places=2)] = None
     received_on: date | None
     expected_revision: Annotated[int | None, Field(ge=1)] = None
 
     def to_draft(self) -> PaymentEntryDraft:
-        return PaymentEntryDraft(self.to_price(), self.received_on, self.expected_revision)
+        return PaymentEntryDraft(
+            self.to_price(), self.received_on, self.expected_revision, self.expected_balance
+        )
 
 
 class LessonReceivableView(BaseModel):
@@ -156,6 +166,17 @@ def payments_router(
         return [
             LessonReceivableView.from_receivable(row)
             for row in await services.payments.lesson_balances(actor, lesson_id)
+        ]
+
+
+    @router.get("/lesson-payment-months")
+    async def months(
+        actor: Annotated[Actor, Depends(teacher.read)],
+        services: Annotated[LessonServices, Depends(get_services)],
+    ) -> list[PaymentMonthView]:
+        return [
+            PaymentMonthView.model_validate(row, from_attributes=True)
+            for row in await services.payments.payment_months(actor)
         ]
 
 
