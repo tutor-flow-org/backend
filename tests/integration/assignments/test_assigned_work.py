@@ -916,6 +916,11 @@ async def test_review_publication_restricts_results_and_preserves_snapshot(clien
             await adult.put(review_path, json=command, headers=adult_headers)
         ).status_code == 403
 
+        rows = (await client.get(f"{BASE}/works")).json()["items"]
+        pending = next(row for row in rows if row["id"] == work_id)["progress"][0]
+
+        assert pending["points"] is None and pending["maximum_points"] is None
+
         published = await client.put(review_path, json=command, headers=headers)
 
         assert published.status_code == 200, published.text
@@ -926,6 +931,7 @@ async def test_review_publication_restricts_results_and_preserves_snapshot(clien
 
         assert progress["submitted_at"] and progress["published_at"]
         assert progress["questions"] == []
+        assert progress["points"] == 3 and progress["maximum_points"] == 4
         assert (await client.put(review_path, json=command, headers=headers)).status_code == 409
 
         for account, role in ((pupil, "student"), (adult, "adult")):

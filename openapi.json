@@ -8183,6 +8183,28 @@
             "title": "Item Id",
             "type": "string"
           },
+          "maximum_points": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Maximum Points"
+          },
+          "points": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Points"
+          },
           "published_at": {
             "anyOf": [
               {

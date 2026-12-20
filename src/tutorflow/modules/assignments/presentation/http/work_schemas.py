@@ -489,6 +489,8 @@ class TestProgress(BaseModel):
     submitted_at: datetime | None
     published_at: datetime | None
     questions: list[QuestionProgress]
+    points: int | None = None
+    maximum_points: int | None = None
 
     @classmethod
     def from_item(
@@ -512,6 +514,8 @@ class TestProgress(BaseModel):
             if item.attempt
             else None,
             published_at=published.published_at if published else None,
+            points=sum(published.points.values()) if published else None,
+            maximum_points=sum(q.spec.points for q in test.items) if published else None,
             questions=[
                 QuestionProgress(
                     id=q.id,
