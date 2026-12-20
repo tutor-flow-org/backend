@@ -629,6 +629,17 @@
             ],
             "title": "Criteria"
           },
+          "exam_number": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Exam Number"
+          },
           "explanation": {
             "anyOf": [
               {
@@ -5934,6 +5945,17 @@
           "answer_type": {
             "$ref": "#/components/schemas/AnswerType"
           },
+          "exam_number": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Exam Number"
+          },
           "file_ids": {
             "items": {
               "format": "uuid",
@@ -6180,6 +6202,17 @@
               }
             ],
             "title": "Criteria"
+          },
+          "exam_number": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Exam Number"
           },
           "explanation": {
             "anyOf": [
@@ -7539,6 +7572,11 @@
             "format": "uuid",
             "title": "Item Id",
             "type": "string"
+          },
+          "paper": {
+            "default": false,
+            "title": "Paper",
+            "type": "boolean"
           },
           "started": {
             "title": "Started",

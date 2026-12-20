@@ -13,8 +13,11 @@ from .values import DESCRIPTION_MAX_LENGTH, clean_text
 type TestAnswer = str | tuple[int, ...]
 
 
-def normalized_answer(value: str) -> str:
+def normalized_answer(value: str, *, unordered_digits: bool = False) -> str:
     text = " ".join(value.casefold().split())
+
+    if unordered_digits and re.fullmatch("[1-9]+", text):
+        return "".join(sorted(text))
 
     if re.fullmatch(r"[+−-]?[0-9]+(?:[.,][0-9]+)?", text):
         return text.replace(",", ".").replace("−", "-")
@@ -55,8 +58,12 @@ class TestAttempt:
 
                 if isinstance(answer, str) and answer.strip():
                     if self.normalized_keys:
-                        value = normalized_answer(answer)
-                        matched = any(value == normalized_answer(line) for line in key.splitlines())
+                        unordered = question.spec.exam_number in (4, 17)
+                        value = normalized_answer(answer, unordered_digits=unordered)
+                        matched = any(
+                            value == normalized_answer(line, unordered_digits=unordered)
+                            for line in key.splitlines()
+                        )
                     else:
                         matched = answer.strip().casefold() == key.strip().casefold()
 

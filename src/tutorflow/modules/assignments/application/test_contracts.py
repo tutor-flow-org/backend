@@ -42,6 +42,7 @@ class TestDraft:
 @dataclass(frozen=True)
 class StudentQuestion:
     id: UUID
+    exam_number: int | None
     content: MaterialContent | None
     answer_type: AnswerType
     options: tuple[str, ...]
@@ -61,7 +62,13 @@ def student_preview(test: InteractiveTest) -> StudentTest:
         test.id,
         test.title,
         tuple(
-            StudentQuestion(item.id, item.spec.content, item.spec.answer_type, item.spec.options)
+            StudentQuestion(
+                item.id,
+                item.spec.exam_number,
+                item.spec.content,
+                item.spec.answer_type,
+                item.spec.options,
+            )
             for item in test.items
         ),
         test.time_limit_seconds,

@@ -65,3 +65,13 @@ def test_hidden_work_and_relinked_student_do_not_expose_progress():
 
         assert row.next_test is None and row.latest_result is None
         assert row.tests_published == row.tests_submitted == 0
+
+
+def test_paper_flag_only_on_visible_next_test():
+    detail = student_detail()
+    paper = replace(detail.work.items[1], paper=True, attempt=None, started_at=None)
+    detail = replace(detail, work=replace(detail.work, items=(paper,)))
+    row = StudentWorkSummary.from_detail(detail)
+
+    assert row.next_test and row.next_test.paper
+    assert StudentWorkSummary.from_detail(replace(detail, content_visible=False)).next_test is None

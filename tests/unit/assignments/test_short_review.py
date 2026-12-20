@@ -11,6 +11,7 @@ from tutorflow.modules.assignments.domain.tests import AnswerType, InteractiveTe
 from tutorflow.modules.assignments.domain.tests import TestItem as Item
 from tutorflow.modules.assignments.domain.values import MaterialContent
 from tutorflow.modules.assignments.infrastructure.persistence.work_repository import decode_attempt
+from tutorflow.modules.assignments.presentation.http.test_schemas import TestPreview as Preview
 
 
 @pytest.mark.parametrize(
@@ -65,3 +66,34 @@ def test_historical_attempt_keeps_the_original_comparison():
     )
 
     assert attempt and attempt.automatic_points(test) == {q.id: 0}
+
+
+@pytest.mark.parametrize(
+    ("source", "topic", "answer", "number", "score"),
+    [
+        ("ФИПИ ЕГЭ · ABC123", "Ударения", "431", 4, 1),
+        ("ФИПИ ЕГЭ · ABC123", "Обособление", "431", 17, 1),
+        ("ФИПИ ЕГЭ · ABC123", "Ударения", "1344", 4, 0),
+        ("ФИПИ ЕГЭ · ABC123", "Паронимы", "431", 5, 0),
+        ("ФИПИ ЕГЭ · ABC123", "Грамматические ошибки", "431", 8, 0),
+        ("Свой тест", "Ударения", "431", None, 0),
+        ("ФИПИ ЕГЭ · ABC123", "Другое", "134", None, 1),
+    ],
+)
+def test_russian_exam_preview_and_scoring(source, topic, answer, number, score):
+    spec = QuestionSpec(
+        MaterialContent("Задание"),
+        AnswerType.SHORT,
+        source=source,
+        topic=topic,
+        private_note="Только учителю",
+        answer_key="134",
+    )
+    q = Item(uuid4(), spec)
+    test = InteractiveTest(uuid4(), uuid4(), "Тест", (q,))
+    attempt = Attempt(uuid4(), (q.id,), None, {q.id: answer})
+    preview = Preview.from_test(test).items[0]
+
+    assert preview.exam_number == number
+    assert not {"topic", "source", "private_note", "answer_key"} & preview.model_dump().keys()
+    assert attempt.automatic_points(test) == {q.id: score}

@@ -668,6 +668,7 @@ class TeacherWorkDetail(TeacherWorkSummary):
 
 
 class StudentNextTest(BaseModel):
+    paper: bool = False
     item_id: UUID
     started: bool
     answered: int
@@ -709,6 +710,7 @@ class StudentWorkSummary(WorkSummary):
                     scores.append(StudentScore(item_id=item.id, **score.model_dump()))
             elif not next_test or (attempt and not next_test.started):
                 next_test = StudentNextTest(
+                    paper=item.paper,
                     item_id=item.id,
                     started=attempt is not None,
                     answered=len(attempt.answers) if attempt else 0,
