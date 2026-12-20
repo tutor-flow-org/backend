@@ -1,5 +1,6 @@
 """Сценарии банка вопросов, черновиков тестов и независимых снимков."""
 
+from collections.abc import Awaitable, Callable
 from dataclasses import replace
 from uuid import UUID, uuid4
 
@@ -10,6 +11,7 @@ from tutorflow.modules.assignments.application.bank import (
     require_teacher,
 )
 from tutorflow.modules.assignments.application.contracts import Download
+from tutorflow.modules.assignments.application.exam import ExamPage
 from tutorflow.modules.assignments.application.test_contracts import (
     QuestionDraft,
     TestDraft,
@@ -70,8 +72,21 @@ async def require_files(
 
 
 class TestService:
-    def __init__(self, persistence: TestsUnitOfWork) -> None:
+    def __init__(
+        self,
+        persistence: TestsUnitOfWork,
+        source: Callable[[int, int], Awaitable[ExamPage]] | None = None,
+    ) -> None:
         self.persistence = persistence
+        self.source = source
+
+    async def exam_page(self, actor: Actor, number: int, page: int) -> ExamPage:
+        require_teacher(actor)
+
+        if self.source is None:
+            raise AssignmentError("exam_unavailable")
+
+        return await self.source(number, page)
 
     async def create_question(self, actor: Actor, draft: QuestionDraft) -> BankQuestion:
         require_teacher(actor)

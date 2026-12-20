@@ -9,6 +9,7 @@ from fastapi import APIRouter, Depends, Query, Request, Response
 
 from tutorflow.http.request import RequestAccess, require_json
 from tutorflow.modules.assignments.application.contracts import Download
+from tutorflow.modules.assignments.application.exam import ExamPage
 from tutorflow.modules.assignments.application.tests import TestService
 from tutorflow.modules.assignments.domain.values import (
     DEFAULT_PAGE_SIZE,
@@ -46,6 +47,19 @@ def tests_router(
     get_service: Callable[[Request], Awaitable[TestService]], teacher: RequestAccess[Actor]
 ) -> APIRouter:
     router = APIRouter(tags=["Интерактивные тесты"])
+
+
+    @router.get("/assignment-exams/russian")
+    async def russian_exam(
+        number: Annotated[int, Query(ge=1, le=27)],
+        actor: Annotated[Actor, Depends(teacher.read)],
+        service: Annotated[TestService, Depends(get_service)],
+        response: Response,
+        page: Annotated[int, Query(ge=0, le=49)] = 0,
+    ) -> ExamPage:
+        response.headers["Cache-Control"] = "private, no-store"
+
+        return await service.exam_page(actor, number, page)
 
 
     @router.post("/assignment-questions", status_code=201)

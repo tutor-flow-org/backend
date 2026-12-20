@@ -9,6 +9,7 @@ from tutorflow.integrations.assignments import PostgresWorkUnitOfWork
 from tutorflow.modules.assignments.application.bank import AssignmentService
 from tutorflow.modules.assignments.application.tests import TestService
 from tutorflow.modules.assignments.application.work import WorkService
+from tutorflow.modules.assignments.infrastructure.fipi import FipiSource
 from tutorflow.modules.assignments.infrastructure.persistence.test_unit_of_work import (
     PostgresTestsUnitOfWork,
 )
@@ -30,7 +31,7 @@ def build_assignments(
             AssignmentSettings().policy,
             validator,
         ),
-        TestService(PostgresTestsUnitOfWork(engine)),
+        TestService(PostgresTestsUnitOfWork(engine), FipiSource()),
         WorkService(
             PostgresWorkUnitOfWork(engine), now_utc, validator, AssignmentSettings().policy
         ),

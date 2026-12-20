@@ -1,5 +1,6 @@
 """Раздельные HTTP-проекции выданной работы и закрытого содержимого преподавателя."""
 
+import re
 from datetime import datetime
 from typing import Annotated, Self
 from uuid import UUID
@@ -484,6 +485,7 @@ class QuestionProgress(BaseModel):
 
 
 class TestProgress(BaseModel):
+    exam_codes: tuple[str, ...] = ()
     item_id: UUID
     title: str
     submitted_at: datetime | None
@@ -509,6 +511,13 @@ class TestProgress(BaseModel):
 
         return cls(
             item_id=item.id,
+            exam_codes=tuple(
+                q.spec.source.removeprefix("ФИПИ ЕГЭ · ")
+                for q in ordered
+                if include_questions
+                and q.spec.source
+                and re.fullmatch("ФИПИ ЕГЭ · [0-9A-F]{6}", q.spec.source)
+            ),
             title=test.title,
             submitted_at=item.attempt.submission_time(now, work.cancelled_at)
             if item.attempt
