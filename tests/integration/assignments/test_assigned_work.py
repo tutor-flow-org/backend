@@ -46,6 +46,75 @@ async def detail(client, work_id):
     return response.json()
 
 
+@pytest.mark.br_131
+async def test_material_library_access_and_private_marks(client, inbox, services):
+    headers = await teacher(client, inbox, "library@example.com")
+    a, b = await card(client, headers), await card(client, headers)
+    batch = await assign(
+        client,
+        headers,
+        card_ids=[a["id"], b["id"]],
+        subject="Русский язык",
+        library_only=True,
+        items=[{"material": {"title": "Словарь", "text": "Надеть пальто"}}],
+    )
+    ids = {w["card_id"]: w["id"] for w in batch["works"]}
+    item = batch["item_ids"][0]
+    path = f"{BASE}/me/teachers/{a['id']}/works"
+
+
+    def mark(work):
+        return f"{path}/{work}/items/{item}/library"
+
+
+    url = mark(ids[a["id"]])
+
+
+    async def current(account):
+        work = (await account.get(path)).json()["items"][0]
+
+        assert work["library_only"] and work["subject"] == "Русский язык"
+        assert work["materials"][0]["title"] == "Словарь"
+
+        return work["materials"][0]
+
+
+    async with client_for(services) as student:
+        auth = await signup(
+            student,
+            inbox,
+            await invitation(client, headers, a["id"]),
+            "library-student@example.com",
+        )
+
+        assert not (await current(student))["opened"]
+        assert (
+            await student.put(mark(ids[b["id"]]), json={"favorite": True}, headers=auth)
+        ).status_code == 404
+
+        for changes in ({"favorite": True}, {"opened": True}, {"opened": True}):
+            assert (await student.put(url, json=changes, headers=auth)).status_code == 204
+
+        saved = await current(student)
+
+        assert saved["favorite"] and saved["opened"]
+        assert (await student.put(url, json={"favorite": False}, headers=auth)).status_code == 204
+        assert not (await current(student))["favorite"] and (await current(student))["opened"]
+        assert (
+            await client.delete(f"{BASE}/students/cards/{a['id']}/connection", headers=headers)
+        ).status_code == 204
+        assert (await student.put(url, json={"favorite": True}, headers=auth)).status_code == 404
+
+    async with client_for(services) as replacement:
+        await signup(
+            replacement,
+            inbox,
+            await invitation(client, headers, a["id"]),
+            "library-new@example.com",
+        )
+        assert not (await current(replacement))["opened"]
+
+
 async def test_work_creation_batches_recipients_items_and_shared_file(client, inbox, database):
     headers = await teacher(client, inbox, "batch-works@example.com")
     cards = [await card(client, headers) for _ in range(20)]
@@ -495,6 +564,13 @@ async def test_snapshots_files_opening_and_current_student_history(
 
         assert closed.status_code == 200, closed.text
         assert closed.json()["items"] is None and not closed.json()["files"]
+        assert not closed.json()["materials"]
+
+        mark_url = f"{path}/items/{first_item}/library"
+
+        assert (
+            await student.put(mark_url, json={"opened": True}, headers=student_headers)
+        ).status_code == 403
         assert (await student.get(file_path)).status_code == 403
 
         now += timedelta(hours=2)
@@ -502,6 +578,17 @@ async def test_snapshots_files_opening_and_current_student_history(
 
         assert opened.status_code == 200, opened.text
         assert opened.json()["items"][0]["material"]["text"] == "Original"
+        assert [m["item_id"] for m in opened.json()["materials"]] == [
+            first_item,
+            batch["item_ids"][2],
+        ]
+        assert opened.json()["materials"][0]["filename"] == "task.txt"
+
+        test_url = f"{path}/items/{batch['item_ids'][1]}/library"
+
+        assert (
+            await student.put(test_url, json={"opened": True}, headers=student_headers)
+        ).status_code == 404
         assert all(
             key not in opened.text
             for key in [
@@ -620,7 +707,9 @@ async def test_lesson_snapshot_recipients_support_exclusions(database, inbox):
     async with client_for(services) as client:
         headers = await teacher(client, inbox, "works@example.com")
         a, b = await card(client, headers), await card(client, headers)
-        lesson = await create_lesson(client, headers, lesson_body([a["id"], b["id"]]))
+        lesson = await create_lesson(
+            client, headers, lesson_body([a["id"], b["id"]], subject="Алгебра")
+        )
         clock[0] += timedelta(days=3)
         completed = await client.post(
             f"{BASE}/lessons/{lesson['id']}/completion",
@@ -660,6 +749,7 @@ async def test_lesson_snapshot_recipients_support_exclusions(database, inbox):
         )
 
         assert len(batch["works"]) == 1
+        assert batch["works"][0]["subject"] == "Алгебра"
         assert batch["works"][0]["card_id"] == a["id"]
         assert batch["works"][0]["lesson_id"] == lesson["id"]
 

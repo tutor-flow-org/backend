@@ -3452,6 +3452,29 @@
         "title": "LoginContact",
         "type": "object"
       },
+      "MaterialMarkInput": {
+        "additionalProperties": false,
+        "properties": {
+          "favorite": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Favorite"
+          },
+          "opened": {
+            "default": false,
+            "title": "Opened",
+            "type": "boolean"
+          }
+        },
+        "title": "MaterialMarkInput",
+        "type": "object"
+      },
       "MaterialView": {
         "properties": {
           "description": {
@@ -6611,6 +6634,11 @@
             ],
             "title": "Lesson Id"
           },
+          "library_only": {
+            "default": false,
+            "title": "Library Only",
+            "type": "boolean"
+          },
           "opens_at": {
             "format": "date-time",
             "title": "Opens At",
@@ -6630,6 +6658,17 @@
             },
             "title": "Reviews",
             "type": "array"
+          },
+          "subject": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subject"
           },
           "teacher_id": {
             "format": "uuid",
@@ -7562,6 +7601,64 @@
         "title": "StudentItemView",
         "type": "object"
       },
+      "StudentMaterialSummary": {
+        "properties": {
+          "favorite": {
+            "title": "Favorite",
+            "type": "boolean"
+          },
+          "filename": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Filename"
+          },
+          "has_links": {
+            "title": "Has Links",
+            "type": "boolean"
+          },
+          "item_id": {
+            "format": "uuid",
+            "title": "Item Id",
+            "type": "string"
+          },
+          "media_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Media Type"
+          },
+          "opened": {
+            "title": "Opened",
+            "type": "boolean"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "item_id",
+          "title",
+          "filename",
+          "media_type",
+          "has_links",
+          "opened",
+          "favorite"
+        ],
+        "title": "StudentMaterialSummary",
+        "type": "object"
+      },
       "StudentNextTest": {
         "properties": {
           "answered": {
@@ -7764,6 +7861,18 @@
             ],
             "title": "Lesson Id"
           },
+          "library_only": {
+            "default": false,
+            "title": "Library Only",
+            "type": "boolean"
+          },
+          "materials": {
+            "items": {
+              "$ref": "#/components/schemas/StudentMaterialSummary"
+            },
+            "title": "Materials",
+            "type": "array"
+          },
           "next_test": {
             "anyOf": [
               {
@@ -7778,6 +7887,17 @@
             "format": "date-time",
             "title": "Opens At",
             "type": "string"
+          },
+          "subject": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subject"
           },
           "tests_published": {
             "default": 0,
@@ -7887,6 +8007,18 @@
             ],
             "title": "Lesson Id"
           },
+          "library_only": {
+            "default": false,
+            "title": "Library Only",
+            "type": "boolean"
+          },
+          "materials": {
+            "items": {
+              "$ref": "#/components/schemas/StudentMaterialSummary"
+            },
+            "title": "Materials",
+            "type": "array"
+          },
           "next_test": {
             "anyOf": [
               {
@@ -7901,6 +8033,17 @@
             "format": "date-time",
             "title": "Opens At",
             "type": "string"
+          },
+          "subject": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subject"
           },
           "tests_published": {
             "default": 0,
@@ -8235,6 +8378,11 @@
             ],
             "title": "Lesson Id"
           },
+          "library_only": {
+            "default": false,
+            "title": "Library Only",
+            "type": "boolean"
+          },
           "opens_at": {
             "format": "date-time",
             "title": "Opens At",
@@ -8247,6 +8395,17 @@
             },
             "title": "Progress",
             "type": "array"
+          },
+          "subject": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subject"
           },
           "title": {
             "title": "Title",
@@ -8333,6 +8492,11 @@
             ],
             "title": "Lesson Id"
           },
+          "library_only": {
+            "default": false,
+            "title": "Library Only",
+            "type": "boolean"
+          },
           "opens_at": {
             "format": "date-time",
             "title": "Opens At",
@@ -8345,6 +8509,17 @@
             },
             "title": "Progress",
             "type": "array"
+          },
+          "subject": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subject"
           },
           "title": {
             "title": "Title",
@@ -9458,6 +9633,11 @@
             ],
             "title": "Lesson Id"
           },
+          "library_only": {
+            "default": false,
+            "title": "Library Only",
+            "type": "boolean"
+          },
           "opens_at": {
             "anyOf": [
               {
@@ -9469,6 +9649,18 @@
               }
             ],
             "title": "Opens At"
+          },
+          "subject": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subject"
           },
           "title": {
             "anyOf": [
@@ -35016,6 +35208,182 @@
           }
         },
         "summary": "Student File",
+        "tags": [
+          "Учебные работы"
+        ]
+      }
+    },
+    "/api/v1/me/teachers/{card_id}/works/{work_id}/items/{item_id}/library": {
+      "put": {
+        "operationId": "mark_material_api_v1_me_teachers__card_id__works__work_id__items__item_id__library_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "card_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Card Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "work_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Work Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Item Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MaterialMarkInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "405": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Method Not Allowed"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Request Entity Too Large"
+          },
+          "415": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Mark Material",
         "tags": [
           "Учебные работы"
         ]

@@ -18,6 +18,7 @@ from tutorflow.modules.assignments.presentation.http.work_schemas import (
     CorrectionInput,
     DeadlineInput,
     LessonRecipientView,
+    MaterialMarkInput,
     PaperInput,
     PreparationInput,
     ReviewQueueWork,
@@ -313,6 +314,24 @@ def work_router(
         service: Annotated[WorkService, Depends(get_service)],
     ) -> StudentWorkDetail:
         return StudentWorkDetail.from_detail(await service.student_detail(actor, card_id, work_id))
+
+
+    @router.put("/me/teachers/{card_id}/works/{work_id}/items/{item_id}/library", status_code=204)
+    async def mark_material(
+        card_id: UUID,
+        work_id: UUID,
+        item_id: UUID,
+        command: MaterialMarkInput,
+        request: Request,
+        actor: Annotated[Actor, Depends(student.write)],
+        service: Annotated[WorkService, Depends(get_service)],
+    ) -> Response:
+        require_json(request)
+        await service.mark_material(
+            actor, card_id, work_id, item_id, command.opened, command.favorite
+        )
+
+        return Response(status_code=204)
 
 
     @router.post("/me/teachers/{card_id}/works/{work_id}/items/{item_id}/test-attempt")

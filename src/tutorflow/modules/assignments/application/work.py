@@ -116,7 +116,7 @@ async def group_members(
 
 async def resolve_recipients(
     unit: WorkTransaction, actor: Actor, draft: WorkDraft
-) -> tuple[UUID, ...]:
+) -> tuple[tuple[UUID, ...], str | None]:
     if any(
         len(values) > MAX_WORK_RECIPIENTS
         for values in (draft.card_ids, draft.group_ids, draft.exclude_card_ids)
@@ -158,7 +158,9 @@ async def resolve_recipients(
         if {item.card_id for item in locked.participants} != lesson_cards:
             raise AssignmentError("work_conflict")
 
-    return targets
+        return targets, locked.subject
+
+    return targets, None
 
 
 async def lesson_recipients(
@@ -362,7 +364,7 @@ class WorkService:
             raise AssignmentError("invalid_work")
 
         async with self.persistence.transaction() as unit:
-            cards = await resolve_recipients(unit, actor, draft)
+            cards, lesson_subject = await resolve_recipients(unit, actor, draft)
             snapshots = await resolve_sources(unit.works, actor.account_id, draft.items)
 
             await lock_snapshot_files(unit.works, actor.account_id, snapshots)
@@ -386,6 +388,8 @@ class WorkService:
                     draft.due_at,
                     draft.allow_late,
                     items,
+                    subject=draft.subject or lesson_subject,
+                    library_only=draft.library_only,
                 )
                 for card_id in cards
             ]
@@ -436,10 +440,71 @@ class WorkService:
             )
             now = self.clock()
 
+            visible = [
+                work
+                for work in rows
+                if work.is_open(now)
+                and work.cancelled_at is None
+                and any(isinstance(i.snapshot, MaterialSnapshot) for i in work.items)
+            ]
+            marks = await unit.works.material_marks(actor.account_id, [w.id for w in visible])
+            file_ids = tuple(
+                dict.fromkeys(
+                    i.file_ids[0]
+                    for w in visible
+                    for i in w.items
+                    if isinstance(i.snapshot, MaterialSnapshot) and i.file_ids
+                )
+            )
+            files = {f.id: f for f in await unit.works.list_files(card.teacher_id, file_ids)}
+
             return [
-                WorkDetail(work, card.archived, work.is_open(now), now, student_id=actor.account_id)
+                WorkDetail(
+                    work,
+                    card.archived,
+                    work.is_open(now),
+                    now,
+                    actor.account_id,
+                    tuple(
+                        files[i.file_ids[0]]
+                        for i in work.items
+                        if isinstance(i.snapshot, MaterialSnapshot)
+                        and i.file_ids
+                        and i.file_ids[0] in files
+                    )
+                    if work.is_open(now)
+                    else (),
+                    marks.get(work.id, {}),
+                )
                 for work in rows
             ]
+
+    async def mark_material(
+        self,
+        actor: Actor,
+        card_id: UUID,
+        work_id: UUID,
+        item_id: UUID,
+        opened: bool,
+        favorite: bool | None,
+    ) -> None:
+        if not opened and favorite is None:
+            raise AssignmentError("invalid_work")
+
+        async with self.persistence.transaction() as unit:
+            card = await student_card(unit, actor, card_id)
+            work = await unit.works.find_work(card.teacher_id, work_id, lock=True)
+
+            if work is None or work.card_id != card_id:
+                raise AssignmentError("work_not_found")
+
+            if not work.is_open(self.clock()) or work.cancelled_at is not None:
+                raise AssignmentError("work_not_open")
+
+            if not isinstance(work.get_item(item_id).snapshot, MaterialSnapshot):
+                raise AssignmentError("work_item_not_found")
+
+            await unit.works.mark_material(actor.account_id, work_id, item_id, opened, favorite)
 
     async def review_queue(
         self, actor: Actor, after_id: UUID | None, limit: int, pending: bool
@@ -542,7 +607,17 @@ class WorkService:
         )
         files = await unit.works.list_files(work.teacher_id, file_ids)
 
-        return WorkDetail(work, archived, visible, self.clock(), student_id, files)
+        marks = (
+            await unit.works.material_marks(student_id, [work.id])
+            if visible
+            and student_id
+            and any(isinstance(i.snapshot, MaterialSnapshot) for i in work.items)
+            else {}
+        )
+
+        return WorkDetail(
+            work, archived, visible, self.clock(), student_id, files, marks.get(work.id, {})
+        )
 
     async def _lock_student_test(
         self, unit: WorkTransaction, actor: Actor, card_id: UUID, work_id: UUID, item_id: UUID
@@ -836,6 +911,11 @@ class WorkService:
                 return WorkChangeResult((), tuple(unchanged))
 
             (snapshot,) = await resolve_sources(unit.works, actor.account_id, (source,))
+
+            if isinstance(snapshot, InteractiveTest) and any(
+                work.library_only for work, _ in eligible
+            ):
+                raise AssignmentError("invalid_work")
 
             await lock_snapshot_files(unit.works, actor.account_id, (snapshot,))
 

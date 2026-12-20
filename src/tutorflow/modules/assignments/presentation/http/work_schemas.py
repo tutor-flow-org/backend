@@ -127,6 +127,8 @@ class WorkInput(Input):
     opens_at: datetime | None = None
     due_at: datetime | None = None
     allow_late: bool = True
+    subject: Title | None = None
+    library_only: bool = False
 
     def to_draft(self) -> WorkDraft:
         return WorkDraft(
@@ -140,6 +142,8 @@ class WorkInput(Input):
             self.opens_at,
             self.due_at,
             self.allow_late,
+            self.subject,
+            self.library_only,
         )
 
 
@@ -451,6 +455,8 @@ class StudentItemView(BaseModel):
 
 
 class WorkSummary(BaseModel):
+    subject: str | None = None
+    library_only: bool = False
     id: UUID
     card_id: UUID
     lesson_id: UUID | None
@@ -467,6 +473,8 @@ class WorkSummary(BaseModel):
             id=work.id,
             card_id=work.card_id,
             lesson_id=work.lesson_id,
+            subject=work.subject,
+            library_only=work.library_only,
             title=work.title,
             created_at=work.created_at,
             opens_at=work.opens_at,
@@ -679,7 +687,52 @@ class StudentScore(PublishedScore):
     item_id: UUID
 
 
+class MaterialMarkInput(Input):
+    opened: bool = False
+    favorite: bool | None = None
+
+
+class StudentMaterialSummary(BaseModel):
+    item_id: UUID
+    title: str
+    filename: str | None
+    media_type: str | None
+    has_links: bool
+    opened: bool
+    favorite: bool
+
+
+def library_items(detail: WorkDetail) -> list[StudentMaterialSummary]:
+    if not detail.content_visible or detail.work.cancelled_at is not None:
+        return []
+
+    files = {f.id: f for f in detail.files}
+    result: list[StudentMaterialSummary] = []
+
+    for item in detail.work.items:
+        if not isinstance(item.snapshot, MaterialSnapshot):
+            continue
+
+        file = files.get(item.file_ids[0]) if item.file_ids else None
+        mark = detail.marks.get(item.id)
+
+        result.append(
+            StudentMaterialSummary(
+                item_id=item.id,
+                title=item.snapshot.title,
+                filename=file.filename if file else None,
+                media_type=file.media_type if file else None,
+                has_links=bool(item.snapshot.content.links),
+                opened=mark.opened if mark else False,
+                favorite=mark.favorite if mark else False,
+            )
+        )
+
+    return result
+
+
 class StudentWorkSummary(WorkSummary):
+    materials: list[StudentMaterialSummary] = Field(default_factory=list[StudentMaterialSummary])
     archived: bool
     content_visible: bool
     tests_submitted: int = 0
@@ -721,6 +774,7 @@ class StudentWorkSummary(WorkSummary):
             **WorkSummary.from_work(detail.work).model_dump(),
             archived=detail.archived,
             content_visible=detail.content_visible,
+            materials=library_items(detail),
             tests_submitted=submitted,
             tests_published=len(scores),
             next_test=next_test,

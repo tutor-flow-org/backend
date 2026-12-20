@@ -57,6 +57,14 @@ class WorkDraft:
     opens_at: datetime | None = None
     due_at: datetime | None = None
     allow_late: bool = True
+    subject: str | None = None
+    library_only: bool = False
+
+
+@dataclass(frozen=True)
+class MaterialMark:
+    opened: bool = False
+    favorite: bool = False
 
 
 @dataclass(frozen=True)
@@ -74,6 +82,7 @@ class WorkDetail:
     observed_at: datetime
     student_id: UUID | None = None
     files: tuple[MaterialFile, ...] = ()
+    marks: dict[UUID, MaterialMark] = field(default_factory=dict[UUID, MaterialMark])
 
 
 @dataclass(frozen=True)
@@ -113,6 +122,14 @@ class SavedMaterial:
 
 
 class WorkRepository(TestsRepository, Protocol):
+    async def material_marks(
+        self, student_id: UUID, work_ids: list[UUID]
+    ) -> dict[UUID, dict[UUID, MaterialMark]]: ...
+
+    async def mark_material(
+        self, student_id: UUID, work_id: UUID, item_id: UUID, opened: bool, favorite: bool | None
+    ) -> None: ...
+
     async def save_pages(self, work: Work, item: WorkItem, pages: tuple[str, ...]) -> None: ...
 
     async def pages(self, work: Work, item: WorkItem) -> list[str]: ...
