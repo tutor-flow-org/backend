@@ -7529,6 +7529,82 @@
         "title": "StudentItemView",
         "type": "object"
       },
+      "StudentNextTest": {
+        "properties": {
+          "answered": {
+            "title": "Answered",
+            "type": "integer"
+          },
+          "item_id": {
+            "format": "uuid",
+            "title": "Item Id",
+            "type": "string"
+          },
+          "started": {
+            "title": "Started",
+            "type": "boolean"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "item_id",
+          "started",
+          "answered",
+          "total"
+        ],
+        "title": "StudentNextTest",
+        "type": "object"
+      },
+      "StudentScore": {
+        "properties": {
+          "comment": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Comment"
+          },
+          "item_id": {
+            "format": "uuid",
+            "title": "Item Id",
+            "type": "string"
+          },
+          "maximum_points": {
+            "title": "Maximum Points",
+            "type": "integer"
+          },
+          "points": {
+            "title": "Points",
+            "type": "integer"
+          },
+          "published_at": {
+            "format": "date-time",
+            "title": "Published At",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "points",
+          "maximum_points",
+          "comment",
+          "published_at",
+          "item_id"
+        ],
+        "title": "StudentScore",
+        "type": "object"
+      },
       "StudentSessionView": {
         "properties": {
           "account_id": {
@@ -7628,6 +7704,16 @@
             ],
             "title": "Items"
           },
+          "latest_result": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StudentScore"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "lesson_id": {
             "anyOf": [
               {
@@ -7639,6 +7725,16 @@
               }
             ],
             "title": "Lesson Id"
+          },
+          "next_test": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StudentNextTest"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "opens_at": {
             "format": "date-time",
@@ -7731,6 +7827,16 @@
             "title": "Id",
             "type": "string"
           },
+          "latest_result": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StudentScore"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "lesson_id": {
             "anyOf": [
               {
@@ -7742,6 +7848,16 @@
               }
             ],
             "title": "Lesson Id"
+          },
+          "next_test": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StudentNextTest"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "opens_at": {
             "format": "date-time",

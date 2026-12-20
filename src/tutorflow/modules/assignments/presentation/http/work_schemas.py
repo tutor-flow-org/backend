@@ -667,32 +667,62 @@ class TeacherWorkDetail(TeacherWorkSummary):
         )
 
 
+class StudentNextTest(BaseModel):
+    item_id: UUID
+    started: bool
+    answered: int
+    total: int
+
+
+class StudentScore(PublishedScore):
+    item_id: UUID
+
+
 class StudentWorkSummary(WorkSummary):
     archived: bool
     content_visible: bool
     tests_submitted: int = 0
     tests_published: int = 0
+    next_test: StudentNextTest | None = None
+    latest_result: StudentScore | None = None
 
     @classmethod
     def from_detail(cls, detail: WorkDetail) -> Self:
-        submitted = [
-            item
-            for item in detail.work.items
-            if detail.content_visible
-            and item.attempt is not None
-            and item.attempt.student_id == detail.student_id
-            and item.attempt.submission_time(detail.observed_at, detail.work.cancelled_at)
-            is not None
-        ]
+        submitted = 0
+        scores: list[StudentScore] = []
+        next_test: StudentNextTest | None = None
+
+        for item in detail.work.items:
+            if not detail.content_visible or not isinstance(item.snapshot, InteractiveTest):
+                continue
+
+            attempt = item.attempt
+
+            if attempt and attempt.student_id != detail.student_id:
+                continue
+
+            if attempt and attempt.submission_time(detail.observed_at, detail.work.cancelled_at):
+                submitted += 1
+                score = PublishedScore.from_item(item)
+
+                if score:
+                    scores.append(StudentScore(item_id=item.id, **score.model_dump()))
+            elif not next_test or (attempt and not next_test.started):
+                next_test = StudentNextTest(
+                    item_id=item.id,
+                    started=attempt is not None,
+                    answered=len(attempt.answers) if attempt else 0,
+                    total=len(item.snapshot.items),
+                )
 
         return cls(
             **WorkSummary.from_work(detail.work).model_dump(),
             archived=detail.archived,
             content_visible=detail.content_visible,
-            tests_submitted=len(submitted),
-            tests_published=sum(
-                item.review is not None and item.review.published is not None for item in submitted
-            ),
+            tests_submitted=submitted,
+            tests_published=len(scores),
+            next_test=next_test,
+            latest_result=max(scores, key=lambda score: score.published_at, default=None),
         )
 
 
