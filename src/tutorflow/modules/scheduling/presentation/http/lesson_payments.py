@@ -118,6 +118,7 @@ def payments_router(
 ) -> APIRouter:
     router = APIRouter(tags=["Оплаты занятий"])
 
+
     @router.get("/lesson-receivables")
     async def receivables(
         actor: Annotated[Actor, Depends(teacher.read)],
@@ -147,12 +148,14 @@ def payments_router(
 
         return ReceivablePage(items=items, next_after=next_after)
 
+
     @router.get("/lesson-receivables/count")
     async def unpaid_lesson_count(
         actor: Annotated[Actor, Depends(teacher.read)],
         services: Annotated[LessonServices, Depends(get_services)],
     ) -> UnpaidLessonCount:
         return UnpaidLessonCount(count=await services.payments.unpaid_lesson_count(actor))
+
 
     @router.get("/lessons/{lesson_id}/balances")
     async def lesson_balances(
@@ -165,6 +168,7 @@ def payments_router(
             for row in await services.payments.lesson_balances(actor, lesson_id)
         ]
 
+
     @router.get("/lesson-payment-months")
     async def months(
         actor: Annotated[Actor, Depends(teacher.read)],
@@ -174,6 +178,7 @@ def payments_router(
             PaymentMonthView.model_validate(row, from_attributes=True)
             for row in await services.payments.payment_months(actor)
         ]
+
 
     @router.get("/lesson-payment-history")
     async def history(
@@ -190,6 +195,7 @@ def payments_router(
             await services.payments.history(actor, from_, to, after_id, size), size
         )
 
+
     @router.get("/lesson-payments")
     async def payments(
         actor: Annotated[Actor, Depends(teacher.read)],
@@ -205,6 +211,7 @@ def payments_router(
             await services.payments.list(actor, from_, to, after_id, size), size
         )
 
+
     @router.get("/lessons/{lesson_id}/payments")
     async def lesson_payments(
         lesson_id: UUID,
@@ -218,6 +225,7 @@ def payments_router(
         return LessonPaymentPage.from_payments(
             await services.payments.for_lesson(actor, lesson_id, after_id, size), size
         )
+
 
     @router.put("/lessons/{lesson_id}/payments/{card_id}")
     async def record(
@@ -234,6 +242,7 @@ def payments_router(
             await services.payments.record(actor, lesson_id, card_id, command.to_price())
         )
 
+
     @router.delete("/lessons/{lesson_id}/payments/{card_id}", status_code=204)
     async def remove(
         lesson_id: UUID,
@@ -242,6 +251,7 @@ def payments_router(
         services: Annotated[LessonServices, Depends(get_services)],
     ) -> None:
         await services.payments.remove(actor, lesson_id, card_id)
+
 
     @router.put("/lessons/{lesson_id}/payments/{card_id}/entries/{payment_id}")
     async def record_entry(
@@ -261,6 +271,7 @@ def payments_router(
             )
         )
 
+
     @router.delete("/lessons/{lesson_id}/payments/{card_id}/entries/{payment_id}", status_code=204)
     async def remove_entry(
         lesson_id: UUID,
@@ -273,5 +284,6 @@ def payments_router(
         await services.payments.remove_entry(
             actor, lesson_id, card_id, payment_id, expected_revision
         )
+
 
     return router

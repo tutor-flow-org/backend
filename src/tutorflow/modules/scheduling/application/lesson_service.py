@@ -664,6 +664,7 @@ class LessonCompletionService:
             current = await owned_lesson(unit, actor, lesson_id, lock=True)
             now = self.clock()
             changed = current.complete(outcome, attendance, notes, now, expected_version)
+
             if payments:
                 if (
                     current.outcome is not LessonOutcome.UNRECORDED
@@ -672,12 +673,16 @@ class LessonCompletionService:
                     )
                 ):
                     raise LessonError("lesson_payment_conflict")
+
                 for card_id, (amount, day) in payments.items():
                     if day > now.astimezone(ZoneInfo(actor.timezone or "UTC")).date():
                         raise LessonError("invalid_lesson_completion")
+
                     participant = changed.charge_participant(card_id)
+
                     if amount.amount > participant.price.amount:
                         raise LessonError("invalid_lesson_price")
+
                     payment = LessonPayment(
                         uuid4(),
                         lesson_id,
@@ -689,6 +694,7 @@ class LessonCompletionService:
                         legacy=False,
                         lesson_title=changed.conditions.title or changed.conditions.subject,
                     )
+
                     if not await unit.lessons.add_payment_entry(payment):
                         raise LessonError("lesson_payment_conflict")
 
@@ -1245,6 +1251,7 @@ class LessonPaymentService:
 
     async def payment_months(self, actor: Actor) -> list[PaymentMonth]:
         require_teacher(actor)
+
         async with self.persistence.transaction() as unit:
             return await unit.lessons.payment_months(actor.account_id)
 
@@ -1291,17 +1298,20 @@ class LessonPaymentService:
                 raise LessonError("lesson_payment_date_required")
 
             participant = lesson.charge_participant(card_id)
+
             if draft.expected_balance is not None:
                 rows = await unit.lessons.list_receivables(
                     actor.account_id, None, self.policy.max_participants, lesson_id
                 )
                 balance = next((row.balance for row in rows if row.card_id == card_id), None)
+
                 if (
                     balance is None
                     or balance != draft.expected_balance
                     or draft.amount.amount > balance
                 ):
                     raise LessonError("lesson_payment_conflict")
+
             payment = LessonPayment(
                 payment_id,
                 lesson_id,

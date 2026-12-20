@@ -178,15 +178,19 @@ async def test_partial_payments_remain_across_months_and_replays_do_not_double_b
 
 
 @pytest.mark.anyio
+@pytest.mark.br_061
 async def test_completion_and_receipts_are_atomic_and_months_are_private(database, inbox):
     clock = [datetime(2027, 1, 31, 10, tzinfo=UTC)]
     services = await build_services(
         database, IDENTITY_SECRET, inbox, secure_cookie=True, lesson_clock=lambda: clock[0]
     )
     report = f"{BASE}/lesson-payment-months"
+
     async with client_for(services) as client, client_for(services) as stranger:
         headers = await teacher(client, inbox, "income-owner@example.com")
+
         await teacher(stranger, inbox, "income-other@example.com")
+
         people = [await card(client, headers) for _ in range(2)]
         lesson = await create_lesson(
             client,
@@ -205,12 +209,27 @@ async def test_completion_and_receipts_are_atomic_and_months_are_private(databas
             for person in people
         ]
         body = {"outcome": "held", "expected_version": 1, "payments": payments}
+
+        for bad in (
+            [payments[0], payments[0]],
+            [payments[0] | {"received_on": "2027-02-02"}],
+            [payments[0] | {"amount": "1000.01"}],
+        ):
+            response = await client.post(
+                f"{path}/completion", json=body | {"payments": bad}, headers=headers
+            )
+
+            assert response.status_code == 422
+
         invalid = body | {"attendance": [{"card_id": people[1]["id"], "attendance": "absent"}]}
+
         assert (
             await client.post(f"{path}/completion", json=invalid, headers=headers)
         ).status_code == 409
         assert (await client.get(report)).json() == []
+
         saved = await client.post(f"{path}/completion", json=body, headers=headers)
+
         assert saved.status_code == 200, saved.text
         assert (
             await client.post(f"{path}/completion", json=body, headers=headers)
@@ -220,9 +239,11 @@ async def test_completion_and_receipts_are_atomic_and_months_are_private(databas
             {"month": "2027-01", "received": "0.00", "lessons": 1, "payments": 0},
             {"month": "2027-02", "received": "1000.50", "lessons": 0, "payments": 2},
         ]
+
         first = (await client.get(f"{path}/payments")).json()["items"][0]
         entry = f"{path}/payments/{first['card_id']}/entries"
         stale = {"amount": "499.75", "expected_balance": "1000", "received_on": "2027-02-01"}
+
         assert (
             await client.put(f"{entry}/{uuid4()}", json=stale, headers=headers)
         ).status_code == 409
@@ -232,3 +253,12 @@ async def test_completion_and_receipts_are_atomic_and_months_are_private(databas
             )
         ).status_code == 204
         assert (await client.get(report)).json()[1]["received"] == "500.25"
+
+        # Две вкладки одновременно закрывают один и тот же остаток разными идентификаторами.
+        final = stale | {"amount": "1000", "expected_balance": "1000"}
+        responses = await gather(
+            *(client.put(f"{entry}/{uuid4()}", json=final, headers=headers) for _ in range(2))
+        )
+
+        assert sorted(response.status_code for response in responses) == [200, 409]
+        assert (await client.get(report)).json()[1]["received"] == "1500.25"

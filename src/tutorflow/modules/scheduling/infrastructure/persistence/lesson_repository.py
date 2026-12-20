@@ -325,6 +325,7 @@ class PostgresLessonsRepository:
             .group_by(data.c.period)
             .order_by(data.c.period)
         )
+
         return [
             PaymentMonth(month, amount, int(payments), int(lessons))
             for month, amount, payments, lessons in rows
