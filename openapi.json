@@ -8520,6 +8520,11 @@
             "title": "Exam Codes",
             "type": "array"
           },
+          "has_unpublished_changes": {
+            "default": false,
+            "title": "Has Unpublished Changes",
+            "type": "boolean"
+          },
           "item_id": {
             "format": "uuid",
             "title": "Item Id",
@@ -8535,6 +8540,11 @@
               }
             ],
             "title": "Maximum Points"
+          },
+          "paper": {
+            "default": false,
+            "title": "Paper",
+            "type": "boolean"
           },
           "points": {
             "anyOf": [
@@ -8565,6 +8575,11 @@
             },
             "title": "Questions",
             "type": "array"
+          },
+          "started": {
+            "default": false,
+            "title": "Started",
+            "type": "boolean"
           },
           "submitted_at": {
             "anyOf": [

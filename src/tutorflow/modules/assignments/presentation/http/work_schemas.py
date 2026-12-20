@@ -485,6 +485,9 @@ class QuestionProgress(BaseModel):
 
 
 class TestProgress(BaseModel):
+    paper: bool = False
+    started: bool = False
+    has_unpublished_changes: bool = False
     exam_codes: tuple[str, ...] = ()
     item_id: UUID
     title: str
@@ -511,6 +514,10 @@ class TestProgress(BaseModel):
 
         return cls(
             item_id=item.id,
+            paper=item.paper,
+            started=item.started_at is not None,
+            has_unpublished_changes=item.review is not None
+            and (published is None or published.revision != item.review.revision),
             exam_codes=tuple(
                 q.spec.source.removeprefix("ФИПИ ЕГЭ · ")
                 for q in ordered

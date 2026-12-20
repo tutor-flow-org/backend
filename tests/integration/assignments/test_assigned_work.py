@@ -940,6 +940,8 @@ async def test_review_publication_restricts_results_and_preserves_snapshot(clien
         progress = next(row for row in rows if row["id"] == work_id)["progress"][0]
 
         assert progress["submitted_at"] and progress["published_at"]
+        assert progress["started"] and not progress["paper"]
+        assert not progress["has_unpublished_changes"]
         assert progress["questions"] == []
         assert progress["points"] == 3 and progress["maximum_points"] == 4
         assert (await client.put(review_path, json=command, headers=headers)).status_code == 409
