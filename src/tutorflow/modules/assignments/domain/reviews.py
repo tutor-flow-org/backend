@@ -45,12 +45,7 @@ def review_test(
     if expected_revision != (previous.revision if previous else 0):
         raise AssignmentError("work_conflict")
 
-    automatic = attempt.automatic_points(test)
-
-    automatic.update({item.id: 0 for item in test.items if item.id not in attempt.answers})
-
-    if paper:
-        automatic = {}
+    automatic = attempt.review_points(test, paper=paper)
 
     maximum = {item.id: item.spec.points for item in test.items}
     required = maximum.keys() - automatic.keys()

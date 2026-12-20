@@ -33,6 +33,7 @@ type WorkItemData = MaterialData | TestData
 
 
 class TestAttemptData(TypedDict):
+    normalized_keys: NotRequired[bool]
     student_id: str
     question_order: list[str]
     expires_at: str | None

@@ -562,6 +562,71 @@ class TeacherWorkSummary(WorkSummary):
         return cls(**WorkSummary.from_work(work).model_dump(), batch_id=work.batch_id)
 
 
+class ReviewStatus(BaseModel):
+    item_id: UUID
+    title: str
+    paper: bool
+    submitted_at: datetime
+    published: bool
+    graded: int
+    total: int
+    points: int
+    maximum: int
+    automatic: int
+
+
+class ReviewQueueWork(TeacherWorkSummary):
+    teacher_id: UUID
+    reviews: list[ReviewStatus]
+
+    @classmethod
+    def for_review(cls, work: Work, now: datetime, pending: bool) -> Self:
+        rows: list[ReviewStatus] = []
+
+        for item in work.items:
+            test = item.snapshot
+            attempt = item.attempt
+
+            if not isinstance(test, InteractiveTest) or not attempt:
+                continue
+
+            submitted = attempt.submission_time(now, work.cancelled_at)
+            review = item.review
+            published = review.published if review else None
+            current = bool(published and review and published.revision == review.revision)
+
+            if not submitted or (pending and current):
+                continue
+
+            automatic = attempt.review_points(test, paper=item.paper)
+            manual = review.manual_points if review else {}
+            scores = automatic | manual
+
+            if published and current:
+                scores = published.points
+
+            rows.append(
+                ReviewStatus(
+                    item_id=item.id,
+                    title=test.title,
+                    paper=item.paper,
+                    submitted_at=submitted,
+                    published=current,
+                    graded=len(scores),
+                    total=len(test.items),
+                    points=sum(scores.values()),
+                    maximum=sum(q.spec.points for q in test.items),
+                    automatic=len(automatic.keys() - manual.keys()),
+                )
+            )
+
+        return cls(
+            **TeacherWorkSummary.from_work(work).model_dump(),
+            teacher_id=work.teacher_id,
+            reviews=rows,
+        )
+
+
 class AdultWorkResults(BaseModel):
     id: UUID
     title: str

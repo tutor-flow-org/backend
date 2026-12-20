@@ -4290,6 +4290,35 @@
         "title": "Page[ProfileView]",
         "type": "object"
       },
+      "Page_ReviewQueueWork_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ReviewQueueWork"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_after": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next After"
+          }
+        },
+        "required": [
+          "items",
+          "next_after"
+        ],
+        "title": "Page[ReviewQueueWork]",
+        "type": "object"
+      },
       "Page_StudentWorkSummary_": {
         "properties": {
           "items": {
@@ -6396,6 +6425,175 @@
         ],
         "title": "ReplyState",
         "type": "string"
+      },
+      "ReviewQueueWork": {
+        "properties": {
+          "allow_late": {
+            "title": "Allow Late",
+            "type": "boolean"
+          },
+          "batch_id": {
+            "format": "uuid",
+            "title": "Batch Id",
+            "type": "string"
+          },
+          "cancelled_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cancelled At"
+          },
+          "card_id": {
+            "format": "uuid",
+            "title": "Card Id",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "due_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due At"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "lesson_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lesson Id"
+          },
+          "opens_at": {
+            "format": "date-time",
+            "title": "Opens At",
+            "type": "string"
+          },
+          "progress": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/TestProgress"
+            },
+            "title": "Progress",
+            "type": "array"
+          },
+          "reviews": {
+            "items": {
+              "$ref": "#/components/schemas/ReviewStatus"
+            },
+            "title": "Reviews",
+            "type": "array"
+          },
+          "teacher_id": {
+            "format": "uuid",
+            "title": "Teacher Id",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "card_id",
+          "lesson_id",
+          "title",
+          "created_at",
+          "opens_at",
+          "due_at",
+          "allow_late",
+          "cancelled_at",
+          "batch_id",
+          "teacher_id",
+          "reviews"
+        ],
+        "title": "ReviewQueueWork",
+        "type": "object"
+      },
+      "ReviewStatus": {
+        "properties": {
+          "automatic": {
+            "title": "Automatic",
+            "type": "integer"
+          },
+          "graded": {
+            "title": "Graded",
+            "type": "integer"
+          },
+          "item_id": {
+            "format": "uuid",
+            "title": "Item Id",
+            "type": "string"
+          },
+          "maximum": {
+            "title": "Maximum",
+            "type": "integer"
+          },
+          "paper": {
+            "title": "Paper",
+            "type": "boolean"
+          },
+          "points": {
+            "title": "Points",
+            "type": "integer"
+          },
+          "published": {
+            "title": "Published",
+            "type": "boolean"
+          },
+          "submitted_at": {
+            "format": "date-time",
+            "title": "Submitted At",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "item_id",
+          "title",
+          "paper",
+          "submitted_at",
+          "published",
+          "graded",
+          "total",
+          "points",
+          "maximum",
+          "automatic"
+        ],
+        "title": "ReviewStatus",
+        "type": "object"
       },
       "RevisionView": {
         "properties": {
@@ -40710,7 +40908,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Page_TeacherWorkSummary_"
+                  "$ref": "#/components/schemas/Page_ReviewQueueWork_"
                 }
               }
             },

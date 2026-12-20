@@ -71,6 +71,7 @@ def decode_attempt(data: TestAttemptData | None) -> TestAttempt | None:
         },
         data["revision"],
         datetime.fromisoformat(data["submitted_at"]) if data["submitted_at"] is not None else None,
+        normalized_keys=data.get("normalized_keys", False),
     )
 
 
@@ -417,6 +418,7 @@ class PostgresWorkRepository(PostgresTestsRepository):
                 for key, answer in attempt.answers.items()
             },
             "revision": attempt.revision,
+            "normalized_keys": attempt.normalized_keys,
             "submitted_at": attempt.submitted_at.isoformat() if attempt.submitted_at else None,
         }
 

@@ -888,7 +888,17 @@ async def test_review_publication_restricts_results_and_preserves_snapshot(clien
                 headers=pupil_headers,
             )
         ).status_code == 200
-        assert (await client.get(f"{BASE}/work-reviews")).json()["items"][0]["id"] == work_id
+
+        queue = (await client.get(f"{BASE}/work-reviews")).json()["items"]
+
+        assert queue[0]["id"] == work_id
+
+        summary = queue[0]["reviews"][0]
+
+        assert summary["graded"] == summary["automatic"] == 1
+        assert summary["total"] == 2 and summary["maximum"] == 4
+        assert "answers" not in summary and "answer_key" not in summary
+        assert not summary["published"]
         assert (await pupil.get(path)).json()["items"][0]["result"] is None
         assert (await adult.get(result_path)).json()["items"] == []
 
@@ -945,6 +955,11 @@ async def test_review_publication_restricts_results_and_preserves_snapshot(clien
             assert (await account.get(notifications, params={"role": role})).json() == feed
 
         assert (await client.get(f"{BASE}/work-reviews")).json()["items"] == []
+
+        history = (await client.get(f"{BASE}/work-reviews?pending=false")).json()["items"]
+        final = history[0]["reviews"][0]
+
+        assert final["published"] and final["points"] == 3 and final["graded"] == 2
 
         response = await pupil.get(path)
         result = response.json()["items"][0]["result"]
